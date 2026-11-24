@@ -21,6 +21,7 @@ export async function POST(
       ...validated,
       invitationToken: token,
       userId: body.userId || null,
+      avatarEmoji: typeof body.avatarEmoji === 'string' ? body.avatarEmoji.slice(0, 8) : undefined,
     });
 
     return NextResponse.json({ success: true, guest: guestRecord }, { status: 200 });

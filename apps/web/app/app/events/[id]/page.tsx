@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import type { PhotoDoc } from '@/app/api/events/[eventId]/photos/route';
+import { ACTIVITY_SUGGESTIONS, EMOJI_SET } from '@/lib/emoji';
 
 export default function ManageEventPage() {
   const { id } = useParams<{ id: string }>();
@@ -44,6 +45,7 @@ export default function ManageEventPage() {
   const [links, setLinks] = useState<SharedLink[]>([]);
   const [reminders, setReminders] = useState<ReminderJob[]>([]);
   const [photos, setPhotos] = useState<PhotoDoc[]>([]);
+  const [members, setMembers] = useState<any[]>([]);
 
   const [activeTab, setActiveTab] = useState<'overview' | 'guests' | 'space' | 'reminders'>('overview');
   const [loading, setLoading] = useState(true);
@@ -56,19 +58,21 @@ export default function ManageEventPage() {
   const [pollOption2, setPollOption2] = useState('');
   const [linkTitle, setLinkTitle] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
-  const [playlistName, setPlaylistName] = useState('');
-  const [playlistUrl, setPlaylistUrl] = useState('');
+  const [linkCategory, setLinkCategory] = useState<'playlist' | 'activity' | 'other'>('playlist');
+  const [cohostName, setCohostName] = useState('');
+  const [cohostEmail, setCohostEmail] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [reminderSubject, setReminderSubject] = useState('');
   const [reminderMessage, setReminderMessage] = useState('');
+  const [reminderChannel, setReminderChannel] = useState<'email' | 'in_app'>('email');
   const [reminderAudience, setReminderAudience] = useState<'all' | 'going' | 'maybe' | 'pending'>('all');
 
   const [statusFilter, setStatusFilter] = useState<'all' | 'going' | 'maybe' | 'declined'>('all');
 
   const loadData = async () => {
     try {
-      const [resEvent, resGuests, resPolls, resAnnounce, resLinks, resReminders, resPhotos] = await Promise.all([
+      const [resEvent, resGuests, resPolls, resAnnounce, resLinks, resReminders, resPhotos, resMembers] = await Promise.all([
         fetch(`/api/events/${id}`),
         fetch(`/api/events/${id}/guests`),
         fetch(`/api/events/${id}/polls`),
@@ -76,6 +80,7 @@ export default function ManageEventPage() {
         fetch(`/api/events/${id}/links`),
         fetch(`/api/events/${id}/reminders`),
         fetch(`/api/events/${id}/photos`),
+        fetch(`/api/events/${id}/members`),
       ]);
 
       const dataEvent = await resEvent.json();
@@ -98,6 +103,9 @@ export default function ManageEventPage() {
 
       const dataPhotos = await resPhotos.json();
       if (dataPhotos.success) setPhotos(dataPhotos.photos);
+
+      const dataMembers = await resMembers.json();
+      if (dataMembers.success) setMembers(dataMembers.members);
     } catch (e) {
       console.error('Failed to load event data:', e);
     } finally {
@@ -110,6 +118,17 @@ export default function ManageEventPage() {
       loadData();
     }
   }, [id]);
+
+  // Auto-draft the reminder from the event details (owner can edit or send as-is)
+  useEffect(() => {
+    if (!event || reminderSubject || reminderMessage) return;
+    const when = new Date(event.startAt).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
+    setReminderSubject(`Reminder: ${event.title}`);
+    setReminderMessage(
+      `Just a reminder about ${event.title} on ${when}${event.location?.name ? ` at ${event.location.name}` : ''}. See you there!`
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event]);
 
   const handlePostAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -200,7 +219,7 @@ export default function ManageEventPage() {
           audience: reminderAudience,
           subject: reminderSubject,
           message: reminderMessage,
-          channel: 'email',
+          channel: reminderChannel,
         }),
       });
       const data = await res.json();
@@ -236,28 +255,66 @@ export default function ManageEventPage() {
     }
   };
 
-  const handleAddPlaylist = async (e: React.FormEvent) => {
+  const handleAddLink = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!playlistName || !playlistUrl) return;
+    if (!linkTitle || !linkUrl) return;
     try {
       const res = await fetch(`/api/events/${id}/links`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: playlistName,
-          url: playlistUrl,
-          category: 'playlist',
+          title: linkTitle,
+          url: linkUrl,
+          category: linkCategory,
           creatorId: user?.uid || 'demo-host-1',
         }),
       });
       const data = await res.json();
       if (data.success) {
         setLinks([data.link, ...links]);
-        setPlaylistName('');
-        setPlaylistUrl('');
+        setLinkTitle('');
+        setLinkUrl('');
       } else {
-        alert(data.error || 'Playlist could not be added');
+        alert(data.error || 'Link could not be added');
       }
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const applySuggestion = (title: string) => {
+    setLinkTitle(title);
+    setLinkCategory('activity');
+  };
+
+  const handleAddCohost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cohostName.trim()) return;
+    try {
+      const res = await fetch(`/api/events/${id}/members`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName: cohostName.trim(), email: cohostEmail.trim() }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setMembers([...members, data.member]);
+        setCohostName('');
+        setCohostEmail('');
+      } else {
+        alert(data.error || 'Co-host could not be added');
+      }
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleRemoveCohost = async (memberId: string) => {
+    try {
+      const res = await fetch(`/api/events/${id}/members?memberId=${memberId}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) setMembers(members.filter((m) => m.id !== memberId));
+      else alert(data.error || 'Co-host could not be removed');
     } catch (err: any) {
       alert(err.message);
     }
@@ -395,6 +452,7 @@ export default function ManageEventPage() {
 
       {/* TAB 1: OVERVIEW */}
       {activeTab === 'overview' && (
+        <>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           <Card className="text-center">
             <span className="text-xs font-semibold text-muted uppercase">Attending Guests</span>
@@ -428,6 +486,63 @@ export default function ManageEventPage() {
             <span className="text-xs text-muted mt-1 block">Guest limits</span>
           </Card>
         </div>
+
+        {/* Co-hosts */}
+        <Card className="mt-6">
+          <h2 className="text-base font-serif font-bold text-foreground mb-1 flex items-center gap-2">
+            <Users className="w-4 h-4 text-primary" />
+            {dict.space.cohostTitle}
+          </h2>
+          <p className="text-xs text-muted mb-4">{dict.space.cohostNote}</p>
+
+          <form onSubmit={handleAddCohost} className="flex flex-col sm:flex-row gap-3 mb-5">
+            <Input
+              placeholder={dict.space.cohostNamePh}
+              value={cohostName}
+              onChange={(e) => setCohostName(e.target.value)}
+              required
+            />
+            <Input
+              placeholder={dict.space.cohostEmailPh}
+              type="email"
+              value={cohostEmail}
+              onChange={(e) => setCohostEmail(e.target.value)}
+            />
+            <Button variant="primary" size="sm" type="submit" className="shrink-0">
+              <Plus className="w-3.5 h-3.5" />
+              {dict.space.addCoHost}
+            </Button>
+          </form>
+
+          <div className="space-y-2">
+            {members.map((m) => (
+              <div key={m.id} className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-primary/15 text-primary flex items-center justify-center text-xs font-bold uppercase">
+                    {(m.displayName || '?').slice(0, 1)}
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">
+                      {m.displayName}
+                      {m.role === 'owner' && <span className="ml-2 text-[10px] uppercase text-muted">owner</span>}
+                    </p>
+                    <p className="text-xs text-muted">{m.email || 'No email'}</p>
+                  </div>
+                </div>
+                {m.role !== 'owner' && (
+                  <button
+                    onClick={() => handleRemoveCohost(m.id)}
+                    className="text-xs text-declined hover:underline flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    {dict.space.remove}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+        </>
       )}
 
       {/* TAB 2: GUEST LIST */}
@@ -470,7 +585,10 @@ export default function ManageEventPage() {
                   {filteredGuests.map((g) => (
                     <tr key={g.id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
                       <td className="py-3 px-4 font-medium text-foreground">
-                        <div>{g.displayName}</div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-lg leading-none">{(g as any).avatarEmoji || '👤'}</span>
+                          <span>{g.displayName}</span>
+                        </div>
                         <div className="text-[11px] text-muted">{g.email || g.phoneNumber || 'Anonymous Guest'}</div>
                       </td>
                       <td className="py-3 px-4">
@@ -614,55 +732,81 @@ export default function ManageEventPage() {
                 <Music className="w-4 h-4 text-primary" />
                 {dict.space.musicTitle}
               </h2>
-              <form onSubmit={handleAddPlaylist} className="space-y-3">
+              <div className="flex flex-wrap gap-1.5 mb-3">
+                {ACTIVITY_SUGGESTIONS.map((s) => (
+                  <button
+                    key={s.title}
+                    type="button"
+                    onClick={() => applySuggestion(s.title)}
+                    className="text-[11px] px-2.5 py-1 rounded-full border border-border bg-black/5 dark:bg-white/5 text-muted hover:text-foreground hover:border-primary/40 transition-colors"
+                  >
+                    {s.emoji} {s.title}
+                  </button>
+                ))}
+              </div>
+              <form onSubmit={handleAddLink} className="space-y-3">
                 <Input
-                  placeholder={dict.space.playlistNamePh}
-                  value={playlistName}
-                  onChange={(e) => setPlaylistName(e.target.value)}
+                  placeholder={dict.space.linkTitlePh}
+                  value={linkTitle}
+                  onChange={(e) => setLinkTitle(e.target.value)}
                   required
                 />
                 <Input
-                  placeholder={dict.space.playlistUrlPh}
-                  value={playlistUrl}
-                  onChange={(e) => setPlaylistUrl(e.target.value)}
+                  placeholder={dict.space.linkUrlPh}
+                  value={linkUrl}
+                  onChange={(e) => setLinkUrl(e.target.value)}
                   required
                 />
+                <div className="flex flex-col gap-1.5 text-left">
+                  <label className="text-xs font-semibold text-muted uppercase">{dict.space.linkCategory}</label>
+                  <select
+                    value={linkCategory}
+                    onChange={(e) => setLinkCategory(e.target.value as any)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  >
+                    <option value="playlist">{dict.space.catPlaylist}</option>
+                    <option value="activity">{dict.space.catActivity}</option>
+                    <option value="other">{dict.space.catOther}</option>
+                  </select>
+                </div>
                 <Button variant="primary" size="sm" type="submit">
-                  <Music className="w-3.5 h-3.5" />
-                  {dict.space.addPlaylist}
+                  <Plus className="w-3.5 h-3.5" />
+                  {dict.space.addLink}
                 </Button>
               </form>
             </Card>
 
             <div className="space-y-3">
-              {links.filter((l) => l.category === 'playlist').length === 0 ? (
-                <p className="text-xs text-muted py-4 text-center">{dict.space.noMusic}</p>
-              ) : (
-                links
-                  .filter((l) => l.category === 'playlist')
-                  .map((l) => (
-                    <Card key={l.id} className="p-4 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-foreground truncate">{l.title}</p>
-                        <a
-                          href={l.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-xs text-primary hover:underline inline-flex items-center gap-1 mt-1"
-                        >
-                          ▶ {dict.space.listen}
-                        </a>
-                      </div>
-                      <button
-                        onClick={() => handleRemoveLink(l.id)}
-                        className="text-xs text-declined hover:underline flex items-center gap-1 shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        {dict.space.remove}
-                      </button>
-                    </Card>
-                  ))
+              {links.length === 0 && (
+                <p className="text-xs text-muted py-4 text-center">{dict.space.noLinks}</p>
               )}
+              {links.map((l) => (
+                <Card key={l.id} className="p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-foreground truncate">{l.title}</p>
+                    <a
+                      href={l.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs text-primary hover:underline inline-flex items-center gap-1 mt-1"
+                    >
+                      {l.category === 'playlist' ? `▶ ${dict.space.listen}` : `↗ ${dict.space.open}`}
+                    </a>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-[10px] uppercase px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 text-muted">
+                      {l.category}
+                    </span>
+                    <button
+                      onClick={() => handleRemoveLink(l.id)}
+                      className="text-xs text-declined hover:underline flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {dict.space.remove}
+                    </button>
+                  </div>
+                </Card>
+              ))}
             </div>
           </div>
 
@@ -721,10 +865,11 @@ export default function ManageEventPage() {
       {activeTab === 'reminders' && (
         <div className="max-w-2xl mx-auto space-y-6">
           <Card>
-            <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
+            <h2 className="text-base font-serif font-bold text-foreground mb-1 flex items-center gap-2">
               <Bell className="w-4 h-4 text-primary" />
               Schedule Event Reminder
             </h2>
+            <p className="text-xs text-muted mb-3">{dict.space.reminderAuto}</p>
             <form onSubmit={handleCreateReminder} className="space-y-3">
               <Input
                 label="Subject"
@@ -754,6 +899,20 @@ export default function ManageEventPage() {
                 onChange={(e) => setReminderMessage(e.target.value)}
                 required
               />
+              <div className="flex flex-col gap-1.5 text-left">
+                <label htmlFor="reminder-channel" className="text-xs font-semibold text-muted uppercase">
+                  {dict.space.channelLabel}
+                </label>
+                <select
+                  id="reminder-channel"
+                  value={reminderChannel}
+                  onChange={(e) => setReminderChannel(e.target.value as any)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                >
+                  <option value="email">{dict.space.channelEmail}</option>
+                  <option value="in_app">{dict.space.channelInApp}</option>
+                </select>
+              </div>
               <Button variant="primary" size="sm" type="submit">
                 Queue Reminder
               </Button>

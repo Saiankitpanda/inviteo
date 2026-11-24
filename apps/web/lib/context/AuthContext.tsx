@@ -2,8 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User, onAuthStateChanged, signOut as fbSignOut, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
-import { auth, db } from '@/lib/firebase/client';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth } from '@/lib/firebase/client';
 import { UserProfile } from '@inviteo/domain';
 
 interface AuthContextType {
@@ -18,20 +17,76 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+function buildMockUser(uid: string, name: string, email: string, phone: string | null): User {
+  return {
+    uid,
+    displayName: name,
+    email,
+    phoneNumber: phone,
+    emailVerified: true,
+    isAnonymous: false,
+    metadata: {},
+    providerData: [],
+    refreshToken: '',
+    tenantId: null,
+    delete: async () => {},
+    getIdToken: async () => 'demo-token',
+    getIdTokenResult: async () => ({} as any),
+    reload: async () => {},
+    toJSON: () => ({}),
+    providerId: 'demo',
+  } as unknown as User;
+}
+
+// Server-side profile upsert: demo logins have no real Firebase Auth session,
+// so client Firestore writes are denied by rules. The API uses the Admin SDK.
+async function upsertProfile(uid: string, data: Record<string, unknown>) {
+  try {
+    await fetch('/api/users/upsert', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uid, profile: data }),
+    });
+  } catch (e) {
+    console.error('Failed to upsert profile:', e);
+  }
+}
+
+const DEMO_SESSION_KEY = 'inviteo-demo-session';
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // Restore the local demo session after a page refresh
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DEMO_SESSION_KEY);
+      if (raw) {
+        const demo = JSON.parse(raw) as { uid: string; name: string; email: string; phone: string | null };
+        setUser(buildMockUser(demo.uid, demo.name, demo.email, demo.phone));
+        fetch(`/api/users/upsert?uid=${encodeURIComponent(demo.uid)}`)
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.success && d.profile) setProfile(d.profile);
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // ignore corrupted session
+    }
+  }, []);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
         try {
-          const userRef = doc(db, 'users', currentUser.uid);
-          const snap = await getDoc(userRef);
-          if (snap.exists()) {
-            setProfile(snap.data() as UserProfile);
+          const res = await fetch(`/api/users/upsert?uid=${encodeURIComponent(currentUser.uid)}`);
+          const data = await res.json();
+          if (data.success && data.profile) {
+            setProfile(data.profile);
           } else {
             const initialProfile: UserProfile = {
               id: currentUser.uid,
@@ -45,11 +100,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString(),
             };
-            await setDoc(userRef, initialProfile);
+            await upsertProfile(currentUser.uid, initialProfile);
             setProfile(initialProfile);
           }
         } catch (e) {
-          console.error('Failed to load user profile from Firestore:', e);
+          console.error('Failed to load user profile:', e);
         }
       } else {
         setProfile(null);
@@ -86,28 +141,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     try {
-      const userRef = doc(db, 'users', uid);
-      await setDoc(userRef, userProfile, { merge: true });
+      await upsertProfile(uid, userProfile);
       setProfile(userProfile);
+      localStorage.setItem(
+        DEMO_SESSION_KEY,
+        JSON.stringify({ uid, name, email, phone: userProfile.phoneNumber })
+      );
       // Create a mocked User object for the context if client auth is in demo mode
-      setUser({
-        uid,
-        displayName: name,
-        email,
-        phoneNumber: userProfile.phoneNumber,
-        emailVerified: true,
-        isAnonymous: false,
-        metadata: {},
-        providerData: [],
-        refreshToken: '',
-        tenantId: null,
-        delete: async () => {},
-        getIdToken: async () => 'demo-token',
-        getIdTokenResult: async () => ({} as any),
-        reload: async () => {},
-        toJSON: () => ({}),
-        providerId: 'demo',
-      } as unknown as User);
+      setUser(buildMockUser(uid, name, email, userProfile.phoneNumber));
     } catch (err) {
       console.error('Error signing in as demo user:', err);
     }
@@ -118,6 +159,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await fbSignOut(auth);
     } catch {
       // fallback
+    }
+    try {
+      localStorage.removeItem(DEMO_SESSION_KEY);
+    } catch {
+      // ignore
     }
     setUser(null);
     setProfile(null);
@@ -130,8 +176,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...data,
       updatedAt: new Date().toISOString(),
     };
-    const userRef = doc(db, 'users', profile.id);
-    await setDoc(userRef, updated, { merge: true });
+    await upsertProfile(profile.id, updated);
     setProfile(updated);
   };
 

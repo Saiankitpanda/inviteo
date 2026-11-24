@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { EventCategory, EventModel } from '@inviteo/domain';
 import { Sparkles, Calendar, MapPin, Eye, Save, Globe, Lock, Share2 } from 'lucide-react';
 import Image from 'next/image';
+import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 
 const TEMPLATES: Array<{ id: string; category: EventCategory; title: string; cover: string }> = [
   { id: 'birthday', category: 'birthday', title: 'Birthday Celebration', cover: '/assets/covers/birthday.svg' },
@@ -39,6 +40,17 @@ export default function NewEventPage() {
   const [maxPlusOnes, setMaxPlusOnes] = useState(1);
   const [capacity, setCapacity] = useState<number | ''>('');
   const [visibility, setVisibility] = useState<'unlisted' | 'private' | 'public'>('unlisted');
+  const [emojiDecorations, setEmojiDecorations] = useState<string[]>([]);
+  const [stickerId, setStickerId] = useState<string>('');
+  const [accentColor, setAccentColor] = useState<string>('');
+  const [driveAlbumUrl, setDriveAlbumUrl] = useState<string>('');
+  const [showPlaylist, setShowPlaylist] = useState<boolean>(true);
+  const [showPhotos, setShowPhotos] = useState<boolean>(true);
+  const [mapsUrlOverride, setMapsUrlOverride] = useState<string>('');
+  const [venuePhone, setVenuePhone] = useState<string>('');
+  const [venueWebsite, setVenueWebsite] = useState<string>('');
+  const [autofilling, setAutofilling] = useState(false);
+  const [autofillMsg, setAutofillMsg] = useState('');
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +72,63 @@ export default function NewEventPage() {
       }
     }
   }, []);
+
+  // Pre-fill the Google Drive album link from the owner's env config, if set
+  useEffect(() => {
+    const envDrive = process.env.NEXT_PUBLIC_GOOGLE_DRIVE_FOLDER_URL;
+    if (envDrive) setDriveAlbumUrl(envDrive);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const toggleEmoji = (emoji: string) => {
+    setEmojiDecorations((current) =>
+      current.includes(emoji)
+        ? current.filter((e) => e !== emoji)
+        : current.length >= MAX_EMOJI_DECORATIONS
+        ? current
+        : [...current, emoji]
+    );
+  };
+
+  const sticker = STICKERS.find((s) => s.id === stickerId);
+
+  // Fetches venue details from Google Places when a key is configured; without a
+  // key it attaches a Google Maps search link automatically (owner adds credentials later).
+  const autoFillFromGoogle = async () => {
+    const query = (locationName || '').trim();
+    if (!query) {
+      alert(dict.event.autofillNeedName);
+      return;
+    }
+    setAutofilling(true);
+    setAutofillMsg('');
+    try {
+      const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+      const mapsSearchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+      if (!key) {
+        setMapsUrlOverride(mapsSearchUrl);
+        setAutofillMsg(dict.event.autofillNone);
+        return;
+      }
+      const url = `https://maps.googleapis.com/maps/api/place/findplacefromtext/json?input=${encodeURIComponent(
+        query
+      )}&inputtype=textquery&fields=name,formatted_address,international_phone_number,website,url&key=${encodeURIComponent(key)}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      const place = data?.candidates?.[0];
+      if (!place) throw new Error('No place found');
+      if (place.name) setLocationName(place.name);
+      if (place.formatted_address) setAddress(place.formatted_address);
+      if (place.international_phone_number) setVenuePhone(place.international_phone_number);
+      if (place.website) setVenueWebsite(place.website);
+      setMapsUrlOverride(place.url || mapsSearchUrl);
+      setAutofillMsg(dict.event.autofillDone);
+    } catch {
+      setAutofillMsg(dict.event.autofillError);
+    } finally {
+      setAutofilling(false);
+    }
+  };
 
   const saveLocalDraft = () => {
     localStorage.setItem(
@@ -110,6 +179,15 @@ export default function NewEventPage() {
             capacity: capacity ? Number(capacity) : null,
             requireApproval: false,
           },
+          emojiDecorations,
+          stickerId,
+          accentColor,
+          driveAlbumUrl,
+          showPlaylist,
+          showPhotos,
+          mapsUrlOverride,
+          venuePhone,
+          venueWebsite,
         },
         ownerId: user?.uid || 'demo-host-1',
         publish: publishNow,
@@ -218,6 +296,81 @@ export default function NewEventPage() {
             </div>
           </Card>
 
+          {/* Decorations & Style */}
+          <Card className="space-y-4">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+              Decorations & Stickers
+            </h2>
+            <div>
+              <p className="text-xs text-muted mb-2">
+                {dict.event.decoEmojis} ({emojiDecorations.length}/{MAX_EMOJI_DECORATIONS})
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {EMOJI_SET.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => toggleEmoji(emoji)}
+                    className={`text-xl w-9 h-9 rounded-lg flex items-center justify-center transition-all ${
+                      emojiDecorations.includes(emoji)
+                        ? 'bg-primary/20 ring-2 ring-primary/40 scale-110'
+                        : 'bg-black/5 dark:bg-white/5 hover:bg-black/10'
+                    }`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-xs text-muted mb-2">{dict.event.decoSticker}</p>
+              <div className="flex flex-wrap gap-2">
+                {STICKERS.map((sticker) => (
+                  <button
+                    key={sticker.id}
+                    type="button"
+                    onClick={() => setStickerId(stickerId === sticker.id ? '' : sticker.id)}
+                    className={`rounded-xl border-2 p-1.5 transition-all ${
+                      stickerId === sticker.id ? 'border-primary ring-2 ring-primary/30' : 'border-border hover:border-primary/50'
+                    }`}
+                    title={sticker.label}
+                  >
+                    <img src={sticker.src} alt={sticker.label} className="w-10 h-10" />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-xs text-muted mb-2">{dict.event.colorTitle}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {['#6d28d9', '#059669', '#2563eb', '#e11d48'].map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setAccentColor(c)}
+                    className={`w-9 h-9 rounded-full border-2 ${accentColor === c ? 'ring-2 ring-offset-2 ring-primary/50' : 'border-border'}`}
+                    style={{ backgroundColor: c }}
+                    aria-label={c}
+                  />
+                ))}
+                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                  <input
+                    type="color"
+                    value={accentColor || '#6d28d9'}
+                    onChange={(e) => setAccentColor(e.target.value)}
+                    className="w-9 h-9 rounded-lg cursor-pointer border border-border bg-transparent"
+                  />
+                  {dict.event.colorCustom}
+                </label>
+                {accentColor && (
+                  <button type="button" onClick={() => setAccentColor('')} className="text-xs text-muted underline">
+                    {dict.event.colorReset}
+                  </button>
+                )}
+              </div>
+            </div>
+          </Card>
+
           {/* Details */}
           <Card className="space-y-4">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
@@ -263,6 +416,21 @@ export default function NewEventPage() {
               placeholder="e.g. 100 Sunset Blvd, Beverly Hills, CA"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
+            />
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button variant="secondary" size="sm" type="button" onClick={autoFillFromGoogle} isLoading={autofilling}>
+                <MapPin className="w-3.5 h-3.5" />
+                {dict.event.autofill}
+              </Button>
+              {autofillMsg && <p className="text-xs text-muted">{autofillMsg}</p>}
+            </div>
+
+            <Input
+              label={dict.event.driveLabel}
+              placeholder={dict.event.drivePh}
+              value={driveAlbumUrl}
+              onChange={(e) => setDriveAlbumUrl(e.target.value)}
             />
 
             <label className="flex items-center gap-2 cursor-pointer pt-2">
@@ -333,6 +501,31 @@ export default function NewEventPage() {
               </div>
             </div>
           </Card>
+
+          {/* Invitation Sections */}
+          <Card className="space-y-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+              {dict.event.sectionsTitle}
+            </h2>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showPlaylist}
+                onChange={(e) => setShowPlaylist(e.target.checked)}
+                className="rounded border-border text-primary focus:ring-primary"
+              />
+              <span className="text-sm text-foreground font-medium">{dict.event.showPlaylist}</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showPhotos}
+                onChange={(e) => setShowPhotos(e.target.checked)}
+                className="rounded border-border text-primary focus:ring-primary"
+              />
+              <span className="text-sm text-foreground font-medium">{dict.event.showPhotos}</span>
+            </label>
+          </Card>
         </div>
 
         {/* Live Preview (5 columns) */}
@@ -349,7 +542,10 @@ export default function NewEventPage() {
             </div>
 
             {/* Mocked Invitation Card */}
-            <div className="rounded-3xl overflow-hidden border border-border shadow-2xl bg-surface/80 backdrop-blur-xl transition-all">
+            <div
+              className="rounded-3xl overflow-hidden border border-border shadow-2xl bg-surface/80 backdrop-blur-xl transition-all"
+              style={accentColor ? ({ '--primary': accentColor } as React.CSSProperties) : undefined}
+            >
               {/* Cover Art */}
               <div className="relative aspect-[4/3] w-full overflow-hidden bg-black/10">
                 <img
@@ -363,6 +559,9 @@ export default function NewEventPage() {
                     {category}
                   </span>
                 </div>
+                {sticker && (
+                  <img src={sticker.src} alt={sticker.label} className="absolute top-3 right-3 w-12 h-12 drop-shadow-md" />
+                )}
               </div>
 
               {/* Invitation Content */}
@@ -370,6 +569,9 @@ export default function NewEventPage() {
                 <h3 className="text-2xl font-bold font-serif text-foreground leading-tight">
                   {title || 'Your Event Title'}
                 </h3>
+                {emojiDecorations.length > 0 && (
+                  <div className="text-lg tracking-wide leading-none">{emojiDecorations.join(' ')}</div>
+                )}
 
                 <p className="text-sm text-muted line-clamp-3">
                   {description || 'Event description will appear here to welcome your guests.'}

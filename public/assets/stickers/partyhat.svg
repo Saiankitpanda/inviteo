@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Party hat sticker">
+  <path d="M32 6 12 50h40L32 6z" fill="#6D28D9"/>
+  <path d="M32 6 22 50h9L32 6z" fill="#C4B5FD"/>
+  <path d="M20.5 44.5 32 22l11.5 22.5" fill="none" stroke="#FF5D8F" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="32" cy="6" r="5" fill="#FFD166"/>
+  <circle cx="22" cy="50" r="3" fill="#FFD166"/>
+</svg>

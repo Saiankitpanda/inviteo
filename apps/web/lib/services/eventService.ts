@@ -63,6 +63,19 @@ export class EventService {
       updatedAt: now,
       publishedAt: publishNow ? now : null,
       archivedAt: null,
+      // Invite personalization (owner-directed scope: emojis, stickers, free color, Drive album, section toggles)
+      emojiDecorations: Array.isArray((eventData as any).emojiDecorations)
+        ? (eventData as any).emojiDecorations.slice(0, 6)
+        : [],
+      stickerId: (eventData as any).stickerId || '',
+      accentColor: (eventData as any).accentColor || '',
+      driveAlbumUrl: (eventData as any).driveAlbumUrl || '',
+      showPlaylist: (eventData as any).showPlaylist !== false,
+      showPhotos: (eventData as any).showPhotos !== false,
+      // Venue extras (Google autofill)
+      mapsUrlOverride: (eventData as any).mapsUrlOverride || '',
+      venuePhone: (eventData as any).venuePhone || '',
+      venueWebsite: (eventData as any).venueWebsite || '',
     };
 
     const batch = adminDb.batch();
@@ -174,6 +187,7 @@ export class EventService {
       plusOneNames?: string[];
       notes?: string;
       dietaryPreferences?: string;
+      avatarEmoji?: string;
       invitationToken: string;
       userId?: string | null;
     }
@@ -242,6 +256,7 @@ export class EventService {
         notes: rsvpData.notes || '',
         invitationToken: rsvpData.invitationToken,
         dietaryPreferences: rsvpData.dietaryPreferences || '',
+        avatarEmoji: rsvpData.avatarEmoji || '',
         createdAt: existingGuestSnap.exists ? (existingGuestSnap.data() as any).createdAt : now,
         updatedAt: now,
         respondedAt: now,

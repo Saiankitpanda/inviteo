@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Shield, Palette, Globe, Trash2 } from 'lucide-react';
+import { EMOJI_SET } from '@/lib/emoji';
 
 export default function SettingsPage() {
   const { user, profile, updateProfileData, signOut } = useAuth();
@@ -37,6 +38,41 @@ export default function SettingsPage() {
             label="Email Address"
             disabled
             value={profile?.email || user?.email || 'N/A'}
+          />
+        </div>
+
+        <div>
+          <label className="text-xs font-semibold text-muted uppercase tracking-wider block mb-2">
+            {dict.profile.avatarLabel}
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {EMOJI_SET.slice(0, 16).map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => updateProfileData({ avatarEmoji: emoji } as any)}
+                className={`text-xl w-9 h-9 rounded-lg flex items-center justify-center transition-all ${
+                  (profile as any)?.avatarEmoji === emoji
+                    ? 'bg-primary/20 ring-2 ring-primary/40 scale-110'
+                    : 'bg-black/5 dark:bg-white/5 hover:bg-black/10'
+                }`}
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5 text-left">
+          <label className="text-xs font-semibold text-muted uppercase tracking-wider">
+            {dict.profile.bioLabel}
+          </label>
+          <textarea
+            rows={2}
+            placeholder={dict.profile.bioPh}
+            defaultValue={(profile as any)?.bio || ''}
+            onBlur={(e) => updateProfileData({ bio: e.target.value } as any)}
+            className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground placeholder:text-muted/60 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
           />
         </div>
       </Card>

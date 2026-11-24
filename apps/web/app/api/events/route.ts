@@ -26,11 +26,41 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const validated = createEventSchema.parse(body.event);
+    const rawEvent = body.event || {};
+    const validated = createEventSchema.parse(rawEvent);
     const ownerId = body.ownerId || 'demo-host-1';
     const publishNow = Boolean(body.publish);
 
-    const event = await EventService.createEvent(ownerId, validated, publishNow);
+    // Owner-directed invite personalization (kept outside the domain schema
+    // while the domain package is being refactored by the concurrent session).
+    const extras = {
+      emojiDecorations: Array.isArray(rawEvent.emojiDecorations)
+        ? rawEvent.emojiDecorations.filter((e: unknown) => typeof e === 'string' && e.length <= 8).slice(0, 6)
+        : [],
+      stickerId: typeof rawEvent.stickerId === 'string' ? rawEvent.stickerId.slice(0, 32) : '',
+      accentColor:
+        typeof rawEvent.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(rawEvent.accentColor)
+          ? rawEvent.accentColor
+          : '',
+      driveAlbumUrl:
+        typeof rawEvent.driveAlbumUrl === 'string' && /^https?:\/\//.test(rawEvent.driveAlbumUrl)
+          ? rawEvent.driveAlbumUrl.slice(0, 500)
+          : '',
+      showPlaylist: rawEvent.showPlaylist !== false,
+      showPhotos: rawEvent.showPhotos !== false,
+      mapsUrlOverride:
+        typeof rawEvent.mapsUrlOverride === 'string' && /^https?:\/\//.test(rawEvent.mapsUrlOverride)
+          ? rawEvent.mapsUrlOverride.slice(0, 500)
+          : '',
+      venuePhone:
+        typeof rawEvent.venuePhone === 'string' ? rawEvent.venuePhone.slice(0, 30) : '',
+      venueWebsite:
+        typeof rawEvent.venueWebsite === 'string' && /^https?:\/\//.test(rawEvent.venueWebsite)
+          ? rawEvent.venueWebsite.slice(0, 500)
+          : '',
+    };
+
+    const event = await EventService.createEvent(ownerId, { ...validated, ...extras }, publishNow);
 
     return NextResponse.json({ success: true, event }, { status: 201 });
   } catch (err: any) {

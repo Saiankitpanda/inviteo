@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Music note sticker">
+  <path d="M20 50.5a6 6 0 1 1-2.5-4.9L45 22.5a5 5 0 1 1 2.5 5L22.5 50.5a6 6 0 0 1-2.5 0z" fill="#6D28D9"/>
+  <circle cx="16" cy="50" r="5" fill="#C4B5FD"/>
+  <circle cx="48" cy="24" r="4.5" fill="#C4B5FD"/>
+  <path d="M20.5 45.5 47.5 19.5" stroke="#6D28D9" stroke-width="4" stroke-linecap="round"/>
+</svg>

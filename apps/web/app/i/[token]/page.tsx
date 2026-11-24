@@ -7,8 +7,9 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
-import { Calendar, MapPin, CheckCircle, Clock, Share2, Download, Users, Heart, Music } from 'lucide-react';
+import { Calendar, MapPin, CheckCircle, Clock, Share2, Download, Users, Heart, Music, Link2, Mail, Bell, Phone, Globe, Upload } from 'lucide-react';
 import QRCode from 'qrcode';
+import { STICKERS, EMOJI_SET } from '@/lib/emoji';
 
 export default function PublicInvitationPage() {
   const { token } = useParams<{ token: string }>();
@@ -17,7 +18,7 @@ export default function PublicInvitationPage() {
   const [invitation, setInvitation] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [playlists, setPlaylists] = useState<any[]>([]);
+  const [links, setLinks] = useState<any[]>([]);
   const [photos, setPhotos] = useState<any[]>([]);
 
   // RSVP Form State
@@ -32,6 +33,11 @@ export default function PublicInvitationPage() {
   const [submitting, setSubmitting] = useState(false);
   const [confirmedGuest, setConfirmedGuest] = useState<any>(null);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
+  const [avatarEmoji, setAvatarEmoji] = useState<string>('👋');
+  const [uploadName, setUploadName] = useState('');
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadingAlbum, setUploadingAlbum] = useState(false);
+  const [uploadOk, setUploadOk] = useState(false);
 
   useEffect(() => {
     async function loadInvite() {
@@ -52,7 +58,7 @@ export default function PublicInvitationPage() {
           ]);
           const linksData = await resLinks.json();
           if (linksData.success) {
-            setPlaylists(linksData.links.filter((l: any) => l.category === 'playlist'));
+            setLinks(linksData.links);
           }
           const photosData = await resPhotos.json();
           if (photosData.success) setPhotos(photosData.photos);
@@ -98,6 +104,7 @@ export default function PublicInvitationPage() {
           plusOnes,
           notes,
           dietaryPreferences: dietary,
+          avatarEmoji,
         }),
       });
 
@@ -111,6 +118,34 @@ export default function PublicInvitationPage() {
       alert(err.message || 'Error updating RSVP');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleGuestPhotoUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!uploadFile) return;
+    setUploadingAlbum(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', uploadFile);
+      fd.append('uploaderId', 'guest');
+      fd.append('uploaderName', uploadName.trim() || 'Guest');
+      const res = await fetch(`/api/events/${invitation.id}/photos`, { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.success) {
+        setPhotos([data.photo, ...photos]);
+        setUploadFile(null);
+        setUploadOk(true);
+        setTimeout(() => setUploadOk(false), 3000);
+        const input = document.getElementById('guest-photo-input') as HTMLInputElement | null;
+        if (input) input.value = '';
+      } else {
+        alert(data.error || 'Upload failed');
+      }
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setUploadingAlbum(false);
     }
   };
 
@@ -162,8 +197,15 @@ export default function PublicInvitationPage() {
     );
   }
 
+  const playlists = links.filter((l: any) => l.category === 'playlist');
+  const activities = links.filter((l: any) => l.category !== 'playlist');
+  const sticker = STICKERS.find((s) => s.id === invitation.stickerId) as any;
+
   return (
-    <div className="max-w-3xl mx-auto py-6 px-4">
+    <div
+      className="max-w-3xl mx-auto py-6 px-4"
+      style={invitation.accentColor ? ({ '--primary': invitation.accentColor } as React.CSSProperties) : undefined}
+    >
       {/* Premium Hero Card */}
       <div className="rounded-3xl overflow-hidden border border-border shadow-2xl bg-surface/90 backdrop-blur-xl">
         {/* Cover */}
@@ -179,6 +221,13 @@ export default function PublicInvitationPage() {
               {invitation.category}
             </span>
           </div>
+          {sticker && (
+            <img
+              src={sticker.src}
+              alt={sticker.label}
+              className="absolute top-3 right-3 w-12 h-12 sm:w-16 sm:h-16 drop-shadow-md"
+            />
+          )}
         </div>
 
         {/* Header Details */}
@@ -190,6 +239,12 @@ export default function PublicInvitationPage() {
           <p className="text-sm sm:text-base text-muted max-w-xl mx-auto whitespace-pre-wrap leading-relaxed">
             {invitation.description}
           </p>
+
+          {invitation.emojiDecorations?.length > 0 && (
+            <div className="text-xl sm:text-2xl tracking-wide leading-none">
+              {invitation.emojiDecorations.join(' ')}
+            </div>
+          )}
 
           <div className="pt-4 flex flex-wrap items-center justify-center gap-6 text-sm text-foreground font-medium">
             <div className="flex items-center gap-2">
@@ -208,6 +263,50 @@ export default function PublicInvitationPage() {
             </div>
           </div>
 
+          {/* Maps + support actions */}
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+            {invitation.mapsUrl && (
+              <a
+                href={invitation.mapsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-black/5 dark:bg-white/5 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors"
+              >
+                <MapPin className="w-3.5 h-3.5 text-primary" />
+                {dict.invite.mapsOpen}
+              </a>
+            )}
+            {invitation.hostEmail && (
+              <a
+                href={`mailto:${invitation.hostEmail}?subject=${encodeURIComponent(`Help with: ${invitation.title}`)}`}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-black/5 dark:bg-white/5 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 text-primary" />
+                {dict.invite.supportLink}
+              </a>
+            )}
+            {invitation.venuePhone && (
+              <a
+                href={`tel:${invitation.venuePhone}`}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-black/5 dark:bg-white/5 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors"
+              >
+                <Phone className="w-3.5 h-3.5 text-primary" />
+                {dict.invite.venueCall}
+              </a>
+            )}
+            {invitation.venueWebsite && (
+              <a
+                href={invitation.venueWebsite}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-black/5 dark:bg-white/5 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors"
+              >
+                <Globe className="w-3.5 h-3.5 text-primary" />
+                {dict.invite.venueWebsite}
+              </a>
+            )}
+          </div>
+
           {/* Location revealed upon RSVP condition */}
           {invitation.location?.hideUntilRsvp && !confirmedGuest && (
             <p className="text-xs text-muted italic">
@@ -222,6 +321,42 @@ export default function PublicInvitationPage() {
           )}
         </div>
       </div>
+
+      {/* Host profile */}
+      <div className="mt-6 p-5 rounded-3xl border border-border bg-surface/70 backdrop-blur-xl flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+        <div className="w-14 h-14 rounded-full bg-primary/15 text-3xl flex items-center justify-center shrink-0">
+          {invitation.hostAvatarEmoji || '🎉'}
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-[10px] font-semibold text-muted uppercase tracking-wider">{dict.invite.hostProfile}</p>
+          <h3 className="text-base font-serif font-bold text-foreground">{invitation.hostName}</h3>
+          {invitation.hostBio && <p className="text-xs text-muted mt-1">{invitation.hostBio}</p>}
+          <p className="text-[11px] text-muted mt-1">
+            {dict.invite.eventsHosted}: {invitation.eventsHosted} • {dict.invite.memberSince}
+          </p>
+        </div>
+        {invitation.hostEmail && (
+          <a
+            href={`mailto:${invitation.hostEmail}`}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-black/5 dark:bg-white/5 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors shrink-0"
+          >
+            <Mail className="w-3.5 h-3.5 text-primary" />
+            {dict.invite.supportLink}
+          </a>
+        )}
+      </div>
+
+      {/* Host update (latest in-app notification) */}
+      {invitation.latestReminder && (
+        <div className="mt-6 p-4 rounded-2xl border border-primary/30 bg-primary/10 text-sm">
+          <p className="flex items-center gap-2 font-semibold text-foreground">
+            <Bell className="w-4 h-4 text-primary" />
+            {dict.invite.hostNotice}
+          </p>
+          <p className="mt-1 font-medium text-foreground">{invitation.latestReminder.subject}</p>
+          <p className="text-muted">{invitation.latestReminder.message}</p>
+        </div>
+      )}
 
       {/* RSVP Section */}
       <div className="mt-8">
@@ -238,6 +373,7 @@ export default function PublicInvitationPage() {
                   ? 'Your tentative response is saved!'
                   : dict.rsvp.declinedMessage}
               </h2>
+              <div className="text-4xl leading-none">{confirmedGuest.avatarEmoji || avatarEmoji}</div>
               <p className="text-sm text-muted">
                 Thank you, <span className="font-semibold text-foreground">{confirmedGuest.displayName}</span>!
                 {confirmedGuest.plusOnes > 0 && ` (${confirmedGuest.plusOnes + 1} guests total)`}
@@ -319,6 +455,29 @@ export default function PublicInvitationPage() {
                 ))}
               </div>
 
+              {/* Guest avatar */}
+              <div>
+                <p className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">
+                  {dict.invite.guestAvatar}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {EMOJI_SET.slice(0, 12).map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      onClick={() => setAvatarEmoji(emoji)}
+                      className={`text-xl w-9 h-9 rounded-lg flex items-center justify-center transition-all ${
+                        avatarEmoji === emoji
+                          ? 'bg-primary/20 ring-2 ring-primary/40 scale-110'
+                          : 'bg-black/5 dark:bg-white/5 hover:bg-black/10'
+                      }`}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Guest details */}
               <div className="space-y-4">
                 <Input
@@ -385,9 +544,9 @@ export default function PublicInvitationPage() {
         </Card>
       </div>
 
-      {/* Event Space: playlist + photo album */}
+      {/* Event Space: playlist, activities & photo album */}
       <div className="mt-8 space-y-8">
-        {playlists.length > 0 && (
+        {invitation.showPlaylist && playlists.length > 0 && (
           <section>
             <h2 className="text-xl font-serif font-bold text-foreground mb-4 flex items-center gap-2">
               <Music className="w-5 h-5 text-primary" />
@@ -412,23 +571,95 @@ export default function PublicInvitationPage() {
           </section>
         )}
 
-        {photos.length > 0 && (
+        {invitation.showPlaylist && activities.length > 0 && (
+          <section>
+            <h2 className="text-xl font-serif font-bold text-foreground mb-4 flex items-center gap-2">
+              <Link2 className="w-5 h-5 text-primary" />
+              {dict.invite.activitiesTitle}
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {activities.map((act) => (
+                <a
+                  key={act.id}
+                  href={act.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block p-4 rounded-2xl border border-border bg-surface/60 hover:border-primary/50 transition-colors"
+                >
+                  <p className="text-sm font-semibold text-foreground truncate">{act.title}</p>
+                  <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                    ↗ {dict.invite.open}
+                  </span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {invitation.showPhotos && (
           <section>
             <h2 className="text-xl font-serif font-bold text-foreground mb-4 flex items-center gap-2">
               <Heart className="w-5 h-5 text-primary" />
               {dict.invite.albumTitle}
             </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {photos.map((p) => (
-                <img
-                  key={p.id}
-                  src={`/api/events/${invitation.id}/photos/${p.id}/file`}
-                  alt={dict.space.photoAlt}
-                  loading="lazy"
-                  className="aspect-square w-full object-cover rounded-2xl border border-border"
+
+            {invitation.driveAlbumUrl && (
+              <a
+                href={invitation.driveAlbumUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="block mb-4 p-5 rounded-2xl border border-border bg-surface/60 hover:border-primary/50 transition-colors text-center"
+              >
+                <p className="text-sm font-semibold text-foreground">{dict.invite.driveAlbum}</p>
+                <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                  ↗ {dict.invite.open}
+                </span>
+              </a>
+            )}
+
+            <form
+              onSubmit={handleGuestPhotoUpload}
+              className="mb-4 p-4 rounded-2xl border border-dashed border-border bg-black/5 dark:bg-white/5 space-y-3"
+            >
+              <p className="text-xs font-semibold text-foreground">{dict.invite.addPhotos}</p>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <Input
+                  placeholder={dict.invite.uploadNamePh}
+                  value={uploadName}
+                  onChange={(e) => setUploadName(e.target.value)}
                 />
-              ))}
-            </div>
+                <input
+                  id="guest-photo-input"
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                  className="w-full text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                />
+              </div>
+              <Button variant="primary" size="sm" type="submit" isLoading={uploadingAlbum} disabled={!uploadFile}>
+                <Upload className="w-3.5 h-3.5" />
+                {dict.invite.uploadBtn}
+              </Button>
+              {uploadOk && (
+                <p role="status" className="text-xs" style={{ color: 'var(--success)' }}>
+                  {dict.invite.uploadOk}
+                </p>
+              )}
+            </form>
+
+            {photos.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {photos.map((p) => (
+                  <img
+                    key={p.id}
+                    src={`/api/events/${invitation.id}/photos/${p.id}/file`}
+                    alt={dict.space.photoAlt}
+                    loading="lazy"
+                    className="aspect-square w-full object-cover rounded-2xl border border-border"
+                  />
+                ))}
+              </div>
+            )}
           </section>
         )}
       </div>

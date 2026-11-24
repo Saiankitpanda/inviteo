@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Sparkle sticker">
+  <path d="M32 4c2.5 15 12.5 25 28 28-15.5 3-25.5 13-28 28-2.5-15-12.5-25-28-28 15.5-3 25.5-13 28-28z" fill="#FFD166"/>
+  <circle cx="52" cy="12" r="3" fill="#FF5D8F"/>
+  <circle cx="12" cy="50" r="2.5" fill="#C4B5FD"/>
+</svg>

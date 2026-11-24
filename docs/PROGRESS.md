@@ -50,3 +50,25 @@ Owner request received at ~00:44 local. Maps to PRD P10 (shared links incl. play
 - **Typecheck:** apps/web errors back to the pre-existing 122 baseline — the new routes/pages add **zero** errors.
 - **Screenshots:** `/tmp/opencode/music-images/` — `space-music-album.png`, `space-after-ui-upload.png`, `invite-playlist-album.png`, `invite-hindi-album.png`, `invite-mobile-album.png`.
 - Notes: `next lint` unavailable (ESLint not installed in `apps/web` — pre-existing, not introduced here). `tsconfig.tsbuildinfo` churn left out of the commit.
+
+## Batch 2: owner-directed "emoji/stickers, Drive album, maps, co-hosts, auto-reminders, free color, publish toggles, activities, support, profiles, guest uploads, Google autofill"
+
+### What was built (commit follows)
+- **Emoji & sticker pack**: `apps/web/lib/emoji.ts` (40 emoji set, 6 original sticker SVGs in `public/assets/stickers/` + runtime copies), builder decoration picker + invite hero rendering.
+- **Drive-linked album**: builder field (pre-fills from `NEXT_PUBLIC_GOOGLE_DRIVE_FOLDER_URL`), invite shows "Open Photo Album (Google Drive)" when set; in-app album remains the fallback.
+- **Google Maps location**: invite derives `mapsUrl` from venue (or host `mapsUrlOverride` from autofill), "Open in Google Maps" button; venue phone/website buttons when present.
+- **Co-hosts**: `members` API (GET/POST/DELETE, owner protected), workspace Overview card, owner role seeded by EventService.
+- **Auto-drafted reminders**: subject/message prefilled from event details, channel select (email / in-app), in-app deliveries surface as a "Host update" banner on the invite.
+- **Free color**: custom `accentColor` (color input + 4 presets) applied to the invitation via CSS var.
+- **Publish toggles**: `showPlaylist` / `showPhotos` on the invitation.
+- **Activities links**: Space composer with category select + one-tap suggestions; all non-playlist links appear on the invite ("Activities & Links").
+- **Support**: "Contact host" mailto from the host profile.
+- **Profiles**: host card on invite (avatar emoji, bio, events hosted, contact), guest avatar emoji in RSVP (shown in guest list + confirmation), settings bio + avatar. Profile writes moved to server route (`/api/users/upsert`) because demo sessions have no Firebase Auth and rules deny client writes; demo session now persists across refresh (localStorage).
+- **Guest photo upload**: guests can add photos to the album from the invite.
+
+### Evidence
+- **API (curl):** members CRUD incl. owner-protection; RSVP `avatarEmoji` persisted; profile upsert/GET; links normalization (`activity` → domain enum `other`).
+- **Playwright (live emulators):** builder decorations + custom color publish (accent applied as `--primary` on invite); autofill fallback note; host card (name/bio/avatar/events hosted); guest RSVP avatar + guest album upload; co-host add/remove UI; activity link end-to-end on invite; auto-drafted reminder + in-app "Host update" banner; Hindi rendering; mobile invite.
+- **Typecheck:** apps/web at the pre-existing 122-error baseline — zero new errors.
+- **Screenshots:** `/tmp/opencode/batch2/` (builder, invite host profile, guest upload, co-hosts, links, reminder channel, final invite, mobile).
+- **Notes:** Google Places autofill calls the API only when `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is set; without it a maps search link is attached automatically (owner adds credentials later). Firestore rules unchanged (server routes use Admin SDK).

@@ -29,7 +29,12 @@ export async function POST(
   try {
     const { eventId } = await params;
     const body = await req.json();
-    const validated = createSharedLinkSchema.parse(body);
+    // The domain schema's category enum predates 'activity'; normalize it to 'other'.
+    const normalizedBody = {
+      ...body,
+      category: body.category === 'activity' ? 'other' : body.category,
+    };
+    const validated = createSharedLinkSchema.parse(normalizedBody);
 
     const docRef = adminDb.collection('events').doc(eventId).collection('links').doc();
     const now = new Date().toISOString();
