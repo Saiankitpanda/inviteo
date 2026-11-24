@@ -1,0 +1,370 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { useParams } from 'next/navigation';
+import { useAppTheme } from '@/lib/context/ThemeContext';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Badge } from '@/components/ui/Badge';
+import { Calendar, MapPin, CheckCircle, Clock, Share2, Download, Users, Heart } from 'lucide-react';
+import QRCode from 'qrcode';
+
+export default function PublicInvitationPage() {
+  const { token } = useParams<{ token: string }>();
+  const { dict } = useAppTheme();
+
+  const [invitation, setInvitation] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // RSVP Form State
+  const [status, setStatus] = useState<'going' | 'maybe' | 'declined'>('going');
+  const [guestName, setGuestName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [plusOnes, setPlusOnes] = useState(0);
+  const [notes, setNotes] = useState('');
+  const [dietary, setDietary] = useState('');
+  
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmedGuest, setConfirmedGuest] = useState<any>(null);
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function loadInvite() {
+      try {
+        const res = await fetch(`/api/invitations/${token}`);
+        const data = await res.json();
+        if (!data.success) {
+          throw new Error(data.error || 'Invitation not found');
+        }
+        setInvitation(data.invitation);
+      } catch (err: any) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+    if (token) {
+      loadInvite();
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && token) {
+      QRCode.toDataURL(window.location.href, { margin: 2, width: 220 })
+        .then(setQrCodeDataUrl)
+        .catch(console.warn);
+    }
+  }, [token]);
+
+  const handleRsvpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!guestName.trim()) {
+      alert('Please enter your name');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/invitations/${token}/rsvp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          guestName,
+          email: email || undefined,
+          phoneNumber: phoneNumber || undefined,
+          status,
+          plusOnes,
+          notes,
+          dietaryPreferences: dietary,
+        }),
+      });
+
+      const data = await res.json();
+      if (!data.success) {
+        throw new Error(data.error || 'Failed to submit RSVP');
+      }
+
+      setConfirmedGuest(data.guest);
+    } catch (err: any) {
+      alert(err.message || 'Error updating RSVP');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const generateICS = () => {
+    if (!invitation) return;
+    const icsContent = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//inviteo//Events//EN',
+      'BEGIN:VEVENT',
+      `SUMMARY:${invitation.title}`,
+      `DESCRIPTION:${invitation.description}`,
+      `LOCATION:${invitation.location?.name || ''}`,
+      `DTSTART:${new Date(invitation.startAt).toISOString().replace(/-|:|\.\d+/g, '')}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+
+    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `${invitation.title.replace(/\s+/g, '_')}.ics`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  if (loading) {
+    return (
+      <div className="max-w-2xl mx-auto py-16 text-center">
+        <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+        <p className="text-sm text-muted">Loading your personal invitation...</p>
+      </div>
+    );
+  }
+
+  if (error || !invitation) {
+    return (
+      <div className="max-w-md mx-auto my-16 text-center">
+        <Card>
+          <div className="w-12 h-12 bg-declined/20 text-declined rounded-full flex items-center justify-center mx-auto mb-3">
+            !
+          </div>
+          <h2 className="text-xl font-bold font-serif">Invitation Unavailable</h2>
+          <p className="text-sm text-muted mt-2">{error || 'This invitation link may have expired or been revoked.'}</p>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-3xl mx-auto py-6 px-4">
+      {/* Premium Hero Card */}
+      <div className="rounded-3xl overflow-hidden border border-border shadow-2xl bg-surface/90 backdrop-blur-xl">
+        {/* Cover */}
+        <div className="relative aspect-[16/9] sm:aspect-[21/9] w-full overflow-hidden">
+          <img
+            src={invitation.coverPath}
+            alt={invitation.title}
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/30 to-black/30" />
+          <div className="absolute top-4 left-4">
+            <span className="px-3.5 py-1 rounded-full text-xs font-semibold bg-white/80 dark:bg-black/80 backdrop-blur-md text-foreground capitalize shadow-sm">
+              {invitation.category}
+            </span>
+          </div>
+        </div>
+
+        {/* Header Details */}
+        <div className="p-6 sm:p-10 text-center space-y-4">
+          <h1 className="text-3xl sm:text-4xl font-serif font-bold text-foreground tracking-tight leading-tight">
+            {invitation.title}
+          </h1>
+
+          <p className="text-sm sm:text-base text-muted max-w-xl mx-auto whitespace-pre-wrap leading-relaxed">
+            {invitation.description}
+          </p>
+
+          <div className="pt-4 flex flex-wrap items-center justify-center gap-6 text-sm text-foreground font-medium">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-primary" />
+              <span>{new Date(invitation.startAt).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })}</span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-primary" />
+              <span>{invitation.location?.name}</span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-primary" />
+              <span>{invitation.stats.goingCount} attending</span>
+            </div>
+          </div>
+
+          {/* Location revealed upon RSVP condition */}
+          {invitation.location?.hideUntilRsvp && !confirmedGuest && (
+            <p className="text-xs text-muted italic">
+              Exact address and directions will be revealed right after you confirm your RSVP.
+            </p>
+          )}
+
+          {invitation.location?.address && (!invitation.location.hideUntilRsvp || confirmedGuest) && (
+            <div className="p-3 bg-black/5 dark:bg-white/5 rounded-xl border border-border inline-block text-xs text-foreground">
+              📍 {invitation.location.address}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* RSVP Section */}
+      <div className="mt-8">
+        <Card className="p-6 sm:p-8">
+          {confirmedGuest ? (
+            <div className="text-center space-y-4 py-4">
+              <div className="w-16 h-16 bg-success/20 text-success rounded-full flex items-center justify-center mx-auto">
+                <CheckCircle className="w-8 h-8" />
+              </div>
+              <h2 className="text-2xl font-serif font-bold text-foreground">
+                {confirmedGuest.status === 'going'
+                  ? dict.rsvp.confirmed
+                  : confirmedGuest.status === 'maybe'
+                  ? 'Your tentative response is saved!'
+                  : dict.rsvp.declinedMessage}
+              </h2>
+              <p className="text-sm text-muted">
+                Thank you, <span className="font-semibold text-foreground">{confirmedGuest.displayName}</span>!
+                {confirmedGuest.plusOnes > 0 && ` (${confirmedGuest.plusOnes + 1} guests total)`}
+              </p>
+
+              <div className="pt-4 flex flex-wrap items-center justify-center gap-3">
+                <Button variant="outline" size="sm" onClick={generateICS}>
+                  <Download className="w-4 h-4" />
+                  {dict.rsvp.addToCalendar}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    navigator.clipboard.writeText(window.location.href);
+                    alert('Invitation link copied!');
+                  }}
+                >
+                  <Share2 className="w-4 h-4" />
+                  {dict.rsvp.shareInvite}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setConfirmedGuest(null)}
+                >
+                  Edit Response
+                </Button>
+              </div>
+
+              {/* QR Code */}
+              {qrCodeDataUrl && (
+                <div className="mt-6 pt-6 border-t border-border flex flex-col items-center">
+                  <span className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">
+                    Event Entry Pass
+                  </span>
+                  <div className="p-3 bg-white rounded-2xl shadow-md border border-border">
+                    <img src={qrCodeDataUrl} alt="Invitation QR" className="w-32 h-32" />
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <form onSubmit={handleRsvpSubmit} className="space-y-6">
+              <div className="text-center">
+                <h2 className="text-xl font-serif font-bold text-foreground">
+                  {dict.rsvp.heading}
+                </h2>
+                <p className="text-xs text-muted mt-1">
+                  Please let the host know if you will be joining.
+                </p>
+              </div>
+
+              {/* Status Radio Choices */}
+              <div className="grid grid-cols-3 gap-3">
+                {(['going', 'maybe', 'declined'] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setStatus(s)}
+                    className={`py-3 px-4 rounded-xl border text-sm font-semibold transition-all flex flex-col items-center gap-1 ${
+                      status === s
+                        ? s === 'going'
+                          ? 'bg-success/20 border-success text-success ring-2 ring-success/30'
+                          : s === 'maybe'
+                          ? 'bg-maybe/20 border-maybe text-maybe ring-2 ring-maybe/30'
+                          : 'bg-declined/20 border-declined text-declined ring-2 ring-declined/30'
+                        : 'border-border bg-black/5 dark:bg-white/5 text-muted hover:border-foreground/30'
+                    }`}
+                  >
+                    <span>
+                      {s === 'going'
+                        ? `✓ ${dict.rsvp.going}`
+                        : s === 'maybe'
+                        ? `? ${dict.rsvp.maybe}`
+                        : `✕ ${dict.rsvp.declined}`}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Guest details */}
+              <div className="space-y-4">
+                <Input
+                  label={dict.rsvp.yourName}
+                  placeholder="e.g. Maya Sharma"
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                  required
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Input
+                    label="Email (optional)"
+                    type="email"
+                    placeholder="maya@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                  <Input
+                    label="Phone Number (optional)"
+                    placeholder="+1 555 123 4567"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                  />
+                </div>
+
+                {status === 'going' && invitation.rsvpSettings.allowPlusOnes && (
+                  <Input
+                    label={dict.rsvp.plusOnesCount}
+                    type="number"
+                    min={0}
+                    max={invitation.rsvpSettings.maxPlusOnesPerGuest || 5}
+                    value={plusOnes}
+                    onChange={(e) => setPlusOnes(Number(e.target.value))}
+                  />
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Input
+                    label={dict.rsvp.dietary}
+                    placeholder="e.g. Vegetarian, Nut Allergy"
+                    value={dietary}
+                    onChange={(e) => setDietary(e.target.value)}
+                  />
+                  <Input
+                    label={dict.rsvp.notes}
+                    placeholder="Excited to celebrate with you!"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <Button
+                variant="primary"
+                type="submit"
+                className="w-full py-3.5 text-base font-semibold"
+                isLoading={submitting}
+              >
+                {dict.rsvp.submit}
+              </Button>
+            </form>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

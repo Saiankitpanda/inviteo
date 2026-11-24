@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { Locale, getDictionary, dictionaries } from '@inviteo/i18n';
+import { Locale, getDictionary, dictionaries } from '@/lib/i18n';
 
 export type Theme = 'emerald' | 'sapphire' | 'amethyst' | 'ruby';
 export type Appearance = 'system' | 'light' | 'dark';

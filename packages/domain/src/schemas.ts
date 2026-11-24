@@ -110,3 +110,80 @@ export const inviteProjectionSchema = z.object({
   status: eventStatusSchema,
 });
 export type InviteProjection = z.infer<typeof inviteProjectionSchema>;
+
+export const createPollSchema = z.object({
+  question: z.string().min(1, 'Question is required').max(240),
+  options: z.array(z.string().min(1, 'Option cannot be empty').max(100)).min(2, 'At least 2 options required').max(10),
+  allowMultiple: z.boolean().default(false),
+});
+export type CreatePollInput = z.infer<typeof createPollSchema>;
+
+export const scheduleReminderSchema = z.object({
+  scheduledAt: z.string().min(1),
+  audience: z.enum(['all', 'going', 'maybe', 'pending', 'unresponded']).default('all'),
+  subject: z.string().min(1, 'Subject is required').max(120),
+  message: z.string().min(1, 'Message is required').max(1000),
+  channel: z.enum(['email', 'push', 'sms', 'in_app']).default('email'),
+});
+export type ScheduleReminderInput = z.infer<typeof scheduleReminderSchema>;
+
+export const createEventSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(120),
+  description: z.string().max(2000).default(''),
+  category: z.string().default('birthday'),
+  templateId: z.string().default('birthday'),
+  coverPath: z.string().default('/assets/covers/birthday.svg'),
+  startAt: z.string().min(1),
+  endAt: z.string().nullable().optional(),
+  timeZone: z.string().default('UTC'),
+  location: z.object({
+    name: z.string().min(1, 'Location name is required'),
+    address: z.string().optional(),
+    isOnline: z.boolean().default(false),
+    onlineUrl: z.string().optional(),
+    hideUntilRsvp: z.boolean().default(false),
+  }),
+  visibility: z.enum(['public', 'unlisted', 'private', 'restricted']).default('unlisted'),
+  rsvpSettings: z.object({
+    allowPlusOnes: z.boolean().default(true),
+    maxPlusOnesPerGuest: z.number().int().min(0).max(10).default(1),
+    capacity: z.number().int().positive().nullable().optional(),
+    rsvpDeadline: z.string().nullable().optional(),
+    requireApproval: z.boolean().default(false),
+  }).default({}),
+});
+
+export const submitRSVPSchema = z.object({
+  guestName: z.string().trim().min(1, 'Name is required').max(80),
+  email: z.string().email().optional().or(z.literal('')),
+  phoneNumber: z.string().optional().or(z.literal('')),
+  status: z.enum(['going', 'maybe', 'declined']),
+  plusOnes: z.number().int().min(0).max(10).default(0),
+  plusOneNames: z.array(z.string()).optional().default([]),
+  notes: z.string().max(500).optional(),
+  dietaryPreferences: z.string().max(200).optional(),
+});
+
+export const createAnnouncementSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(120),
+  content: z.string().trim().min(1, 'Content is required').max(2000),
+  isPinned: z.boolean().default(false),
+});
+export type CreateAnnouncementInput = z.infer<typeof createAnnouncementSchema>;
+
+export const createSharedLinkSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(80),
+  url: z.string().url('Must be a valid URL'),
+  category: z.enum(['playlist', 'photos', 'registry', 'location', 'other']).default('other'),
+});
+export type CreateSharedLinkInput = z.infer<typeof createSharedLinkSchema>;
+
+export const votePollSchema = z.object({
+  optionIds: z.array(z.string().min(1)).min(1, 'Choose at least one option'),
+});
+export type VotePollInput = z.infer<typeof votePollSchema>;
+
+export const updateEventSchema = createEventSchema.partial().extend({
+  status: z.enum(['draft', 'published', 'archived', 'cancelled']).optional(),
+});
+export type UpdateEventInput = z.infer<typeof updateEventSchema>;
