@@ -24,8 +24,13 @@ import {
   Archive,
   CheckCircle,
   Copy,
+  Music,
+  ImagePlus,
+  Upload,
+  Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
+import type { PhotoDoc } from '@/app/api/events/[eventId]/photos/route';
 
 export default function ManageEventPage() {
   const { id } = useParams<{ id: string }>();
@@ -38,6 +43,7 @@ export default function ManageEventPage() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [links, setLinks] = useState<SharedLink[]>([]);
   const [reminders, setReminders] = useState<ReminderJob[]>([]);
+  const [photos, setPhotos] = useState<PhotoDoc[]>([]);
 
   const [activeTab, setActiveTab] = useState<'overview' | 'guests' | 'space' | 'reminders'>('overview');
   const [loading, setLoading] = useState(true);
@@ -50,6 +56,10 @@ export default function ManageEventPage() {
   const [pollOption2, setPollOption2] = useState('');
   const [linkTitle, setLinkTitle] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
+  const [playlistName, setPlaylistName] = useState('');
+  const [playlistUrl, setPlaylistUrl] = useState('');
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [reminderSubject, setReminderSubject] = useState('');
   const [reminderMessage, setReminderMessage] = useState('');
   const [reminderAudience, setReminderAudience] = useState<'all' | 'going' | 'maybe' | 'pending'>('all');
@@ -58,13 +68,14 @@ export default function ManageEventPage() {
 
   const loadData = async () => {
     try {
-      const [resEvent, resGuests, resPolls, resAnnounce, resLinks, resReminders] = await Promise.all([
+      const [resEvent, resGuests, resPolls, resAnnounce, resLinks, resReminders, resPhotos] = await Promise.all([
         fetch(`/api/events/${id}`),
         fetch(`/api/events/${id}/guests`),
         fetch(`/api/events/${id}/polls`),
         fetch(`/api/events/${id}/announcements`),
         fetch(`/api/events/${id}/links`),
         fetch(`/api/events/${id}/reminders`),
+        fetch(`/api/events/${id}/photos`),
       ]);
 
       const dataEvent = await resEvent.json();
@@ -84,6 +95,9 @@ export default function ManageEventPage() {
 
       const dataReminders = await resReminders.json();
       if (dataReminders.success) setReminders(dataReminders.reminders);
+
+      const dataPhotos = await resPhotos.json();
+      if (dataPhotos.success) setPhotos(dataPhotos.photos);
     } catch (e) {
       console.error('Failed to load event data:', e);
     } finally {
@@ -217,6 +231,79 @@ export default function ManageEventPage() {
         const refreshed = await fetch(`/api/events/${id}/reminders`).then((r) => r.json());
         if (refreshed.success) setReminders(refreshed.reminders);
       }
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleAddPlaylist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!playlistName || !playlistUrl) return;
+    try {
+      const res = await fetch(`/api/events/${id}/links`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: playlistName,
+          url: playlistUrl,
+          category: 'playlist',
+          creatorId: user?.uid || 'demo-host-1',
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setLinks([data.link, ...links]);
+        setPlaylistName('');
+        setPlaylistUrl('');
+      } else {
+        alert(data.error || 'Playlist could not be added');
+      }
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleRemoveLink = async (linkId: string) => {
+    try {
+      const res = await fetch(`/api/events/${id}/links?linkId=${linkId}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) setLinks(links.filter((l) => l.id !== linkId));
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleUploadPhoto = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!photoFile) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', photoFile);
+      fd.append('uploaderId', user?.uid || 'demo-host-1');
+      fd.append('uploaderName', user?.displayName || 'Host');
+      const res = await fetch(`/api/events/${id}/photos`, { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.success) {
+        setPhotos([data.photo, ...photos]);
+        setPhotoFile(null);
+        const input = document.getElementById('photo-input') as HTMLInputElement | null;
+        if (input) input.value = '';
+      } else {
+        alert(data.error || 'Upload failed');
+      }
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleRemovePhoto = async (photoId: string) => {
+    try {
+      const res = await fetch(`/api/events/${id}/photos?photoId=${photoId}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) setPhotos(photos.filter((p) => p.id !== photoId));
     } catch (err: any) {
       alert(err.message);
     }
@@ -413,6 +500,7 @@ export default function ManageEventPage() {
 
       {/* TAB 3: COLLABORATIVE EVENT SPACE */}
       {activeTab === 'space' && (
+        <>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Announcements */}
           <div className="space-y-4">
@@ -516,6 +604,117 @@ export default function ManageEventPage() {
             </div>
           </div>
         </div>
+
+        {/* Music & Playlist + Photo Album */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+          {/* Music & Playlist */}
+          <div className="space-y-4">
+            <Card>
+              <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
+                <Music className="w-4 h-4 text-primary" />
+                {dict.space.musicTitle}
+              </h2>
+              <form onSubmit={handleAddPlaylist} className="space-y-3">
+                <Input
+                  placeholder={dict.space.playlistNamePh}
+                  value={playlistName}
+                  onChange={(e) => setPlaylistName(e.target.value)}
+                  required
+                />
+                <Input
+                  placeholder={dict.space.playlistUrlPh}
+                  value={playlistUrl}
+                  onChange={(e) => setPlaylistUrl(e.target.value)}
+                  required
+                />
+                <Button variant="primary" size="sm" type="submit">
+                  <Music className="w-3.5 h-3.5" />
+                  {dict.space.addPlaylist}
+                </Button>
+              </form>
+            </Card>
+
+            <div className="space-y-3">
+              {links.filter((l) => l.category === 'playlist').length === 0 ? (
+                <p className="text-xs text-muted py-4 text-center">{dict.space.noMusic}</p>
+              ) : (
+                links
+                  .filter((l) => l.category === 'playlist')
+                  .map((l) => (
+                    <Card key={l.id} className="p-4 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-foreground truncate">{l.title}</p>
+                        <a
+                          href={l.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs text-primary hover:underline inline-flex items-center gap-1 mt-1"
+                        >
+                          ▶ {dict.space.listen}
+                        </a>
+                      </div>
+                      <button
+                        onClick={() => handleRemoveLink(l.id)}
+                        className="text-xs text-declined hover:underline flex items-center gap-1 shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        {dict.space.remove}
+                      </button>
+                    </Card>
+                  ))
+              )}
+            </div>
+          </div>
+
+          {/* Photo Album */}
+          <div className="space-y-4">
+            <Card>
+              <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
+                <ImagePlus className="w-4 h-4 text-primary" />
+                {dict.space.photosTitle}
+              </h2>
+              <form onSubmit={handleUploadPhoto} className="space-y-3">
+                <input
+                  id="photo-input"
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                  className="w-full text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                  required
+                />
+                <Button variant="primary" size="sm" type="submit" isLoading={uploading} disabled={!photoFile}>
+                  <Upload className="w-3.5 h-3.5" />
+                  {dict.space.uploadPhoto}
+                </Button>
+              </form>
+            </Card>
+
+            {photos.length === 0 ? (
+              <p className="text-xs text-muted py-4 text-center">{dict.space.noPhotos}</p>
+            ) : (
+              <div className="grid grid-cols-3 gap-2">
+                {photos.map((p) => (
+                  <div key={p.id} className="group relative overflow-hidden rounded-xl border border-border">
+                    <img
+                      src={`/api/events/${id}/photos/${p.id}/file`}
+                      alt={dict.space.photoAlt}
+                      className="aspect-square w-full object-cover"
+                      loading="lazy"
+                    />
+                    <button
+                      onClick={() => handleRemovePhoto(p.id)}
+                      title={dict.space.remove}
+                      className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        </>
       )}
 
       {/* TAB 4: REMINDERS & NOTIFICATIONS */}

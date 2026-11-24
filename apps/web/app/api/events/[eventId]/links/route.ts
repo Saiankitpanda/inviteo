@@ -50,3 +50,26 @@ export async function POST(
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }
 }
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ eventId: string }> }
+) {
+  try {
+    const { eventId } = await params;
+    const { searchParams } = new URL(req.url);
+    const linkId = searchParams.get('linkId');
+    if (!linkId) {
+      return NextResponse.json({ success: false, error: 'linkId is required' }, { status: 400 });
+    }
+    await adminDb
+      .collection('events')
+      .doc(eventId)
+      .collection('links')
+      .doc(linkId)
+      .delete();
+    return NextResponse.json({ success: true, removed: linkId });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  }
+}

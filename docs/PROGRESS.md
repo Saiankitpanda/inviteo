@@ -21,3 +21,32 @@ Screenshots generated automatically via Playwright Chromium headless engine unde
 - `create-1440px.png`, `create-768px.png`, `create-375px.png`
 - `login-1440px.png`, `login-768px.png`, `login-375px.png`
 - `invite-1440px.png`
+
+## In progress: Event Space — Music & Photo Album (owner-directed: "music n images")
+
+Owner request received at ~00:44 local. Maps to PRD P10 (shared links incl. playlist URLs) and P11 (shared photo album). No changes to `packages/domain` (being refactored by the concurrent master session); photo types live in the app layer.
+
+### Proposed changes
+- NEW `apps/web/app/api/events/[eventId]/photos/route.ts` — GET list; POST multipart image upload (image/* only, ≤8 MB) to Storage emulator path `events/{eventId}/photos/{photoId}` + Firestore `photos` subcollection doc; DELETE by id (doc + object).
+- NEW `apps/web/app/api/events/[eventId]/photos/[photoId]/file/route.ts` — streams the stored photo so guests can view album without auth.
+- EDIT `apps/web/app/api/events/[eventId]/links/route.ts` — add DELETE by link id.
+- EDIT `apps/web/app/app/events/[id]/page.tsx` — Space tab gains Music & Playlist card (add/listen/remove) and Photo Album card (upload/grid/remove).
+- EDIT `apps/web/app/i/[token]/page.tsx` — invite gains Event Playlist and Photo Album sections.
+- EDIT `apps/web/lib/i18n.ts` — en/hi strings for the above.
+
+### Test plan
+- curl: link CRUD; photo upload (valid PNG), reject non-image and >8 MB; photo list; file stream; deletes.
+- Playwright walkthrough (desktop 1440 + mobile 375): add playlist, upload photos in Space; invite shows playlist + album; Hindi render.
+- Typecheck: diff against pre-existing 122 errors — new files must add zero.
+- Evidence + screenshots recorded below; checkpoint commit after green.
+
+### Risks
+- Concurrent master session may resume mid-work; working fast, committing a clean checkpoint.
+- Emulator-only file streaming; guest album access is link-scoped (unlisted invite) like the rest of the invite.
+
+### Evidence (completed)
+- **API (15/15 green, curl against live emulators):** playlist POST/GET/DELETE; photo POST (multipart PNG) / GET / file-stream (byte-identical, `image/png`) / DELETE (doc + object); non-image `text/plain` rejected; `image/svg+xml` rejected (raster whitelist); 9 MB upload rejected (8 MB cap); missing photo 404; missing `photoId` 400.
+- **UI (Playwright, live server):** Space tab renders Music & Playlist card (2 playlists) + Photo Album (4 photos); uploading through the real file input grew the album to 5; invite page shows Event Playlist + Photo Album (5 images streamed via `/api/.../file`); Hindi (`कार्यक्रम प्लेलिस्ट`, `फोटो एल्बम`, `सुनें`) renders; mobile 375px album renders.
+- **Typecheck:** apps/web errors back to the pre-existing 122 baseline — the new routes/pages add **zero** errors.
+- **Screenshots:** `/tmp/opencode/music-images/` — `space-music-album.png`, `space-after-ui-upload.png`, `invite-playlist-album.png`, `invite-hindi-album.png`, `invite-mobile-album.png`.
+- Notes: `next lint` unavailable (ESLint not installed in `apps/web` — pre-existing, not introduced here). `tsconfig.tsbuildinfo` churn left out of the commit.

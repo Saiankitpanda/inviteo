@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
-import { Calendar, MapPin, CheckCircle, Clock, Share2, Download, Users, Heart } from 'lucide-react';
+import { Calendar, MapPin, CheckCircle, Clock, Share2, Download, Users, Heart, Music } from 'lucide-react';
 import QRCode from 'qrcode';
 
 export default function PublicInvitationPage() {
@@ -17,6 +17,8 @@ export default function PublicInvitationPage() {
   const [invitation, setInvitation] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [playlists, setPlaylists] = useState<any[]>([]);
+  const [photos, setPhotos] = useState<any[]>([]);
 
   // RSVP Form State
   const [status, setStatus] = useState<'going' | 'maybe' | 'declined'>('going');
@@ -40,6 +42,23 @@ export default function PublicInvitationPage() {
           throw new Error(data.error || 'Invitation not found');
         }
         setInvitation(data.invitation);
+
+        // Best-effort: fetch the event Space extras (playlist + photo album)
+        const eventId = data.invitation.id;
+        try {
+          const [resLinks, resPhotos] = await Promise.all([
+            fetch(`/api/events/${eventId}/links`),
+            fetch(`/api/events/${eventId}/photos`),
+          ]);
+          const linksData = await resLinks.json();
+          if (linksData.success) {
+            setPlaylists(linksData.links.filter((l: any) => l.category === 'playlist'));
+          }
+          const photosData = await resPhotos.json();
+          if (photosData.success) setPhotos(photosData.photos);
+        } catch (spaceErr) {
+          console.warn('Could not load event space extras:', spaceErr);
+        }
       } catch (err: any) {
         setError(err.message);
       } finally {
@@ -364,6 +383,54 @@ export default function PublicInvitationPage() {
             </form>
           )}
         </Card>
+      </div>
+
+      {/* Event Space: playlist + photo album */}
+      <div className="mt-8 space-y-8">
+        {playlists.length > 0 && (
+          <section>
+            <h2 className="text-xl font-serif font-bold text-foreground mb-4 flex items-center gap-2">
+              <Music className="w-5 h-5 text-primary" />
+              {dict.invite.playlistTitle}
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {playlists.map((pl) => (
+                <a
+                  key={pl.id}
+                  href={pl.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block p-4 rounded-2xl border border-border bg-surface/60 hover:border-primary/50 transition-colors"
+                >
+                  <p className="text-sm font-semibold text-foreground truncate">{pl.title}</p>
+                  <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                    ▶ {dict.space.listen}
+                  </span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {photos.length > 0 && (
+          <section>
+            <h2 className="text-xl font-serif font-bold text-foreground mb-4 flex items-center gap-2">
+              <Heart className="w-5 h-5 text-primary" />
+              {dict.invite.albumTitle}
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {photos.map((p) => (
+                <img
+                  key={p.id}
+                  src={`/api/events/${invitation.id}/photos/${p.id}/file`}
+                  alt={dict.space.photoAlt}
+                  loading="lazy"
+                  className="aspect-square w-full object-cover rounded-2xl border border-border"
+                />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );
