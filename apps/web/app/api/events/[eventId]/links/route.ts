@@ -1,0 +1,52 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { adminDb } from '@/lib/firebase/admin';
+import { createSharedLinkSchema } from '@inviteo/domain';
+
+export async function GET(
+  _req: NextRequest,
+  { params }: { params: Promise<{ eventId: string }> }
+) {
+  try {
+    const { eventId } = await params;
+    const snap = await adminDb
+      .collection('events')
+      .doc(eventId)
+      .collection('links')
+      .orderBy('createdAt', 'desc')
+      .get();
+
+    const links = snap.docs.map((d) => d.data());
+    return NextResponse.json({ success: true, links });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  }
+}
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ eventId: string }> }
+) {
+  try {
+    const { eventId } = await params;
+    const body = await req.json();
+    const validated = createSharedLinkSchema.parse(body);
+
+    const docRef = adminDb.collection('events').doc(eventId).collection('links').doc();
+    const now = new Date().toISOString();
+
+    const newLink = {
+      id: docRef.id,
+      eventId,
+      creatorId: body.creatorId || 'demo-host-1',
+      title: validated.title,
+      url: validated.url,
+      category: validated.category,
+      createdAt: now,
+    };
+
+    await docRef.set(newLink);
+    return NextResponse.json({ success: true, link: newLink }, { status: 201 });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err.message }, { status: 400 });
+  }
+}

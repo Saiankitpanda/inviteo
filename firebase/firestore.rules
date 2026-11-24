@@ -1,0 +1,103 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null && request.auth.uid != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isEventOwner(eventId) {
+      return isAuthenticated() && 
+        request.auth.uid == get(/databases/$(database)/documents/events/$(eventId)).data.ownerId;
+    }
+    
+    function isEventMember(eventId) {
+      return isAuthenticated() && (
+        isEventOwner(eventId) ||
+        exists(/databases/$(database)/documents/events/$(eventId)/members/$(request.auth.uid))
+      );
+    }
+    
+    // User Profiles
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId);
+    }
+    
+    // Events
+    match /events/{eventId} {
+      // Public / unlisted events are readable if published
+      allow read: if (resource.data.status == 'published' && resource.data.visibility in ['public', 'unlisted'])
+                  || isEventMember(eventId);
+      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isEventMember(eventId);
+      allow delete: if isEventOwner(eventId);
+      
+      // Subcollection: Members / Co-hosts
+      match /members/{memberId} {
+        allow read: if isEventMember(eventId);
+        allow write: if isEventOwner(eventId);
+      }
+      
+      // Subcollection: Guests
+      match /guests/{guestId} {
+        allow read: if isEventMember(eventId) || (isAuthenticated() && request.auth.uid == guestId);
+        allow create: if true; // Allows RSVP creation via client or token
+        allow update: if isEventMember(eventId) || (isAuthenticated() && request.auth.uid == guestId);
+        allow delete: if isEventMember(eventId);
+      }
+      
+      // Subcollection: Polls
+      match /polls/{pollId} {
+        allow read: if isEventMember(eventId) || resource.data.eventId == eventId;
+        allow create: if isEventMember(eventId);
+        allow update: if isEventMember(eventId);
+        allow delete: if isEventMember(eventId);
+        
+        match /votes/{voteId} {
+          allow read: if isEventMember(eventId);
+          allow write: if true; // Poll voting verified server-side or by participant
+        }
+      }
+      
+      // Subcollection: Announcements
+      match /announcements/{announcementId} {
+        allow read: if isEventMember(eventId) || resource.data.eventId == eventId;
+        allow write: if isEventMember(eventId);
+      }
+      
+      // Subcollection: Links
+      match /links/{linkId} {
+        allow read: if isEventMember(eventId) || resource.data.eventId == eventId;
+        allow write: if isEventMember(eventId);
+      }
+      
+      // Subcollection: Albums / Photos
+      match /albums/{albumId} {
+        allow read: if isEventMember(eventId);
+        allow write: if isEventMember(eventId);
+      }
+      
+      match /photos/{photoId} {
+        allow read: if isEventMember(eventId);
+        allow write: if isEventMember(eventId);
+      }
+    }
+    
+    // Invitations lookup (secure tokens)
+    match /invitations/{invitationId} {
+      allow read: if true; // Public lookup by token
+      allow write: if isAuthenticated();
+    }
+    
+    // Reminders
+    match /reminderJobs/{jobId} {
+      allow read, write: if isAuthenticated();
+    }
+  }
+}

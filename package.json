@@ -1,0 +1,38 @@
+{
+  "name": "inviteo",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "npm@11.20.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "functions"
+  ],
+  "scripts": {
+    "dev": "concurrently -n web,emulators -c cyan,magenta \"npm run dev:web\" \"npm run emulators\"",
+    "dev:web": "npm run dev -w @inviteo/web",
+    "dev:all": "concurrently -n web,emulators -c cyan,magenta \"npm run dev:web\" \"npm run emulators\"",
+    "build": "npm run build -w @inviteo/web",
+    "start": "npm run start -w @inviteo/web",
+    "lint": "npm run lint -w @inviteo/web",
+    "typecheck": "npm run typecheck -w @inviteo/web && npm run typecheck -w @inviteo/domain",
+    "test": "npm run test:unit",
+    "test:unit": "npm run test -w @inviteo/domain && npm run test -w @inviteo/web",
+    "test:integration": "npm run test:emulator -w @inviteo/web",
+    "test:emulator": "npm run test:emulator -w @inviteo/web",
+    "test:e2e": "npm run test:e2e -w @inviteo/web",
+    "test:rules": "npm run test:rules -w @inviteo/web",
+    "emulators": "firebase emulators:start --only auth,firestore,storage --project demo-inviteo --import=./firebase/emulator-data --export-on-exit=./firebase/emulator-data",
+    "emulators:exec": "firebase emulators:exec --only auth,firestore,storage --project demo-inviteo",
+    "seed": "node --import tsx ./firebase/emulator-seed/seed.ts",
+    "format": "prettier --check .",
+    "format:write": "prettier --write ."
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "firebase-tools": "^15.37.0",
+    "prettier": "^3.6.2",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

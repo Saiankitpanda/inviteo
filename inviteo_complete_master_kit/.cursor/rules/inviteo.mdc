@@ -1,0 +1,5 @@
+---
+description: inviteo canonical engineering instructions
+alwaysApply: true
+---
+Read INVITEO_MASTER.md and docs/PROGRESS.md. Preserve assets. Implement only the approved milestone; report actual verification and stop at the approval gate.
