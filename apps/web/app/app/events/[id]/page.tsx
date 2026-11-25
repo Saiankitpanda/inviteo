@@ -91,6 +91,20 @@ export default function ManageEventPage() {
 
   const [statusFilter, setStatusFilter] = useState<'all' | 'going' | 'maybe' | 'declined'>('all');
 
+  // Edit event state (PATCH)
+  const [editing, setEditing] = useState(false);
+  const [editForm, setEditForm] = useState({
+    title: '',
+    description: '',
+    startAt: '',
+    locationName: '',
+    address: '',
+    costPerPerson: '',
+    onlineUrl: '',
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [savedMsg, setSavedMsg] = useState(false);
+
   const loadData = async () => {
     try {
       const [resEvent, resGuests, resPolls, resAnnounce, resLinks, resReminders, resPhotos, resMembers] = await Promise.all([
@@ -568,6 +582,118 @@ export default function ManageEventPage() {
     );
   }
 
+  // ---- CRUD handlers (event edit, archive, removals) ----
+  const openEdit = () => {
+    setEditForm({
+      title: event.title || '',
+      description: event.description || '',
+      startAt: event.startAt ? new Date(event.startAt).toISOString().slice(0, 16) : '',
+      locationName: event.location?.name || '',
+      address: event.location?.address || '',
+      costPerPerson: event.costPerPerson ? String(event.costPerPerson) : '',
+      onlineUrl: event.location?.onlineUrl || '',
+    });
+    setEditing(true);
+    setSavedMsg(false);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingEdit(true);
+    try {
+      const payload: Record<string, unknown> = {
+        title: editForm.title.trim() || event.title,
+        description: editForm.description,
+        startAt: editForm.startAt ? new Date(editForm.startAt).toISOString() : undefined,
+        location: {
+          name: editForm.locationName.trim() || event.location?.name || 'TBA',
+          address: editForm.address,
+          isOnline: Boolean(event.location?.isOnline),
+          onlineUrl: editForm.onlineUrl,
+          hideUntilRsvp: Boolean(event.location?.hideUntilRsvp),
+        },
+        costPerPerson: editForm.costPerPerson ? Number(editForm.costPerPerson) : 0,
+      };
+      const res = await fetch(`/api/events/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Could not save changes');
+      setEvent(data.event);
+      setEditing(false);
+      setSavedMsg(true);
+      setTimeout(() => setSavedMsg(false), 3000);
+    } catch (err: any) {
+      alert(err.message || 'Could not save changes');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleArchive = async (action: 'archive' | 'unarchive') => {
+    try {
+      const res = await fetch(`/api/events/${id}/archive`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Could not update event');
+      setEvent(data.event);
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleRemoveGuest = async (guestId: string) => {
+    if (!confirm('Remove this guest from the event?')) return;
+    try {
+      const res = await fetch(`/api/events/${id}/guests?guestId=${guestId}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        setGuests(guests.filter((g) => g.id !== guestId));
+        const refreshed = await fetch(`/api/events/${id}`).then((r) => r.json());
+        if (refreshed.success) setEvent(refreshed.event);
+      } else {
+        alert(data.error || 'Could not remove guest');
+      }
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleRemoveAnnouncement = async (announcementId: string) => {
+    try {
+      const res = await fetch(`/api/events/${id}/announcements?announcementId=${announcementId}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) setAnnouncements(announcements.filter((a) => a.id !== announcementId));
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleRemovePoll = async (pollId: string) => {
+    try {
+      const res = await fetch(`/api/events/${id}/polls?pollId=${pollId}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) setPolls(polls.filter((p) => p.id !== pollId));
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleCancelReminder = async (jobId: string) => {
+    try {
+      const res = await fetch(`/api/events/${id}/reminders?jobId=${jobId}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) setReminders(reminders.filter((r) => r.id !== jobId));
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
   const filteredGuests = guests.filter((g) => {
     if (statusFilter === 'all') return true;
     return g.status === statusFilter;
@@ -587,6 +713,11 @@ export default function ManageEventPage() {
               <Badge variant={event.status === 'published' ? 'going' : 'pending'}>
                 {event.status === 'published' ? `✨ Live Celebration` : `✏️ ${dict.dashboard.draftBadge}`}
               </Badge>
+              {savedMsg && (
+                <span role="status" className="text-xs font-semibold" style={{ color: 'var(--success)' }}>
+                  ✓ Changes saved
+                </span>
+              )}
             </div>
             <p className="text-xs text-muted mt-1 flex items-center gap-2">
               <Calendar className="w-3.5 h-3.5" />
@@ -598,7 +729,24 @@ export default function ManageEventPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="secondary" size="sm" onClick={openEdit}>
+            <Eye className="w-4 h-4" />
+            Edit Event
+          </Button>
+
+          {event.status === 'archived' ? (
+            <Button variant="outline" size="sm" onClick={() => handleArchive('unarchive')}>
+              <EyeOff className="w-4 h-4" />
+              Unarchive
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => handleArchive('archive')}>
+              <EyeOff className="w-4 h-4" />
+              Archive
+            </Button>
+          )}
+
           <Link href={`/i/${event.invitationToken}`} target="_blank">
             <Button variant="secondary" size="sm">
               <ExternalLink className="w-4 h-4" />
@@ -620,6 +768,53 @@ export default function ManageEventPage() {
           </Button>
         </div>
       </div>
+
+      {/* Edit event panel */}
+      {editing && (
+        <Card className="p-6">
+          <h2 className="text-base font-serif font-bold text-foreground mb-4">Edit Event</h2>
+          <form onSubmit={handleSaveEdit} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input label="Title" value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} required />
+              <Input
+                label="Date & Start Time"
+                type="datetime-local"
+                value={editForm.startAt}
+                onChange={(e) => setEditForm({ ...editForm, startAt: e.target.value })}
+              />
+              <Input label="Venue" value={editForm.locationName} onChange={(e) => setEditForm({ ...editForm, locationName: e.target.value })} />
+              <Input label="Address" value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} />
+              <Input
+                label="Cost per person (0 = free)"
+                type="number"
+                min={0}
+                value={editForm.costPerPerson}
+                onChange={(e) => setEditForm({ ...editForm, costPerPerson: e.target.value })}
+              />
+              {event.location?.isOnline && (
+                <Input label="Meeting link" value={editForm.onlineUrl} onChange={(e) => setEditForm({ ...editForm, onlineUrl: e.target.value })} />
+              )}
+            </div>
+            <div className="flex flex-col gap-1.5 text-left">
+              <label className="text-xs font-semibold text-muted uppercase tracking-wider">Description</label>
+              <textarea
+                rows={3}
+                value={editForm.description}
+                onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground text-sm placeholder:text-muted/60 focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
+            <div className="flex items-center gap-3">
+              <Button variant="primary" size="sm" type="submit" isLoading={savingEdit}>
+                Save Changes
+              </Button>
+              <Button variant="ghost" size="sm" type="button" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
 
       {/* Tabs */}
       <div className="flex border-b border-border gap-6 text-sm font-semibold overflow-x-auto">
@@ -817,6 +1012,7 @@ export default function ManageEventPage() {
                       <th className="py-3 px-4">{dict.space.upiCol} / {dict.space.paidLabel}</th>
                     )}
                     <th className="py-3 px-4">Responded</th>
+                    <th className="py-3 px-4" aria-label="Actions" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -891,6 +1087,15 @@ export default function ManageEventPage() {
                       )}
                       <td className="py-3 px-4 text-muted">
                         {g.respondedAt ? new Date(g.respondedAt).toLocaleDateString() : '—'}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          onClick={() => handleRemoveGuest(g.id)}
+                          title="Remove guest"
+                          className="p-1.5 rounded-lg text-muted hover:text-declined hover:bg-declined/10 transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -1082,9 +1287,18 @@ export default function ManageEventPage() {
                   <Card key={a.id} className="p-4">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-bold text-foreground">{a.title}</h3>
-                      <span className="text-[10px] text-muted">
-                        {new Date(a.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] text-muted">
+                          {new Date(a.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                        <button
+                          onClick={() => handleRemoveAnnouncement(a.id)}
+                          title="Remove announcement"
+                          className="p-1 rounded-md text-muted hover:text-declined hover:bg-declined/10 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <p className="text-xs text-muted mt-2 leading-relaxed">{a.content}</p>
                   </Card>
@@ -1131,7 +1345,16 @@ export default function ManageEventPage() {
               <div className="space-y-3">
                 {polls.map((p) => (
                   <Card key={p.id} className="p-4 space-y-3">
-                    <h3 className="text-sm font-semibold text-foreground">{p.question}</h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-foreground">{p.question}</h3>
+                      <button
+                        onClick={() => handleRemovePoll(p.id)}
+                        title="Remove poll"
+                        className="p-1 rounded-md text-muted hover:text-declined hover:bg-declined/10 transition-colors shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                     <div className="space-y-2">
                       {p.options.map((opt) => (
                         <button
@@ -1450,15 +1673,24 @@ export default function ManageEventPage() {
                   </p>
                 </div>
 
-                {r.status === 'queued' && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => handleExecuteReminderWorker(r.id)}
+                <div className="flex items-center gap-2 shrink-0">
+                  {r.status === 'queued' && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => handleExecuteReminderWorker(r.id)}
+                    >
+                      Execute Delivery Worker
+                    </Button>
+                  )}
+                  <button
+                    onClick={() => handleCancelReminder(r.id)}
+                    title="Cancel reminder"
+                    className="p-1.5 rounded-lg text-muted hover:text-declined hover:bg-declined/10 transition-colors"
                   >
-                    Execute Delivery Worker
-                  </Button>
-                )}
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </Card>
             ))}
           </div>

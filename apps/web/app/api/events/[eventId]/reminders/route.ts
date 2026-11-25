@@ -84,3 +84,22 @@ export async function POST(
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }
 }
+
+// Host cancels a queued reminder.
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ eventId: string }> }
+) {
+  try {
+    const { eventId } = await params;
+    const { searchParams } = new URL(req.url);
+    const jobId = searchParams.get('jobId');
+    if (!jobId) {
+      return NextResponse.json({ success: false, error: 'jobId is required' }, { status: 400 });
+    }
+    await adminDb.collection('reminderJobs').doc(jobId).delete();
+    return NextResponse.json({ success: true, cancelled: jobId });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  }
+}

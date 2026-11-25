@@ -20,7 +20,7 @@ export default function EventDashboardPage() {
   const [events, setEvents] = useState<EventModel[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [tab, setTab] = useState<'upcoming' | 'drafts' | 'past'>('upcoming');
+  const [tab, setTab] = useState<'upcoming' | 'drafts' | 'past' | 'archived'>('upcoming');
 
   const fetchEvents = async () => {
     try {
@@ -43,8 +43,9 @@ export default function EventDashboardPage() {
   const filteredEvents = events.filter((e) => {
     const matchesSearch = e.title.toLowerCase().includes(search.toLowerCase());
     if (tab === 'drafts') return matchesSearch && e.status === 'draft';
-    if (tab === 'past') return matchesSearch && new Date(e.startAt) < new Date();
-    return matchesSearch && e.status !== 'draft';
+    if (tab === 'archived') return matchesSearch && e.status === 'archived';
+    if (tab === 'past') return matchesSearch && e.status !== 'archived' && new Date(e.startAt) < new Date();
+    return matchesSearch && e.status !== 'draft' && e.status !== 'archived';
   });
 
   return (
@@ -99,6 +100,16 @@ export default function EventDashboardPage() {
             }`}
           >
             {dict.dashboard.past}
+          </button>
+          <button
+            onClick={() => setTab('archived')}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
+              tab === 'archived'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted hover:text-foreground'
+            }`}
+          >
+            Archived
           </button>
         </div>
 

@@ -71,6 +71,46 @@ export async function POST(
   }
 }
 
+// Host removes a guest (transactional stats rebalance).
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ eventId: string }> }
+) {
+  try {
+    const { eventId } = await params;
+    const { searchParams } = new URL(req.url);
+    const guestId = searchParams.get('guestId');
+    if (!guestId) {
+      return NextResponse.json({ success: false, error: 'guestId is required' }, { status: 400 });
+    }
+
+    const eventRef = adminDb.collection('events').doc(eventId);
+    await adminDb.runTransaction(async (t) => {
+      const guestRef = eventRef.collection('guests').doc(guestId);
+      const guestSnap = await t.get(guestRef);
+      if (!guestSnap.exists) return;
+
+      const guest = guestSnap.data() as any;
+      const eventSnap = await t.get(eventRef);
+      if (!eventSnap.exists) return;
+
+      const stats = { ...((eventSnap.data() as any).stats || {}) };
+      if (guest.status === 'going') stats.goingCount = Math.max(0, (stats.goingCount || 0) - 1);
+      if (guest.status === 'maybe') stats.maybeCount = Math.max(0, (stats.maybeCount || 0) - 1);
+      if (guest.status === 'declined') stats.declinedCount = Math.max(0, (stats.declinedCount || 0) - 1);
+      const headcount = guest.status === 'going' ? 1 + (guest.plusOnes || 0) : 0;
+      stats.totalHeadcount = Math.max(0, (stats.totalHeadcount || 0) - headcount);
+
+      t.delete(guestRef);
+      t.update(eventRef, { stats, updatedAt: new Date().toISOString() });
+    });
+
+    return NextResponse.json({ success: true, removed: guestId });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  }
+}
+
 // Host toggles the payment status for a guest (cost-per-person events).
 export async function PATCH(
   req: NextRequest,

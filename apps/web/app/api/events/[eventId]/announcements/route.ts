@@ -52,3 +52,27 @@ export async function POST(
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }
 }
+
+// Host (or moderator) removes an announcement.
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ eventId: string }> }
+) {
+  try {
+    const { eventId } = await params;
+    const { searchParams } = new URL(req.url);
+    const announcementId = searchParams.get('announcementId');
+    if (!announcementId) {
+      return NextResponse.json({ success: false, error: 'announcementId is required' }, { status: 400 });
+    }
+    await adminDb
+      .collection('events')
+      .doc(eventId)
+      .collection('announcements')
+      .doc(announcementId)
+      .delete();
+    return NextResponse.json({ success: true, removed: announcementId });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  }
+}

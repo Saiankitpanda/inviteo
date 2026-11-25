@@ -104,3 +104,27 @@ export async function POST(
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }
 }
+
+// Host removes a poll (and its votes subcollection).
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ eventId: string }> }
+) {
+  try {
+    const { eventId } = await params;
+    const { searchParams } = new URL(req.url);
+    const pollId = searchParams.get('pollId');
+    if (!pollId) {
+      return NextResponse.json({ success: false, error: 'pollId is required' }, { status: 400 });
+    }
+    const pollRef = adminDb.collection('events').doc(eventId).collection('polls').doc(pollId);
+    const votesSnap = await pollRef.collection('votes').get();
+    const batch = adminDb.batch();
+    votesSnap.docs.forEach((d) => batch.delete(d.ref));
+    batch.delete(pollRef);
+    await batch.commit();
+    return NextResponse.json({ success: true, removed: pollId });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  }
+}
