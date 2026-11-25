@@ -4,6 +4,7 @@ import { createEventSchema } from '@inviteo/domain';
 import { adminDb } from '@/lib/firebase/admin';
 import { normalizeExternalUrl } from '@/lib/url';
 import { verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
+import { hashEventPassword } from '@/lib/server/password';
 
 export async function GET(req: NextRequest) {
   try {
@@ -88,6 +89,12 @@ export async function POST(req: NextRequest) {
       driveAlbumUrl: normalizeExternalUrl(rawEvent.driveAlbumUrl).slice(0, 500),
       showPlaylist: rawEvent.showPlaylist !== false,
       showPhotos: rawEvent.showPhotos !== false,
+      themeConfig: rawEvent.themeConfig && typeof rawEvent.themeConfig === 'object' ? rawEvent.themeConfig : null,
+      questionnaires: Array.isArray(rawEvent.questionnaires) ? rawEvent.questionnaires.slice(0, 10) : [],
+      registryUrl: normalizeExternalUrl(rawEvent.registryUrl || '').slice(0, 500),
+      passwordHash: typeof rawEvent.password === 'string' && rawEvent.password.trim()
+        ? hashEventPassword(rawEvent.password.trim())
+        : null,
       mapsUrlOverride: normalizeExternalUrl(rawEvent.mapsUrlOverride).slice(0, 500),
       venuePhone:
         typeof rawEvent.venuePhone === 'string' ? rawEvent.venuePhone.slice(0, 30) : '',

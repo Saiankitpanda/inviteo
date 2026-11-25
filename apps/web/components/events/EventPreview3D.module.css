@@ -1,0 +1,119 @@
+/* From Uiverse.io by Smit-Prajapati - https://uiverse.io/Smit-Prajapati/tricky-lionfish-78
+   MIT License, Copyright (c) Smit-Prajapati (Smit Prajapati) */
+
+.parent {
+  width: 100%;
+  perspective: 1000px;
+}
+
+.card {
+  position: relative;
+  padding-top: 44px;
+  border: 3px solid #ffffff;
+  border-radius: 20px;
+  transform-style: preserve-3d;
+  background: linear-gradient(135deg, #0000 18.75%, #f3f3f3 0 31.25%, #0000 0),
+    repeating-linear-gradient(45deg, #f3f3f3 -6.25% 6.25%, #ffffff 0 18.75%);
+  background-size: 60px 60px;
+  background-position: 0 0, 0 0;
+  background-color: #f0f0f0;
+  box-shadow: rgba(142, 142, 142, 0.3) 0 30px 30px -10px;
+  transition: transform 0.5s ease-in-out, background-position 0.5s ease-in-out;
+}
+
+@media (hover: hover) {
+  .parent:hover .card {
+    background-position: -100px 100px, -100px 100px;
+    transform: rotate3d(0.5, 1, 0, 30deg);
+  }
+}
+
+.contentBox {
+  background: var(--card-accent, #0ea5e9);
+  border-radius: 0 0 17px 17px;
+  padding: 48px 22px 22px;
+  transform-style: preserve-3d;
+  transition: all 0.5s ease-in-out;
+  color: #ffffff;
+}
+
+.title {
+  display: inline-block;
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+  transform: translate3d(0, 0, 50px);
+  transition: transform 0.5s ease-in-out;
+}
+
+.content {
+  margin-top: 8px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.9);
+  line-height: 1.45;
+  transform: translate3d(0, 0, 30px);
+  transition: transform 0.5s ease-in-out;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 8px 14px;
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: #ffffff;
+  color: var(--card-accent, #0ea5e9);
+  transform: translate3d(0, 0, 20px);
+  transition: transform 0.5s ease-in-out;
+}
+
+.dateBox {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  height: 58px;
+  width: 58px;
+  background: #ffffff;
+  border: 2px solid var(--card-accent, #0ea5e9);
+  border-radius: 14px;
+  padding: 6px;
+  transform: translate3d(0, 0, 80px);
+  box-shadow: rgba(100, 100, 111, 0.25) 0 14px 18px -8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.month {
+  color: var(--card-accent, #0ea5e9);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.day {
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--card-accent, #0ea5e9);
+  line-height: 1.1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .contentBox,
+  .title,
+  .content,
+  .action {
+    transition: none !important;
+    transform: none !important;
+  }
+}

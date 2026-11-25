@@ -1,0 +1,45 @@
+/* From Uiverse.io by preet_7613 - https://uiverse.io/preet_7613/new-cougar-63
+   MIT License, Copyright (c) preet_7613 (Preet) */
+
+.face {
+  width: 140px;
+  height: 166px;
+  margin: 0 auto;
+  display: block;
+}
+
+.stroke {
+  fill: none;
+  stroke: var(--primary, #6d28d9);
+  stroke-width: 25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.eyeGroup {
+  transform-origin: center;
+  animation: ivFaceBlink 4s ease-in-out infinite;
+}
+
+.pupil {
+  fill: var(--text, #17152b);
+  animation: ivFaceLook 4s ease-in-out infinite;
+}
+
+@keyframes ivFaceBlink {
+  0%, 42%, 48%, 100% { transform: scaleY(1); }
+  45% { transform: scaleY(0.15); }
+}
+
+@keyframes ivFaceLook {
+  0%, 20%, 80%, 100% { transform: translate(0, 0); }
+  35%, 55% { transform: translate(6px, -4px); }
+  65%, 75% { transform: translate(-6px, 2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eyeGroup,
+  .pupil {
+    animation: none;
+  }
+}

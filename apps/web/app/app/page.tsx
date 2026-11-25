@@ -12,6 +12,7 @@ import { EventModel } from '@inviteo/domain';
 import { Plus, Calendar, MapPin, Users, Share2, Sparkles, Search, Video } from 'lucide-react';
 import { AdBanner } from '@/components/AdBanner';
 import { authFetch } from '@/lib/authFetch';
+import { FeedbackState } from '@/components/feedback/FeedbackState';
 
 export default function EventDashboardPage() {
   const router = useRouter();
@@ -124,26 +125,15 @@ export default function EventDashboardPage() {
 
       {/* Event Cards Grid */}
       {loading ? (
-        <div className="py-16 text-center">
-          <div className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-          <p className="text-xs text-muted">Retrieving your events...</p>
-        </div>
+        <FeedbackState variant="loading" title="Retrieving your events..." />
       ) : filteredEvents.length === 0 ? (
-        <Card className="text-center py-16">
-          <div className="w-12 h-12 bg-primary/10 text-primary rounded-2xl flex items-center justify-center mx-auto mb-3">
-            <Sparkles className="w-6 h-6" />
-          </div>
-          <h3 className="text-base font-semibold text-foreground">{dict.dashboard.noEvents}</h3>
-          <p className="text-xs text-muted mt-1 max-w-sm mx-auto">
-            Create an invitation in seconds with our curated themes, automated RSVP tracking, and live guest space.
-          </p>
-          <Link href="/app/events/new" className="inline-block mt-4">
-            <Button variant="primary" size="sm">
-              <Plus className="w-3.5 h-3.5" />
-              {dict.nav.create}
-            </Button>
-          </Link>
-        </Card>
+        <FeedbackState
+          variant="empty"
+          title={dict.dashboard.noEvents}
+          description="Create an invitation in seconds with our curated themes, automated RSVP tracking, and live guest space."
+          actionHref="/app/events/new"
+          actionLabel={dict.nav.create}
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredEvents.map((event) => (

@@ -1,0 +1,259 @@
+/*
+ * From Uiverse.io by GreyD097 - https://uiverse.io/GreyD097/great-rat-93
+ * MIT License, Copyright (c) GreyD097
+ * Adapted for Inviteo 2.0: bounded accessible hit targets, theme variables,
+ * mobile Safari/Chrome touch support, and prefers-reduced-motion compliance.
+ */
+
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  --rsvp-amber: #f59e0b;
+  --rsvp-amber-glow: rgba(245, 158, 11, 0.72);
+  --rsvp-theme-accent: var(--invite-primary, var(--primary, #6d28d9));
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  grid-template-areas:
+    ". up ."
+    "left dial right"
+    ". down .";
+  grid-template-columns: auto 200px auto;
+  grid-template-rows: auto 200px auto;
+  align-items: center;
+  justify-items: center;
+  gap: 8px 10px;
+}
+
+.labelBtn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--border, rgba(120, 120, 140, 0.28));
+  background: var(--surface, rgba(255, 255, 255, 0.08));
+  color: var(--text, currentColor);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 250ms ease, border-color 250ms ease, box-shadow 250ms ease, background-color 250ms ease;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.labelBtn:hover:not(:disabled) {
+  border-color: var(--rsvp-amber);
+}
+
+.labelBtn:focus-visible {
+  outline: 3px solid var(--rsvp-theme-accent);
+  outline-offset: 2px;
+}
+
+.labelBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.labelBtnActive {
+  border-color: var(--rsvp-amber);
+  background: rgba(245, 158, 11, 0.16);
+  color: #f59e0b;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.35);
+}
+
+.labelBtnConfirmReady {
+  border-color: var(--rsvp-theme-accent);
+  background: var(--rsvp-theme-accent);
+  color: #ffffff;
+  box-shadow: 0 4px 16px rgba(109, 40, 217, 0.35);
+}
+
+.posUp { grid-area: up; }
+.posLeft { grid-area: left; }
+.posRight { grid-area: right; }
+.posDown { grid-area: down; }
+
+/* 200px Circular Metallic Enclosure */
+.enclosure {
+  grid-area: dial;
+  position: relative;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background-image: linear-gradient(0deg, #f5f8fa, #9da4a8);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.24),
+    0 0 0 2px color-mix(in srgb, var(--rsvp-theme-accent) 40%, transparent);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 155px Recessed Handle */
+.recess {
+  position: relative;
+  width: 155px;
+  height: 155px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #c5d1da;
+  box-shadow:
+    0 0 10px rgba(0, 0, 0, 0.5),
+    0 10px 10px rgba(0, 0, 0, 0.2),
+    inset 0 0 16px rgba(0, 0, 0, 0.85),
+    inset 0 0 24px rgba(0, 0, 0, 0.75),
+    inset 0 0 48px rgba(0, 0, 0, 0.2);
+  perspective: 300px;
+}
+
+/* Directional Arrow Indicators inside Recessed Ring */
+.arrowSlot {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  color: #b4b9bd;
+  filter: drop-shadow(1px 1px 1px #f4f4f4);
+  transition: color 250ms ease, filter 250ms ease, transform 250ms ease;
+  z-index: 3;
+}
+
+.arrowUp { top: 2px; left: 50%; transform: translateX(-50%); }
+.arrowDown { bottom: 2px; left: 50%; transform: translateX(-50%); }
+.arrowLeft { left: 2px; top: 50%; transform: translateY(-50%); }
+.arrowRight { right: 2px; top: 50%; transform: translateY(-50%); }
+
+.arrowLit {
+  color: #e3a560;
+  filter: brightness(0.9) drop-shadow(0 0 3px #e3a15b) drop-shadow(0 0 1px #fff);
+}
+
+/* 102px Mechanical Button with 3D Tilt & Direction-Dependent Shadows */
+.mechanicalBtn {
+  position: relative;
+  width: 102px;
+  height: 102px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background-image: linear-gradient(0deg, #86969c, #eff1f1);
+  box-shadow:
+    0 9px 14px #0008,
+    0 19px 8px -2px #0003,
+    0 33px 8px #0006,
+    0 -12px 10px #fff8,
+    inset 0 3px 3px #fff9,
+    inset 0 -3px 3px #595b5c99;
+  transform-style: preserve-3d;
+  transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+  z-index: 2;
+}
+
+.tiltUp {
+  transform: translate(0, -5px) rotateX(8deg);
+  box-shadow: 0 7px 14px #0008, 0 14px 8px -5px #0005, 0 24px 8px #0006, 0 -6px 10px #fff8, inset 0 3px 3px #fff9, inset 0 -3px 3px #595b5c99;
+}
+
+.tiltDown {
+  transform: translate(0, 5px) rotateX(-8deg);
+  box-shadow: 0 5px 14px #0009, 0 19px 8px -2px #0005, 0 34px 8px #0006, 0 -14px 10px #fffa, inset 0 3px 3px #fff9, inset 0 -3px 3px #595b5c99;
+}
+
+.tiltLeft {
+  transform: translate(-5px, 0) rotateY(-8deg);
+  box-shadow: -2px 9px 14px #0006, -2px 19px 8px -2px #0003, -2px 30px 8px #0005, 6px -14px 10px #fff8, inset 0 3px 3px #fff9, inset 0 -3px 3px #595b5c99;
+}
+
+.tiltRight {
+  transform: translate(5px, 0) rotateY(8deg);
+  box-shadow: 2px 9px 14px #0006, 2px 19px 8px -2px #0003, 2px 30px 8px #0005, -6px -14px 10px #fff8, inset 0 3px 3px #fff9, inset 0 -3px 3px #595b5c99;
+}
+
+/* 85px Inner Surface */
+.innerSurface {
+  position: relative;
+  width: 85px;
+  height: 85px;
+  border-radius: 50%;
+  background-image: linear-gradient(180deg, #adb9bf, #d4dbdd);
+  box-shadow:
+    inset 0 3px 6px #98a0a366,
+    inset 0 -3px 6px #eef4f666;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 6px;
+}
+
+.centerReadout {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #334155;
+  line-height: 1.2;
+}
+
+.centerReadoutLit {
+  color: #9a5b13;
+  text-shadow: 0 0 6px rgba(227, 165, 96, 0.55);
+}
+
+/* Four Raised Dots (8px) */
+.dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e7ecef;
+  box-shadow: 0 2px 2px #0005, inset 0 -2px 2px #0003;
+}
+
+.dotTop { top: 7px; left: 50%; transform: translateX(-50%); }
+.dotBottom { bottom: 7px; left: 50%; transform: translateX(-50%); }
+.dotLeft { left: 7px; top: 50%; transform: translateY(-50%); }
+.dotRight { right: 7px; top: 50%; transform: translateY(-50%); }
+
+@media (max-width: 380px) {
+  .stage {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    grid-template-areas:
+      "up"
+      "dial"
+      "down"
+      "left"
+      "right";
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mechanicalBtn,
+  .arrowSlot,
+  .labelBtn {
+    transition: none !important;
+  }
+  .tiltUp,
+  .tiltDown,
+  .tiltLeft,
+  .tiltRight {
+    transform: none !important;
+  }
+}

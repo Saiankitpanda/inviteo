@@ -2,45 +2,51 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Sparkles, Calendar, Users, Share2, Shield, Heart, ArrowRight, Check } from 'lucide-react';
+import { HomeDemoAnimation } from '@/components/HomeDemoAnimation';
+import { Sparkles, Calendar, Users, ArrowRight } from 'lucide-react';
 
 export default function HomePage() {
-  const { dict } = useAppTheme();
-
   return (
-    <div className="space-y-24 py-10">
+    <div className="relative space-y-16 sm:space-y-24 py-6 sm:py-10">
       {/* Hero Section */}
-      <section className="text-center max-w-4xl mx-auto space-y-6 pt-8">
+      <section className="text-center max-w-4xl mx-auto space-y-6 pt-4 sm:pt-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-black/5 dark:bg-white/5 text-xs text-muted font-medium backdrop-blur-md">
           <Sparkles className="w-3.5 h-3.5 text-primary" />
           <span>The next generation of digital event invitations</span>
         </div>
 
-        <h1 className="text-5xl sm:text-7xl font-serif font-bold text-foreground tracking-tight leading-[1.1]">
-          Bring people together.
+        <h1 className="text-4xl sm:text-7xl font-serif font-bold text-foreground tracking-tight leading-[1.1]">
+          Life happens together.
         </h1>
 
-        <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto font-light leading-relaxed">
+        <p className="text-base sm:text-xl text-muted max-w-2xl mx-auto font-light leading-relaxed">
           Create breathtaking invitations, track RSVPs seamlessly, and collaborate with your guests before, during, and after your celebration.
         </p>
 
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-          <Link href="/app/events/new">
-            <Button variant="primary" size="lg" className="w-full sm:w-auto text-base">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
+          <Link href="/app/events/new" className="w-full sm:w-auto">
+            <Button variant="primary" size="lg" className="w-full sm:w-auto min-h-[44px]">
               Create an Invitation
-              <ArrowRight className="w-4 h-4 ml-2" />
+              <ArrowRight className="w-4 h-4" />
             </Button>
           </Link>
-          <Link href="/app/templates">
-            <Button variant="secondary" size="lg" className="w-full sm:w-auto text-base">
-              Explore Templates
+          <Link href="/sample" className="w-full sm:w-auto">
+            <Button variant="secondary" size="lg" className="w-full sm:w-auto min-h-[44px]">
+              Open Sample Event
+            </Button>
+          </Link>
+          <Link href="/app/templates" className="w-full sm:w-auto">
+            <Button variant="secondary" size="lg" className="w-full sm:w-auto min-h-[44px]">
+              Explore 20+ Themes
             </Button>
           </Link>
         </div>
       </section>
+
+      {/* Looping Illustrative Demonstration */}
+      <HomeDemoAnimation />
 
       {/* Featured Templates Showcase */}
       <section className="max-w-6xl mx-auto space-y-8">

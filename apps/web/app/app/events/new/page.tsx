@@ -8,10 +8,21 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { EventCategory } from '@inviteo/domain';
-import { Sparkles, Calendar, MapPin, Eye, Save, Globe, Lock, Share2, Music, Video, DollarSign, Users, ExternalLink } from 'lucide-react';
+import { Sparkles, Calendar, MapPin, Eye, Save, Share2, Music, Video, ExternalLink, Shuffle, Crop } from 'lucide-react';
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
+import {
+  INVITE_THEMES,
+  FONT_OPTIONS,
+  BACKGROUND_EFFECTS,
+  pickRandomThemeSelection,
+  FontOptionId,
+  BackgroundEffectId,
+  getThemeById,
+} from '@/lib/themes';
+import { InviteCardRenderer } from '@/components/InviteCardRenderer';
+import { ImageCropperModal } from '@/components/ImageCropperModal';
 
 const TEMPLATES: Array<{ id: string; category: EventCategory; title: string; cover: string }> = [
   { id: 'birthday', category: 'birthday', title: 'Birthday Celebration', cover: '/assets/covers/birthday.svg' },
@@ -55,6 +66,11 @@ export default function NewEventPage() {
   const [accommodationInfo, setAccommodationInfo] = useState('');
 
   // Decorations & personalization
+  const [themeId, setThemeId] = useState<string>('birthday');
+  const [fontId, setFontId] = useState<FontOptionId>('playful');
+  const [effectId, setEffectId] = useState<BackgroundEffectId>('aurora');
+  const [customCoverUrl, setCustomCoverUrl] = useState<string>('');
+  const [cropperOpen, setCropperOpen] = useState(false);
   const [emojiDecorations, setEmojiDecorations] = useState<string[]>([]);
   const [stickerId, setStickerId] = useState<string>('');
   const [accentColor, setAccentColor] = useState<string>('');
@@ -66,14 +82,61 @@ export default function NewEventPage() {
   const [venueWebsite, setVenueWebsite] = useState<string>('');
   const [autofilling, setAutofilling] = useState(false);
   const [autofillMsg, setAutofillMsg] = useState('');
+  const [addressSuggestions, setAddressSuggestions] = useState<
+    Array<{ name: string; address: string; mapsUrl: string; phone?: string; website?: string }>
+  >([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [showDriveHelp, setShowDriveHelp] = useState(false);
   const [driveGenerated, setDriveGenerated] = useState(false);
 
-  // RSVP settings
+  // RSVP settings & Inviteo 2.0 Privacy / Questionnaire
   const [allowPlusOnes, setAllowPlusOnes] = useState(true);
   const [maxPlusOnes, setMaxPlusOnes] = useState(1);
   const [capacity, setCapacity] = useState<number | ''>('');
   const [visibility, setVisibility] = useState<'unlisted' | 'private' | 'public'>('unlisted');
+  const [eventPassword, setEventPassword] = useState('');
+  const [requireApproval, setRequireApproval] = useState(false);
+  const [registryUrl, setRegistryUrl] = useState('');
+  const [questionnaires, setQuestionnaires] = useState<Array<{ id: string; prompt: string; required: boolean }>>([]);
+  const [newQuestionPrompt, setNewQuestionPrompt] = useState('');
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+
+  const handleAiSuggest = async () => {
+    if (!aiPrompt.trim()) return;
+    setAiLoading(true);
+    try {
+      const res = await authFetch('/api/ai/suggest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: aiPrompt }),
+      });
+      const data = await res.json();
+      if (data.success && data.suggestion) {
+        const s = data.suggestion;
+        setTitle(s.title);
+        setDescription(s.description);
+        setThemeId(s.themeId);
+        setFontId(s.fontId);
+        setEffectId(s.effectId);
+        setDressCode(s.dressCode);
+        setFoodInfo(s.foodInfo);
+        if (Array.isArray(s.questionnaires)) {
+          setQuestionnaires(
+            s.questionnaires.map((q: string, idx: number) => ({
+              id: `ai-q-${idx}`,
+              prompt: q,
+              required: false,
+            }))
+          );
+        }
+      }
+    } catch {
+      // ignore
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -151,6 +214,26 @@ export default function NewEventPage() {
     );
   };
 
+  // Live debounced address/venue autofill suggestions
+  useEffect(() => {
+    const query = (address.trim().length >= 3 ? address : locationName).trim();
+    if (isOnline || query.length < 3 || !showSuggestions) {
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/places/autocomplete?q=${encodeURIComponent(query)}`);
+        const data = await res.json();
+        if (data.success && Array.isArray(data.suggestions)) {
+          setAddressSuggestions(data.suggestions);
+        }
+      } catch {
+        // ignore
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [address, locationName, isOnline, showSuggestions]);
+
   // Fetches venue details from Google Places (New) when a key is configured;
   // without a key it attaches a Google Maps search link automatically.
   const autoFillFromGoogle = async () => {
@@ -226,13 +309,20 @@ export default function NewEventPage() {
         ? performers.split(',').map((p) => p.trim()).filter(Boolean)
         : [];
 
+      const activeTheme = getThemeById(themeId);
       const payload = {
         event: {
           title,
           description,
           category,
-          templateId: selectedTemplate.id,
-          coverPath: selectedTemplate.cover,
+          templateId: themeId,
+          coverPath: customCoverUrl || activeTheme.coverPath || selectedTemplate.cover,
+          themeConfig: {
+            themeId,
+            fontId,
+            effectId,
+            accentColor: accentColor || activeTheme.colors.primary,
+          },
           startAt: isoDate,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
           location: {
@@ -251,8 +341,11 @@ export default function NewEventPage() {
             allowPlusOnes,
             maxPlusOnesPerGuest: maxPlusOnes,
             capacity: capacity ? Number(capacity) : null,
-            requireApproval: false,
+            requireApproval,
           },
+          password: eventPassword.trim() || undefined,
+          registryUrl: registryUrl.trim() || undefined,
+          questionnaires,
           emojiDecorations,
           stickerId,
           accentColor,
@@ -341,35 +434,152 @@ export default function NewEventPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Editor (7 columns) */}
         <div className="lg:col-span-7 space-y-6">
-          {/* Template Cover Selection */}
-          <Card>
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted mb-4">
-              1. Choose a Curated Theme
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {TEMPLATES.map((tmpl) => (
+          {/* AI Studio Assistant */}
+          <Card className="space-y-3 border-primary/30 bg-primary/5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4" />
+                Inviteo AI Studio
+              </h2>
+              <span className="text-[11px] text-muted">Drafts only — never auto-publishes</span>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Input
+                placeholder="Describe your event (e.g., Diwali rooftop dinner for 25 friends in Mumbai)"
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                className="flex-1"
+              />
+              <Button
+                type="button"
+                variant="primary"
+                isLoading={aiLoading}
+                onClick={handleAiSuggest}
+                className="min-h-[44px] shrink-0"
+              >
+                <Sparkles className="w-4 h-4 mr-1.5" />
+                Generate Draft
+              </Button>
+            </div>
+          </Card>
+
+          {/* Theme Studio (20 Themes, Fonts, Effects, Randomizer, Custom Crop) */}
+          <Card className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+                1. Theme Studio (20 Themes)
+              </h2>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setCropperOpen(true)}
+                  className="min-h-[38px]"
+                >
+                  <Crop className="w-3.5 h-3.5 mr-1.5" />
+                  Upload &amp; Crop Cover
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    const pick = pickRandomThemeSelection();
+                    setThemeId(pick.themeId);
+                    setFontId(pick.fontId);
+                    setEffectId(pick.effectId);
+                    setAccentColor(pick.accentColor);
+                    const t = getThemeById(pick.themeId);
+                    setSelectedTemplate({
+                      id: t.id,
+                      category: t.category,
+                      title: t.name,
+                      cover: t.coverPath,
+                    });
+                  }}
+                  className="min-h-[38px]"
+                >
+                  <Shuffle className="w-3.5 h-3.5 mr-1.5" />
+                  Randomize
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-72 overflow-y-auto pr-1">
+              {INVITE_THEMES.map((t) => (
                 <button
-                  key={tmpl.id}
+                  key={t.id}
                   type="button"
                   onClick={() => {
-                    setSelectedTemplate(tmpl);
-                    setCategory(tmpl.category);
+                    setThemeId(t.id);
+                    setFontId(t.defaultFont);
+                    setEffectId(t.defaultEffect);
+                    setAccentColor(t.colors.primary);
+                    setSelectedTemplate({
+                      id: t.id,
+                      category: t.category,
+                      title: t.name,
+                      cover: t.coverPath,
+                    });
                   }}
-                  className={`group relative rounded-xl overflow-hidden border-2 text-left transition-all aspect-[4/3] ${selectedTemplate.id === tmpl.id
-                    ? 'border-primary ring-2 ring-primary/30 scale-[1.02]'
-                    : 'border-border hover:border-primary/50'
-                    }`}
+                  className={`group relative rounded-xl overflow-hidden border-2 text-left transition-all p-2.5 min-h-[76px] flex flex-col justify-between ${
+                    themeId === t.id
+                      ? 'border-primary ring-2 ring-primary/30'
+                      : 'border-border hover:border-primary/50'
+                  }`}
+                  style={{
+                    backgroundColor: t.colors.canvas,
+                    color: t.colors.text,
+                  }}
                 >
-                  <img
-                    src={tmpl.cover}
-                    alt={tmpl.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent p-2.5 flex flex-col justify-end">
-                    <span className="text-xs font-semibold text-white truncate">{tmpl.title}</span>
+                  <div className="flex items-center justify-between">
+                    <span
+                      className="w-3.5 h-3.5 rounded-full border"
+                      style={{ backgroundColor: t.colors.primary, borderColor: t.colors.border }}
+                    />
+                    <span className="text-[10px] uppercase tracking-wider opacity-70">{t.category}</span>
                   </div>
+                  <span className="text-xs font-bold leading-tight mt-2">{t.name}</span>
                 </button>
               ))}
+            </div>
+
+            {/* Font Selector & Background Effect Selector */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/60">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-muted uppercase tracking-wider">
+                  Typography / Font
+                </label>
+                <select
+                  value={fontId}
+                  onChange={(e) => setFontId(e.target.value as FontOptionId)}
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-border bg-surface text-foreground text-sm"
+                >
+                  {FONT_OPTIONS.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.label} — {f.sample}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-muted uppercase tracking-wider">
+                  Background Effect
+                </label>
+                <select
+                  value={effectId}
+                  onChange={(e) => setEffectId(e.target.value as BackgroundEffectId)}
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-border bg-surface text-foreground text-sm"
+                >
+                  {BACKGROUND_EFFECTS.map((ef) => (
+                    <option key={ef.id} value={ef.id}>
+                      {ef.label} — {ef.description}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </Card>
 
@@ -451,15 +661,58 @@ export default function NewEventPage() {
                 <Input
                   label={dict.event.locationLabel}
                   placeholder={dict.event.locationPlaceholder}
+                  autoComplete="organization"
                   value={locationName}
-                  onChange={(e) => setLocationName(e.target.value)}
+                  onChange={(e) => {
+                    setLocationName(e.target.value);
+                    setShowSuggestions(true);
+                  }}
                 />
-                <Input
-                  label="Detailed Physical Address"
-                  placeholder="e.g. 100 Sunset Blvd, Beverly Hills, CA"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                />
+                <div className="relative">
+                  <Input
+                    label="Detailed Physical Address (Type for live autofill)"
+                    placeholder="e.g. 100 Sunset Blvd, Indiranagar, Bengaluru"
+                    autoComplete="street-address"
+                    value={address}
+                    onFocus={() => setShowSuggestions(true)}
+                    onChange={(e) => {
+                      setAddress(e.target.value);
+                      setShowSuggestions(true);
+                    }}
+                  />
+                  {showSuggestions && addressSuggestions.length > 0 && (
+                    <ul
+                      role="listbox"
+                      aria-label="Address suggestions"
+                      className="absolute z-30 left-0 right-0 mt-1 rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden divide-y divide-border/60"
+                    >
+                      {addressSuggestions.map((item, idx) => (
+                        <li key={`${item.address}-${idx}`}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!locationName.trim()) setLocationName(item.name);
+                              setAddress(item.address);
+                              setMapsUrlOverride(item.mapsUrl);
+                              if (item.phone) setVenuePhone(item.phone);
+                              if (item.website) setVenueWebsite(item.website);
+                              setAutofillMsg('✓ Address & Google Maps directions autofilled!');
+                              setShowSuggestions(false);
+                              setAddressSuggestions([]);
+                            }}
+                            className="w-full text-left px-4 py-3 hover:bg-primary/10 transition-colors flex items-start gap-2.5"
+                          >
+                            <MapPin className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-foreground truncate">{item.name}</p>
+                              <p className="text-[11px] text-muted truncate">{item.address}</p>
+                            </div>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Button variant="secondary" size="sm" type="button" onClick={autoFillFromGoogle} isLoading={autofilling}>
                     <MapPin className="w-3.5 h-3.5 text-primary" />
@@ -810,6 +1063,83 @@ export default function NewEventPage() {
                 </select>
               </div>
             </div>
+
+            {/* Password Protection & Guest Approval */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/50">
+              <Input
+                label="Event Password (Optional)"
+                type="password"
+                placeholder="Leave blank for open link"
+                value={eventPassword}
+                onChange={(e) => setEventPassword(e.target.value)}
+              />
+              <Input
+                label="Registry / Gift Link (Optional)"
+                placeholder="https://..."
+                value={registryUrl}
+                onChange={(e) => setRegistryUrl(e.target.value)}
+              />
+            </div>
+
+            <label className="flex items-center gap-2.5 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={requireApproval}
+                onChange={(e) => setRequireApproval(e.target.checked)}
+                className="rounded border-border text-primary focus:ring-primary"
+              />
+              <span className="text-sm text-foreground font-medium">
+                Require host approval before confirming guests
+              </span>
+            </label>
+
+            {/* Custom RSVP Questionnaire */}
+            <div className="pt-3 border-t border-border/50 space-y-2.5">
+              <label className="text-xs font-semibold text-muted uppercase tracking-wider block">
+                Custom Guest Questionnaire ({questionnaires.length}/10)
+              </label>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="e.g., Any song requests or allergies?"
+                  value={newQuestionPrompt}
+                  onChange={(e) => setNewQuestionPrompt(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="shrink-0 min-h-[44px]"
+                  onClick={() => {
+                    if (!newQuestionPrompt.trim() || questionnaires.length >= 10) return;
+                    setQuestionnaires([
+                      ...questionnaires,
+                      { id: `q-${Date.now()}`, prompt: newQuestionPrompt.trim(), required: false },
+                    ]);
+                    setNewQuestionPrompt('');
+                  }}
+                >
+                  Add Question
+                </Button>
+              </div>
+              {questionnaires.length > 0 && (
+                <ul className="space-y-1.5">
+                  {questionnaires.map((q) => (
+                    <li
+                      key={q.id}
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/5 dark:bg-white/5 text-xs"
+                    >
+                      <span className="text-foreground font-medium">{q.prompt}</span>
+                      <button
+                        type="button"
+                        onClick={() => setQuestionnaires(questionnaires.filter((item) => item.id !== q.id))}
+                        className="text-red-500 hover:underline shrink-0"
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </Card>
         </div>
 
@@ -826,111 +1156,48 @@ export default function NewEventPage() {
               </span>
             </div>
 
-            {/* Mocked Invitation Card */}
-            <div className="rounded-3xl overflow-hidden border border-border shadow-2xl bg-surface/80 backdrop-blur-xl transition-all">
-              <div className="relative aspect-[4/3] w-full overflow-hidden bg-black/10">
-                <img
-                  src={selectedTemplate.cover}
-                  alt="Cover"
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/30" />
-                <div className="absolute top-4 left-4 flex gap-2">
-                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-white/80 dark:bg-black/80 backdrop-blur-md text-foreground capitalize shadow-sm">
-                    {category}
-                  </span>
-                  {isOnline && (
-                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-primary text-primary-foreground shadow-sm flex items-center gap-1">
-                      <Video className="w-3 h-3" />
-                      Online
-                    </span>
-                  )}
-                </div>
+            {/* Shared Theme Engine Invitation Card */}
+            <InviteCardRenderer
+              data={{
+                title: title || 'Your Event Title',
+                description: description || 'Event description will appear here to welcome your guests.',
+                themeId,
+                templateId: selectedTemplate.id,
+                fontId,
+                effectId,
+                accentColor: accentColor || undefined,
+                coverPath: customCoverUrl || getThemeById(themeId).coverPath,
+                startAt,
+                locationName: isOnline ? (locationName || 'Online Virtual Space') : (locationName || 'Venue location'),
+                address: isOnline ? '' : address,
+                isOnline,
+                hideUntilRsvp,
+                dressCode,
+                foodSituation: foodInfo,
+                parkingInfo,
+                accommodationInfo,
+                costPerPerson: costPerPerson ? Number(costPerPerson) : 0,
+                emojiDecorations,
+                stickerId,
+                compact: true,
+              }}
+            >
+              <div className="pt-3 border-t border-current/10 flex items-center justify-between">
+                <span className="text-xs opacity-75">Live Theme Engine Preview</span>
+                <Button variant="primary" size="sm" disabled>
+                  RSVP
+                </Button>
               </div>
-
-              <div className="p-6 space-y-4">
-                <h3 className="text-2xl font-bold font-serif text-foreground leading-tight">
-                  {title || 'Your Event Title'}
-                </h3>
-
-                <p className="text-sm text-muted line-clamp-3">
-                  {description || 'Event description will appear here to welcome your guests.'}
-                </p>
-
-                <div className="space-y-2 pt-2 border-t border-border/60">
-                  <div className="flex items-center gap-2.5 text-xs text-foreground font-medium">
-                    <Calendar className="w-4 h-4 text-primary shrink-0" />
-                    <span>{startAt ? new Date(startAt).toLocaleString() : 'Date to be confirmed'}</span>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 text-xs text-foreground font-medium">
-                    {isOnline ? (
-                      <>
-                        <Video className="w-4 h-4 text-primary shrink-0" />
-                        <span>Virtual Space (Link provided upon RSVP)</span>
-                      </>
-                    ) : (
-                      <>
-                        <MapPin className="w-4 h-4 text-primary shrink-0" />
-                        <span>
-                          {locationName || 'Venue location'}
-                          {hideUntilRsvp && (
-                            <span className="ml-1 text-[10px] text-muted font-normal italic">
-                              (Revealed upon RSVP)
-                            </span>
-                          )}
-                        </span>
-                      </>
-                    )}
-                  </div>
-
-                  {costPerPerson ? (
-                    <div className="flex items-center gap-2.5 text-xs text-primary font-semibold">
-                      <span>Contribution: ₹{costPerPerson} per person</span>
-                    </div>
-                  ) : null}
-
-                  {(dressCode || foodInfo || parkingInfo || accommodationInfo) && (
-                    <div className="pt-2 border-t border-border/50 grid grid-cols-2 gap-2 text-[11px]">
-                      {dressCode && (
-                        <div className="p-2 rounded-xl bg-black/5 dark:bg-white/5">
-                          <span className="font-semibold text-foreground block">👗 Dress Code</span>
-                          <span className="text-muted line-clamp-2">{dressCode}</span>
-                        </div>
-                      )}
-                      {foodInfo && (
-                        <div className="p-2 rounded-xl bg-black/5 dark:bg-white/5">
-                          <span className="font-semibold text-foreground block">🍽️ Food</span>
-                          <span className="text-muted line-clamp-2">{foodInfo}</span>
-                        </div>
-                      )}
-                      {parkingInfo && (
-                        <div className="p-2 rounded-xl bg-black/5 dark:bg-white/5">
-                          <span className="font-semibold text-foreground block">🅿️ Parking</span>
-                          <span className="text-muted line-clamp-2">{parkingInfo}</span>
-                        </div>
-                      )}
-                      {accommodationInfo && (
-                        <div className="p-2 rounded-xl bg-black/5 dark:bg-white/5">
-                          <span className="font-semibold text-foreground block">🏨 Stay</span>
-                          <span className="text-muted line-clamp-2">{accommodationInfo}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="pt-4 border-t border-border/60 flex items-center justify-between">
-                  <span className="text-xs text-muted">Ready to respond?</span>
-                  <Button variant="primary" size="sm" disabled>
-                    RSVP
-                  </Button>
-                </div>
-              </div>
-            </div>
+            </InviteCardRenderer>
           </div>
         </div>
       </div>
+
+      <ImageCropperModal
+        isOpen={cropperOpen}
+        onClose={() => setCropperOpen(false)}
+        onSave={(dataUrl) => setCustomCoverUrl(dataUrl)}
+      />
     </div>
   );
 }

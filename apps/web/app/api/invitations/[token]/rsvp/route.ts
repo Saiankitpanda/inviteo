@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { EventService } from '@/lib/services/eventService';
 import { adminDb } from '@/lib/firebase/admin';
+import { verifyUnlockCookie } from '@/lib/server/password';
+import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
 
 export async function POST(
   req: NextRequest,
@@ -8,11 +10,24 @@ export async function POST(
 ) {
   try {
     const { token } = await params;
+    const limited = checkRateLimit(`invite:rsvp:${token}:${getClientIp(req)}`, 20, 60_000);
+    if (limited) return limited;
+
     const body = await req.json();
 
     const event = await EventService.getEventByToken(token);
     if (!event) {
       return NextResponse.json({ success: false, error: 'Invitation invalid or expired' }, { status: 404 });
+    }
+
+    if (event.passwordHash) {
+      const unlockCookie = req.cookies.get(`inviteo_unlock_${token}`)?.value;
+      if (!verifyUnlockCookie(unlockCookie, token, event.id)) {
+        return NextResponse.json(
+          { success: false, code: 'FORBIDDEN', error: 'Event password required before RSVP' },
+          { status: 403 }
+        );
+      }
     }
 
     const guestRecord = await EventService.submitRSVP(event.id, {
@@ -29,15 +44,28 @@ export async function POST(
       upiId: body.upiId || '',
     });
 
-    // Persist the guest avatar emoji (service may not carry it yet)
+    // Persist extra Inviteo 2.0 RSVP fields (avatarEmoji, emojiReaction, gifUrl, questionnaireAnswers)
+    const extraRsvpFields: Record<string, any> = {};
     if (typeof body.avatarEmoji === 'string' && body.avatarEmoji) {
+      extraRsvpFields.avatarEmoji = body.avatarEmoji.slice(0, 8);
+    }
+    if (typeof body.emojiReaction === 'string' && body.emojiReaction) {
+      extraRsvpFields.emojiReaction = body.emojiReaction.slice(0, 12);
+    }
+    if (typeof body.gifUrl === 'string' && body.gifUrl) {
+      extraRsvpFields.gifUrl = body.gifUrl.slice(0, 300);
+    }
+    if (body.questionnaireAnswers && typeof body.questionnaireAnswers === 'object') {
+      extraRsvpFields.questionnaireAnswers = body.questionnaireAnswers;
+    }
+    if (Object.keys(extraRsvpFields).length > 0) {
       await adminDb
         .collection('events')
         .doc(event.id)
         .collection('guests')
         .doc(guestRecord.id)
-        .update({ avatarEmoji: body.avatarEmoji.slice(0, 8) });
-      guestRecord.avatarEmoji = body.avatarEmoji.slice(0, 8);
+        .update(extraRsvpFields);
+      Object.assign(guestRecord, extraRsvpFields);
     }
 
     // If RSVP accepted, provide full venue address reveal if it was hidden

@@ -35,6 +35,12 @@ import {
 import QRCode from 'qrcode';
 import { STICKERS, EMOJI_SET } from '@/lib/emoji';
 import { launchConfetti } from '@/lib/confetti';
+import { InviteCardRenderer } from '@/components/InviteCardRenderer';
+import { EventRoomPanel } from '@/components/EventRoomPanel';
+import { DirectionalRsvp, RsvpChoice } from '@/components/rsvp/DirectionalRsvp';
+import { FeedbackState } from '@/components/feedback/FeedbackState';
+import { AnimatedFace } from '@/components/feedback/AnimatedFace';
+import { Lock } from 'lucide-react';
 
 const FONT_SCALES: Record<'s' | 'm' | 'l', string> = { s: '87.5%', m: '100%', l: '112.5%' };
 
@@ -56,14 +62,21 @@ export default function PublicInvitationPage() {
   const { dict } = useAppTheme();
 
   const [invitation, setInvitation] = useState<any>(null);
+  const [locked, setLocked] = useState(false);
+  const [unlockPassword, setUnlockPassword] = useState('');
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [emojiReaction, setEmojiReaction] = useState('🎉');
+  const [questionnaireAnswers, setQuestionnaireAnswers] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [links, setLinks] = useState<any[]>([]);
   const [photos, setPhotos] = useState<any[]>([]);
   const [comments, setComments] = useState<any[]>([]);
 
-  // RSVP Form State
-  const [status, setStatus] = useState<'going' | 'maybe' | 'declined'>('going');
+  // RSVP Form State (initial response must be null per RSVP Controller V3 spec)
+  const [status, setStatus] = useState<RsvpChoice | null>(null);
+  const [rsvpError, setRsvpError] = useState<string | null>(null);
+  const [hasSubmittedBefore, setHasSubmittedBefore] = useState(false);
   const [guestName, setGuestName] = useState('');
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -127,6 +140,11 @@ export default function PublicInvitationPage() {
           throw new Error(data.error || 'Invitation not found');
         }
         setInvitation(data.invitation);
+        if (data.locked) {
+          setLocked(true);
+          return;
+        }
+        setLocked(false);
 
         // Fetch comments
         loadComments();
@@ -177,13 +195,18 @@ export default function PublicInvitationPage() {
     }
   }, [loading, invitation, token]);
 
-  const handleRsvpSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitRsvp = async (overrideStatus?: RsvpChoice) => {
+    const chosenStatus = overrideStatus || status;
+    if (!chosenStatus) {
+      setRsvpError('Select Going, Maybe, or Not Going on the dial first.');
+      return;
+    }
     if (!guestName.trim()) {
-      alert('Please enter your name');
+      setRsvpError('Please enter your name before confirming.');
       return;
     }
 
+    setRsvpError(null);
     setSubmitting(true);
     try {
       const res = await fetch(`/api/invitations/${token}/rsvp`, {
@@ -193,7 +216,7 @@ export default function PublicInvitationPage() {
           guestName,
           email: email || undefined,
           phoneNumber: phoneNumber || undefined,
-          status,
+          status: chosenStatus,
           plusOnes,
           plusOneNames:
             plusOnes > 0
@@ -205,6 +228,8 @@ export default function PublicInvitationPage() {
           notes,
           dietaryPreferences: dietary,
           avatarEmoji,
+          emojiReaction,
+          questionnaireAnswers,
           upiId: upiId.trim() || undefined,
         }),
       });
@@ -215,6 +240,7 @@ export default function PublicInvitationPage() {
       }
 
       setConfirmedGuest(data.guest);
+      setHasSubmittedBefore(true);
       setCancelled(false);
       if (typeof data.revealedAddress === 'string' && data.revealedAddress) {
         setRevealedAddress(data.revealedAddress);
@@ -226,10 +252,15 @@ export default function PublicInvitationPage() {
       // Trigger 3D full-screen celebration confetti matching theme
       launchConfetti(themeFromColor(invitation.accentColor));
     } catch (err: any) {
-      alert(err.message || 'Error updating RSVP');
+      setRsvpError(err.message || 'Error updating RSVP');
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleRsvpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitRsvp();
   };
 
   const handleCancelRsvp = async () => {
@@ -335,24 +366,72 @@ export default function PublicInvitationPage() {
     document.body.removeChild(link);
   };
 
+  const handleUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUnlockError(null);
+    try {
+      const res = await fetch(`/api/invitations/${token}/unlock`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: unlockPassword }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setUnlockError(data.error || 'Incorrect password');
+        return;
+      }
+      window.location.reload();
+    } catch (err: any) {
+      setUnlockError(err.message || 'Could not unlock');
+    }
+  };
+
   if (loading) {
     return (
-      <div className="max-w-2xl mx-auto py-16 text-center">
-        <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-        <p className="text-sm text-muted">Loading your personal invitation...</p>
+      <div className="max-w-2xl mx-auto py-12">
+        <FeedbackState variant="loading" title="Loading your personal invitation..." />
+      </div>
+    );
+  }
+
+  if (locked && invitation) {
+    return (
+      <div className="max-w-md mx-auto my-12 px-4">
+        <Card className="p-6 space-y-4 text-center">
+          <AnimatedFace label="Password protected invitation" />
+          <h1 className="text-2xl font-serif font-bold text-foreground">{invitation.title}</h1>
+          <p className="text-sm text-muted">
+            This invitation is password-protected. Enter the event password from your host to view details and RSVP.
+          </p>
+          {unlockError && (
+            <p className="text-xs font-medium text-red-500">{unlockError}</p>
+          )}
+          <form onSubmit={handleUnlock} className="space-y-3 text-left">
+            <Input
+              label="Event Password"
+              type="password"
+              value={unlockPassword}
+              onChange={(e) => setUnlockPassword(e.target.value)}
+              placeholder="Enter password..."
+              required
+            />
+            <Button type="submit" variant="primary" className="w-full min-h-[44px]">
+              <Lock className="w-4 h-4 mr-1.5" />
+              Unlock Invitation
+            </Button>
+          </form>
+        </Card>
       </div>
     );
   }
 
   if (error || !invitation) {
     return (
-      <div className="max-w-md mx-auto my-16 text-center">
-        <Card>
-          <div className="w-12 h-12 bg-declined/20 text-declined rounded-full flex items-center justify-center mx-auto mb-3">
-            !
-          </div>
+      <div className="max-w-md mx-auto my-12 px-4">
+        <Card className="p-6 space-y-4 text-center">
+          <AnimatedFace label="Invitation unavailable" />
           <h2 className="text-xl font-bold font-serif">Invitation Unavailable</h2>
-          <p className="text-sm text-muted mt-2">{error || 'This invitation link may have expired or been revoked.'}</p>
+          <p className="text-sm text-muted">{error || 'This invitation link may have expired or been revoked.'}</p>
         </Card>
       </div>
     );
@@ -362,12 +441,71 @@ export default function PublicInvitationPage() {
   const activities = links.filter((l: any) => l.category !== 'playlist');
   const sticker = STICKERS.find((s) => s.id === invitation.stickerId) as any;
   const isOnline = Boolean(invitation.location?.isOnline);
+  const googleCalendarUrl = (() => {
+    const start = new Date(invitation.startAt);
+    const end = invitation.endAt ? new Date(invitation.endAt) : new Date(start.getTime() + 2 * 60 * 60 * 1000);
+    const fmt = (d: Date) => d.toISOString().replace(/-|:|\.\d+/g, '');
+    const params = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: invitation.title || 'Inviteo Event',
+      dates: `${fmt(start)}/${fmt(end)}`,
+      details: invitation.description || '',
+      location: invitation.location?.name || '',
+    });
+    return `https://calendar.google.com/calendar/render?${params.toString()}`;
+  })();
 
   return (
     <div
-      className="max-w-3xl mx-auto py-6 px-4"
+      className="max-w-3xl mx-auto py-6 px-3 sm:px-4 space-y-6"
       style={invitation.accentColor ? ({ '--primary': invitation.accentColor } as React.CSSProperties) : undefined}
     >
+      {/* Shared Theme Engine Hero */}
+      {invitation.themeConfig?.themeId && (
+        <InviteCardRenderer
+          data={{
+            title: invitation.title,
+            description: invitation.description,
+            themeId: invitation.themeConfig.themeId,
+            templateId: invitation.templateId,
+            fontId: invitation.themeConfig.fontId,
+            effectId: invitation.themeConfig.effectId,
+            accentColor: invitation.themeConfig.accentColor || invitation.accentColor,
+            coverPath: invitation.coverPath,
+            startAt: invitation.startAt,
+            timeZone: invitation.timeZone,
+            locationName: invitation.location?.name,
+            address: invitation.location?.address,
+            isOnline,
+            hideUntilRsvp: Boolean(invitation.location?.hideUntilRsvp),
+            dressCode: invitation.dressCode,
+            foodSituation: invitation.foodInfo,
+            parkingInfo: invitation.parkingInfo,
+            accommodationInfo: invitation.accommodationInfo,
+            costPerPerson: invitation.costPerPerson,
+            emojiDecorations: invitation.emojiDecorations,
+            stickerId: invitation.stickerId,
+            hostName: invitation.hostName,
+            isPasswordProtected: invitation.isPasswordProtected,
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-2 pt-2">
+            <Button type="button" variant="secondary" size="sm" onClick={generateICS} className="min-h-[44px]">
+              <Download className="w-4 h-4 mr-1.5" />
+              Download .ics
+            </Button>
+            <a
+              href={googleCalendarUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] rounded-xl border border-current/20 text-xs font-semibold hover:opacity-80"
+            >
+              <Calendar className="w-4 h-4" />
+              Add to Google Calendar
+            </a>
+          </div>
+        </InviteCardRenderer>
+      )}
       {/* Top Bar: Preview Mode Toggle & Font size control */}
       <div className="flex items-center justify-between gap-2 mb-3">
         <button
@@ -755,33 +893,19 @@ export default function PublicInvitationPage() {
                 )}
               </div>
 
-              {/* Status Radio Choices */}
-              <div className="grid grid-cols-3 gap-3">
-                {(['going', 'maybe', 'declined'] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setStatus(s)}
-                    className={`py-3 px-4 rounded-xl border text-sm font-semibold transition-all flex flex-col items-center gap-1 ${
-                      status === s
-                        ? s === 'going'
-                          ? 'bg-success/20 border-success text-success ring-2 ring-success/30'
-                          : s === 'maybe'
-                          ? 'bg-maybe/20 border-maybe text-maybe ring-2 ring-maybe/30'
-                          : 'bg-declined/20 border-declined text-declined ring-2 ring-declined/30'
-                        : 'border-border bg-black/5 dark:bg-white/5 text-muted hover:border-foreground/30'
-                    }`}
-                  >
-                    <span>
-                      {s === 'going'
-                        ? `✓ ${dict.rsvp.going}`
-                        : s === 'maybe'
-                        ? `? ${dict.rsvp.maybe}`
-                        : `✕ ${dict.rsvp.declined}`}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              {/* GreyD097 Directional RSVP Controller V3 */}
+              <DirectionalRsvp
+                value={status}
+                onChange={(choice) => {
+                  setStatus(choice);
+                  setRsvpError(null);
+                }}
+                onConfirm={(choice) => submitRsvp(choice)}
+                loading={submitting}
+                error={rsvpError}
+                isEditing={hasSubmittedBefore}
+                accentColor={invitation.themeConfig?.accentColor || invitation.accentColor}
+              />
 
               {/* Guest avatar */}
               <div>
@@ -875,6 +999,49 @@ export default function PublicInvitationPage() {
                     onChange={(e) => setNotes(e.target.value)}
                   />
                 </div>
+
+                {/* Emoji Reaction for RSVP */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted uppercase tracking-wider block">
+                    RSVP Mood / Reaction
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {['🎉', '🥂', '🔥', '❤️', '🕺', '🌸', '🙌', '🥳'].map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => setEmojiReaction(em)}
+                        className={`min-w-[44px] min-h-[44px] rounded-xl border text-lg flex items-center justify-center transition-all ${
+                          emojiReaction === em
+                            ? 'border-primary bg-primary/15 scale-105'
+                            : 'border-border bg-black/5 dark:bg-white/5 hover:border-primary/40'
+                        }`}
+                      >
+                        {em}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Custom Host Questionnaire */}
+                {Array.isArray(invitation.questionnaires) && invitation.questionnaires.length > 0 && (
+                  <div className="space-y-3 pt-2 border-t border-border/50">
+                    <p className="text-xs font-semibold text-muted uppercase tracking-wider">
+                      Questions from your host
+                    </p>
+                    {invitation.questionnaires.map((q: { id: string; prompt: string }) => (
+                      <Input
+                        key={q.id}
+                        label={q.prompt}
+                        placeholder="Your answer..."
+                        value={questionnaireAnswers[q.id] || ''}
+                        onChange={(e) =>
+                          setQuestionnaireAnswers({ ...questionnaireAnswers, [q.id]: e.target.value })
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
 
               <Button
@@ -1081,6 +1248,11 @@ export default function PublicInvitationPage() {
             )}
           </section>
         )}
+      </div>
+
+      {/* Event Room: Chat, Random Picker & Mutual Matching */}
+      <div className="mt-8">
+        <EventRoomPanel eventId={invitation.id} />
       </div>
 
       {/* PREVIEW MODAL */}

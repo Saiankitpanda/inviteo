@@ -1,17 +1,42 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { EventService } from '@/lib/services/eventService';
 import { adminDb } from '@/lib/firebase/admin';
+import { verifyUnlockCookie } from '@/lib/server/password';
+import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ token: string }> }
 ) {
   try {
     const { token } = await params;
+    const limited = checkRateLimit(`invite:get:${getClientIp(req)}`, 60, 60_000);
+    if (limited) return limited;
+
     const event = await EventService.getEventByToken(token);
 
     if (!event) {
       return NextResponse.json({ success: false, error: 'Invitation not found or expired' }, { status: 404 });
+    }
+
+    if (event.passwordHash) {
+      const unlockCookie = req.cookies.get(`inviteo_unlock_${token}`)?.value;
+      const isUnlocked = verifyUnlockCookie(unlockCookie, token, event.id);
+      if (!isUnlocked) {
+        return NextResponse.json({
+          success: true,
+          locked: true,
+          invitation: {
+            id: event.id,
+            title: event.title,
+            coverPath: event.coverPath,
+            themeConfig: event.themeConfig || null,
+            templateId: event.templateId,
+            isPasswordProtected: true,
+            invitationToken: event.invitationToken,
+          },
+        });
+      }
     }
 
     // Host profile (display name, support email, bio, avatar, hosted count)
@@ -113,6 +138,11 @@ export async function GET(
       accommodationInfo: event.accommodationInfo || '',
       showPlaylist: event.showPlaylist !== false,
       showPhotos: event.showPhotos !== false,
+      themeConfig: event.themeConfig || null,
+      templateId: event.templateId,
+      questionnaires: event.questionnaires || [],
+      registryUrl: normalize(event.registryUrl),
+      isPasswordProtected: Boolean(event.passwordHash),
       latestReminder,
     };
 

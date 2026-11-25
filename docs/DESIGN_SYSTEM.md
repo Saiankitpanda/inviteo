@@ -1,42 +1,87 @@
-# Responsive web UI and glassmorphism design system
-## Direction
-Premium editorial invitation experience, restrained frosted glass, generous whitespace, image-led events. Do not copy Apple branding. Use opaque surfaces for dense tables/forms. Distinguish host productivity UI from emotionally expressive invitation pages. Brand remains configuration-driven.
-## Tokens
-| Token | Light | Dark |
-|---|---|---|
-| canvas | #F5F3FF | #10111D |
-| text | #17152B | #F4F3FA |
-| muted | #59566D | #B9B7CA |
-| primary | #6D28D9 | #C4B5FD |
-| primary-on | #FFFFFF | #21113D |
-| glass | rgba(255,255,255,.78) | rgba(30,30,48,.86) |
-| border | rgba(255,255,255,.85) | rgba(255,255,255,.16) |
-| success text | #047857 | #6EE7B7 |
-| maybe text | #92400E | #FCD34D |
-| declined text | #B91C1C | #FDA4AF |
-Accent themes: Amethyst #6D28D9, Emerald #047857, Sapphire #1D4ED8, Ruby #BE123C. Decorative lavender #E9D5FF, mint #A7F3D0, blush #FBA8C4, indigo #6366F1. Verify contrast over actual composited surfaces; these are proposed tokens, not measured compliance.
-Typography Inter + Noto Sans Devanagari fallback. Display 48/56 desktop, 36/44 mobile; H1 36/44, H2 28/36, H3 20/28, body 16/24, label 14/20, caption 12/16. Spacing 4/8/12/16/24/32/48/64. Radius 8/12/16/24/full. Blur 12–20px selectively; disable expensive nested blur and provide solid fallback.
-```css
-.glass { background: var(--glass); border: 1px solid var(--border); border-radius: 24px; box-shadow: 0 8px 32px rgba(30,20,70,.08); }
-@supports (backdrop-filter: blur(16px)) { .glass { backdrop-filter: blur(16px); } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+# Inviteo 2.0 — Design System Specification
+
+---
+
+## 1. Visual Direction
+- **Style**: Editorial glassmorphism, high-contrast typography, generous whitespace, image/gradient-led invitation cards.
+- **Host vs. Guest Separation**:
+  - **Host Workspace (`/app/*`)**: Clean, structured productivity surfaces with opaque form controls and clear status indicators.
+  - **Guest Invitation (`/i/[token]`)**: Expressive, full-bleed themed canvas driven by the Theme Engine, with a sticky mobile RSVP bar.
+- **Mobile-First Breakpoints**:
+  - Primary target: **390px** (iPhone 14/15/Android standard).
+  - Minimum supported: **320px** (zero horizontal overflow).
+  - Tablet: **768px** (`md`), **1024px** (`lg`).
+  - Desktop: **1280px–1440px** (`xl`, `max-w-7xl`).
+
+---
+
+## 2. Core Tokens (`packages/tokens/theme.css`)
+
+| Token | Light Mode | Dark Mode | Usage |
+|---|---|---|---|
+| `--canvas` | `#f5f3ff` | `#10111d` | App background |
+| `--text` | `#17152b` | `#f4f3fa` | Primary text (≥4.5:1 contrast) |
+| `--muted` | `#59566d` | `#b9b7ca` | Secondary labels |
+| `--primary` | `#6d28d9` | `#c4b5fd` | Primary brand accent (Amethyst default) |
+| `--on-primary` | `#ffffff` | `#21113d` | Text on primary buttons |
+| `--glass` | `rgba(255,255,255,.78)` | `rgba(30,30,48,.86)` | Glass panel surface |
+| `--solid` | `#ffffff` | `#1e1e30` | Fallback when `backdrop-filter` unsupported |
+| `--border` | `rgba(75,55,120,.18)` | `rgba(255,255,255,.16)` | Hairline borders |
+| `--success` | `#047857` | `#6ee7b7` | Going / confirmed |
+| `--maybe` | `#92400e` | `#fcd34d` | Maybe / waitlist |
+| `--declined` | `#b91c1c` | `#fda4af` | Declined / error |
+
+App Accent Themes: **Amethyst** (`#6d28d9`), **Emerald** (`#047857`), **Sapphire** (`#1d4ed8`), **Ruby** (`#be123c`).
+
+---
+
+## 3. Inviteo 2.0 Theme Engine (Phase 2)
+
+Every invitation theme is a single typed configuration object (`InviteThemeConfig`) consumed by both the Event Builder preview and `/i/[token]`:
+
+```ts
+export interface InviteThemeConfig {
+  id: string;
+  name: string;
+  category: 'celebration' | 'minimal' | 'editorial' | 'nightlife' | 'cultural' | 'outdoor';
+  colors: {
+    canvas: string;
+    surface: string;
+    text: string;
+    muted: string;
+    primary: string;
+    onPrimary: string;
+    border: string;
+  };
+  typography: {
+    displayFont: string;
+    bodyFont: string;
+  };
+  coverPath: string;
+  defaultEffect: BackgroundEffectId;
+  buttonStyle: 'pill' | 'rounded' | 'sharp' | 'glass';
+  isDark: boolean;
+}
 ```
-## Layout
-Mobile 320–767: one column, 16px gutters, sticky RSVP respecting safe area, compact bottom host nav. Tablet 768–1279: two columns where practical, collapsible navigation. Desktop ≥1280: 12-column grid, 24px gutters, max 1440px, sidebar host navigation. All routes responsive; no separate mobile site. Test 320/360/390/768/1024/1440.
-## Screen specifications
-| Route | Desktop | Mobile |
-|---|---|---|
-| / | Glass header, editorial hero, invite preview, template gallery, how it works | stacked hero, full-width CTA, scrollable themes |
-| /login | centered auth card | full width, OTP keypad friendly |
-| /app | sidebar, next event hero, event cards, RSVP summary | next event + cards; bottom nav |
-| /app/events | grid/list with filters | stacked cards, filter sheet |
-| /app/events/new | two-pane wizard + live preview | sequential steps, sticky Next, preview tab |
-| /app/events/[id] | workspace tabs Overview, Guests, Updates, Reminders, later Space | scrollable tabs, prominent Share |
-| /i/[token] | photo-led invite, sticky RSVP panel, date/location/details | immersive cover, sticky RSVP, no host nav |
-| /app/settings | profile, appearance, theme, language, privacy | stacked settings |
-| /app/templates | filterable template gallery | horizontal category chips, two-column cards |
-Guest details: show only permitted information, name entry after RSVP selection, optional +1, confirmation and change response. Host guests: search, statuses, pending, headcount, restricted contacts. Event builder: template → details → style → privacy → preview/publish; allow back without data loss. Reminder composer: audience, message, date/time, channel, delivery status. Later Space: polls, shared links, playlist, announcements, album.
-## Reusable components
-AppShell, GlassPanel, Button, Input, Select, Dialog, Sheet, Tabs, EventCard, TemplateCard, InviteHero, RSVPControl, GuestRow, StatusPill, StatCard, ShareDialog, ReminderComposer, LocationBlock, EmptyState, Skeleton, ErrorState, Toast, ThemeProvider, LocaleProvider. Document variants, keyboard behavior, loading/disabled/focus and error states. RSVP statuses must include text/icons, not color alone.
-## Content and accessibility
-English and Hindi string dictionaries; no hardcoded user-facing labels. Use actual translated copy, accessible forms and live status announcements. Cover art must be licensed or original. Keep glass backgrounds static, no autoplay audio, and no advertising inside the critical guest RSVP flow.
+
+- **20 Selectable Themes**: Extending the 8 existing covers (`birthday`, `wedding`, `dinner`, `house-party`, `meetup`, `festival`, `graduation`, `trip`) with 12 additional curated theme configurations (e.g., `midnight-disco`, `chai-evening`, `rooftop-sunset`, `minimal-ink`, `neon-arcade`, `garden-brunch`, `diwali-glow`, `monsoon-jazz`, `retro-polaroid`, `velvet-gala`, `beach-bonfire`, `studio-loft`).
+- **Font Selector**: 6 curated font pairings (e.g., Inter, Playfair Display, Space Grotesk,Fraunces, Plus Jakarta Sans, JetBrains Mono) with `Noto Sans Devanagari` fallback for Hindi.
+- **Background Effects Selector**: `none`, `aurora-glow`, `subtle-grain`, `starfield`, `floating-orbs`, `confetti-shimmer` — all respecting `prefers-reduced-motion: reduce`.
+- **Random Theme Generator**: One-tap shuffle across theme + font + background effect.
+
+---
+
+## 4. Accessibility & Motion Rules
+- **Touch Targets**: Minimum `44px × 44px` on all interactive controls, especially mobile sticky RSVP bars and bottom sheets.
+- **Focus**: `outline: 3px solid var(--primary); outline-offset: 3px;` via `:focus-visible`.
+- **Reduced Motion**: Global `@media (prefers-reduced-motion: reduce)` disables animations/transitions; homepage illustrative animation pauses when off-screen via `IntersectionObserver`.
+- **No Color-Only Status**: All RSVP pills (`Going`, `Maybe`, `Declined`, `Waitlist`) render both icon/emoji and text label.
+
+---
+
+## 5. Approved Uiverse V3 Components
+1. **Directional RSVP Controller V3** (`components/rsvp/DirectionalRsvp.tsx` + `.module.css`) — *From Uiverse.io by GreyD097 (MIT)*. 200px circular metallic enclosure, 155px recessed handle, 102px mechanical button, 85px inner surface, four 8px raised dots, amber illuminated chevrons (`#e3a560`), 250ms 3D tilt, bounded `≥44px` hit targets, UP=`going`, LEFT=`declined`, RIGHT=`maybe`, DOWN=`Confirm RSVP`.
+2. **WashingMachine + FeedbackState** (`components/feedback/WashingMachine.tsx` + `FeedbackState.tsx`) — *From Uiverse.io by Shoh2008 (MIT)*. 120×150px animated washing machine for active loading; `.paused` state for empty/network-error/404 with real retry & navigation actions.
+3. **AnimatedFace** (`components/feedback/AnimatedFace.tsx` + `.module.css`) — *From Uiverse.io by preet_7613 (MIT)*. `viewBox="0 0 320 380"` expressive SVG face for password-protected, restricted, or expired invitations.
+4. **EventPreview3D** (`components/events/EventPreview3D.tsx` + `.module.css`) — *From Uiverse.io by Smit-Prajapati (MIT)*. 1000px perspective, diagonal grid pattern, 500ms 3D hover tilt, depth-layered title/content/action/date badge, tap-friendly on touch devices.
+5. **GlassDock** (`components/navigation/GlassDock.tsx` + `.module.css`) — *From Uiverse.io by mymiamo (MIT)*. 520px max-width floating liquid glass dock for authenticated `/app/*` routes (Home, Events, Create, Calendar, Profile), with `aria-current="page"` and safe-area support.

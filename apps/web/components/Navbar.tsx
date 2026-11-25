@@ -52,20 +52,20 @@ export const Navbar: React.FC = () => {
   return (
     <header className="sticky top-0 z-50 w-full backdrop-blur-xl bg-canvas/80 border-b border-border transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        {/* Logo */}
-        <Link href="/" className="flex items-center gap-3 group">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-primary to-purple-400 flex items-center justify-center p-2 shadow-lg shadow-primary/20 group-hover:scale-105 transition-transform">
-            {/* Embedded Logo icon */}
-            <svg viewBox="0 0 24 24" fill="none" className="w-full h-full text-white">
-              <path
-                d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"
-                fill="currentColor"
-              />
-            </svg>
-          </div>
+        {/* Logo (from public/assets/brand/) */}
+        <Link href="/" className="flex items-center gap-2.5 group">
           <div className="flex flex-col">
-            <span className="text-xl font-bold tracking-tight text-foreground font-serif">inviteo</span>
-            <span className="text-[10px] text-muted -mt-1 hidden sm:inline tracking-wider font-sans uppercase">
+            <img
+              src="/assets/brand/wordmark-light.svg"
+              alt="inviteo"
+              className="h-9 w-auto dark:hidden group-hover:scale-[1.02] transition-transform"
+            />
+            <img
+              src="/assets/brand/wordmark-dark.svg"
+              alt="inviteo"
+              className="h-9 w-auto hidden dark:block group-hover:scale-[1.02] transition-transform"
+            />
+            <span className="text-[10px] text-muted hidden sm:inline tracking-wider font-sans uppercase pl-11 -mt-1.5">
               {dict.brand.tagline}
             </span>
           </div>

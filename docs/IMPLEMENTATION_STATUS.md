@@ -1,0 +1,28 @@
+# Inviteo 2.0 — Implementation Status Ledger
+
+> Updated at the end of every implementation phase. See [INVITEO_MASTER.md](../INVITEO_MASTER.md) and [PROGRESS.md](./PROGRESS.md) for historical M1–M6 baseline details.
+
+---
+
+## Phase Overview
+
+| Phase | Name | Status | Summary |
+|---|---|---|---|
+| **Phase 1** | Repository audit and documentation | ✅ **COMPLETED** | Audited existing Next.js 15 + Firebase codebase; created/updated all 9 `docs/*.md` files and root `AGENTS.md`. |
+| **Phase 2** | Design system and core event builder | ✅ **COMPLETED** | 20-theme engine (`themes.ts`), 6 fonts, 6 background effects, random theme generator, `ImageCropperModal`, shared `InviteCardRenderer`, and looping reduced-motion-safe `HomeDemoAnimation`. |
+| **Phase 3** | Database, authentication and event APIs | ✅ **COMPLETED** | Scrypt password hashing & HMAC unlock cookies (`password.ts`), `/api/invitations/[token]/unlock`, `rateLimit.ts`, custom questionnaires, and registry links. |
+| **Phase 4** | Invitations and guest RSVP flow | ✅ **COMPLETED** | Password unlock gate, shared Theme Engine hero, emoji RSVP mood reactions, custom questionnaire inputs, `.ics` + Google Calendar quick-add. |
+| **Phase 5** | Dashboard, privacy, support and legal routes | ✅ **COMPLETED** | Configurable `legalConfig.ts`, `/legal/terms`, `/legal/privacy`, `/legal/cookies`, `/legal/guidelines`, `/help`, `/support`, `/report`, `/account/delete`, `/admin`, and persisted `/api/support/tickets` + `/api/users/delete-account` + `/api/admin/overview`. |
+| **Phase 6** | AI, cards, reminders and date polls | ✅ **COMPLETED** | Provider-independent AI service (`lib/ai/service.ts`), `POST /api/ai/suggest`, async `POST /api/ai/poster` job queue, AI Studio Assistant in `/app/events/new` (never auto-publishes), and `/app/cards` Greeting Cards Studio. |
+| **Phase 7** | Social rooms, random picker and mutual matching | ✅ **COMPLETED** | Event Room chat, reactions, report/block & host moderation (`/api/events/[eventId]/room`), Random Guest & Team Picker (`EventRoomPanel.tsx`), and adult-only 18+ opt-in mutual Crush & Roses (`/api/events/[eventId]/crush`). |
+| **Phase 8** | Security, accessibility and performance testing | ✅ **COMPLETED** | `tsc --noEmit`, `eslint`, `vitest` (15/15 unit tests passing across `validation.test.ts` + `inviteo2.test.ts`), and `next build` (29 routes compiled cleanly). |
+
+---
+
+## Final Verification Results (Post-Phase 8)
+- `npx tsc --noEmit --project apps/web/tsconfig.json`: **Passed (0 errors)**
+- `npm run lint`: **Passed (0 errors; pre-existing warnings only)**
+- `npx vitest run --config apps/web/vitest.config.ts apps/web/tests/validation.test.ts apps/web/tests/inviteo2.test.ts`: **Passed (15/15 tests across 2 files)**
+- `npm run build`: **Passed (29 static/dynamic routes compiled cleanly)**
+
+> **Note**: Browser was not launched per owner instruction ("I will say open then do else do not"). Live Firestore integration tests (`integration.test.ts`) require starting the Firebase Emulator Suite (`npm run emulators`).
