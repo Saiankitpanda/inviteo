@@ -16,7 +16,7 @@
   "dependencies": {
     "@inviteo/domain": "*",
     "@inviteo/i18n": "*",
-    "firebase": "^11.4.0",
+    "firebase": "^11.10.0",
     "firebase-admin": "^13.2.0",
     "lucide-react": "^0.477.0",
     "next": "15.1.7",
