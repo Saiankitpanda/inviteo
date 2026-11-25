@@ -51,6 +51,11 @@ export async function PATCH(
     if (Array.isArray(body.emojiDecorations)) extras.emojiDecorations = body.emojiDecorations.slice(0, 6);
     if (typeof body.showPlaylist === 'boolean') extras.showPlaylist = body.showPlaylist;
     if (typeof body.showPhotos === 'boolean') extras.showPhotos = body.showPhotos;
+    if (typeof body.dressCode === 'string') extras.dressCode = body.dressCode.trim().slice(0, 300);
+    if (typeof body.foodInfo === 'string') extras.foodInfo = body.foodInfo.trim().slice(0, 300);
+    if (typeof body.parkingInfo === 'string') extras.parkingInfo = body.parkingInfo.trim().slice(0, 300);
+    if (typeof body.accommodationInfo === 'string') extras.accommodationInfo = body.accommodationInfo.trim().slice(0, 300);
+    if (typeof body.description === 'string') extras.description = body.description.trim().slice(0, 2000);
     if (Object.keys(extras).length) {
       await adminDb.collection('events').doc(eventId).set(extras, { merge: true });
       Object.assign(event, extras);

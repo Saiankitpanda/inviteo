@@ -103,6 +103,10 @@ export default function ManageEventPage() {
     address: '',
     costPerPerson: '',
     onlineUrl: '',
+    dressCode: '',
+    foodInfo: '',
+    parkingInfo: '',
+    accommodationInfo: '',
   });
   const [savingEdit, setSavingEdit] = useState(false);
   const [savedMsg, setSavedMsg] = useState(false);
@@ -589,6 +593,10 @@ export default function ManageEventPage() {
       address: event.location?.address || '',
       costPerPerson: event.costPerPerson ? String(event.costPerPerson) : '',
       onlineUrl: event.location?.onlineUrl || '',
+      dressCode: (event as any).dressCode || '',
+      foodInfo: (event as any).foodInfo || '',
+      parkingInfo: (event as any).parkingInfo || '',
+      accommodationInfo: (event as any).accommodationInfo || '',
     });
     setEditing(true);
     setSavedMsg(false);
@@ -610,6 +618,10 @@ export default function ManageEventPage() {
           hideUntilRsvp: Boolean(event.location?.hideUntilRsvp),
         },
         costPerPerson: editForm.costPerPerson ? Number(editForm.costPerPerson) : 0,
+        dressCode: editForm.dressCode,
+        foodInfo: editForm.foodInfo,
+        parkingInfo: editForm.parkingInfo,
+        accommodationInfo: editForm.accommodationInfo,
       };
       const res = await authFetch(`/api/events/${id}`, {
         method: 'PATCH',
@@ -791,6 +803,30 @@ export default function ManageEventPage() {
               {event.location?.isOnline && (
                 <Input label="Meeting link" value={editForm.onlineUrl} onChange={(e) => setEditForm({ ...editForm, onlineUrl: e.target.value })} />
               )}
+              <Input
+                label="Dress Code"
+                placeholder="e.g. Smart Casual / Traditional"
+                value={editForm.dressCode}
+                onChange={(e) => setEditForm({ ...editForm, dressCode: e.target.value })}
+              />
+              <Input
+                label="Food & Drinks"
+                placeholder="e.g. Full Buffet, Veg & Non-Veg"
+                value={editForm.foodInfo}
+                onChange={(e) => setEditForm({ ...editForm, foodInfo: e.target.value })}
+              />
+              <Input
+                label="Parking Info"
+                placeholder="e.g. Valet at Main Gate"
+                value={editForm.parkingInfo}
+                onChange={(e) => setEditForm({ ...editForm, parkingInfo: e.target.value })}
+              />
+              <Input
+                label="Accommodation"
+                placeholder="e.g. Room block / Nearby hotels"
+                value={editForm.accommodationInfo}
+                onChange={(e) => setEditForm({ ...editForm, accommodationInfo: e.target.value })}
+              />
             </div>
             <div className="flex flex-col gap-1.5 text-left">
               <label className="text-xs font-semibold text-muted uppercase tracking-wider">Description</label>
@@ -924,6 +960,58 @@ export default function ManageEventPage() {
               </a>
             )}
           </Card>
+
+          {/* Event Description & Guest Guide */}
+          {(event.description ||
+            (event as any).dressCode ||
+            (event as any).foodInfo ||
+            (event as any).parkingInfo ||
+            (event as any).accommodationInfo) && (
+            <Card className="mt-6 p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-serif font-bold text-foreground">
+                  Event Description &amp; Guest Guide
+                </h3>
+                <Button variant="ghost" size="sm" onClick={openEdit}>
+                  Edit Details
+                </Button>
+              </div>
+              {event.description && (
+                <p className="text-xs text-muted leading-relaxed whitespace-pre-line">{event.description}</p>
+              )}
+              {((event as any).dressCode ||
+                (event as any).foodInfo ||
+                (event as any).parkingInfo ||
+                (event as any).accommodationInfo) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {(event as any).dressCode && (
+                    <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-border">
+                      <p className="text-[11px] font-semibold text-muted uppercase">👗 Dress Code</p>
+                      <p className="text-xs text-foreground mt-1">{(event as any).dressCode}</p>
+                    </div>
+                  )}
+                  {(event as any).foodInfo && (
+                    <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-border">
+                      <p className="text-[11px] font-semibold text-muted uppercase">🍽️ Food &amp; Drinks</p>
+                      <p className="text-xs text-foreground mt-1">{(event as any).foodInfo}</p>
+                    </div>
+                  )}
+                  {(event as any).parkingInfo && (
+                    <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-border">
+                      <p className="text-[11px] font-semibold text-muted uppercase">🅿️ Parking</p>
+                      <p className="text-xs text-foreground mt-1">{(event as any).parkingInfo}</p>
+                    </div>
+                  )}
+                  {(event as any).accommodationInfo && (
+                    <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-border">
+                      <p className="text-[11px] font-semibold text-muted uppercase">🏨 Accommodation</p>
+                      <p className="text-xs text-foreground mt-1">{(event as any).accommodationInfo}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </Card>
+          )}
 
           {/* Co-hosts & Collaborators */}
           <Card className="mt-6">

@@ -48,6 +48,12 @@ export default function NewEventPage() {
   const [costPerPerson, setCostPerPerson] = useState<number | ''>('');
   const [paymentHandle, setPaymentHandle] = useState('');
 
+  // Guest Guide (Dress Code, Food, Parking, Accommodation)
+  const [dressCode, setDressCode] = useState('');
+  const [foodInfo, setFoodInfo] = useState('');
+  const [parkingInfo, setParkingInfo] = useState('');
+  const [accommodationInfo, setAccommodationInfo] = useState('');
+
   // Decorations & personalization
   const [emojiDecorations, setEmojiDecorations] = useState<string[]>([]);
   const [stickerId, setStickerId] = useState<string>('');
@@ -88,6 +94,10 @@ export default function NewEventPage() {
         if (parsed.musicUrl) setMusicUrl(parsed.musicUrl);
         if (parsed.performers) setPerformers(parsed.performers);
         if (parsed.costPerPerson) setCostPerPerson(parsed.costPerPerson);
+        if (parsed.dressCode) setDressCode(parsed.dressCode);
+        if (parsed.foodInfo) setFoodInfo(parsed.foodInfo);
+        if (parsed.parkingInfo) setParkingInfo(parsed.parkingInfo);
+        if (parsed.accommodationInfo) setAccommodationInfo(parsed.accommodationInfo);
       } catch (e) {
         console.warn('Failed to parse draft', e);
       }
@@ -109,6 +119,10 @@ export default function NewEventPage() {
         musicUrl,
         performers,
         costPerPerson,
+        dressCode,
+        foodInfo,
+        parkingInfo,
+        accommodationInfo,
       })
     );
   };
@@ -248,6 +262,10 @@ export default function NewEventPage() {
           mapsUrlOverride,
           venuePhone,
           venueWebsite,
+          dressCode,
+          foodInfo,
+          parkingInfo,
+          accommodationInfo,
         },
         ownerId: user?.uid || 'demo-host-1',
         publish: publishNow,
@@ -525,6 +543,39 @@ export default function NewEventPage() {
                 placeholder="username@okhdfcbank"
                 value={paymentHandle}
                 onChange={(e) => setPaymentHandle(e.target.value)}
+              />
+            </div>
+          </Card>
+
+          {/* Guest Guide: Dress Code, Food, Parking & Accommodation */}
+          <Card className="space-y-4">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+              4. Guest Guide (Dress Code, Food, Parking & Stay)
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Dress Code (optional)"
+                placeholder="e.g. Smart Casual / Traditional Festive"
+                value={dressCode}
+                onChange={(e) => setDressCode(e.target.value)}
+              />
+              <Input
+                label="Food & Drinks Situation (optional)"
+                placeholder="e.g. Full Buffet (Veg & Non-Veg), Open Bar"
+                value={foodInfo}
+                onChange={(e) => setFoodInfo(e.target.value)}
+              />
+              <Input
+                label="Parking Info (optional)"
+                placeholder="e.g. Valet available at Main Gate"
+                value={parkingInfo}
+                onChange={(e) => setParkingInfo(e.target.value)}
+              />
+              <Input
+                label="Accommodation (optional)"
+                placeholder="e.g. Room block at Taj / Nearby hotels"
+                value={accommodationInfo}
+                onChange={(e) => setAccommodationInfo(e.target.value)}
               />
             </div>
           </Card>
@@ -838,6 +889,35 @@ export default function NewEventPage() {
                       <span>Contribution: ₹{costPerPerson} per person</span>
                     </div>
                   ) : null}
+
+                  {(dressCode || foodInfo || parkingInfo || accommodationInfo) && (
+                    <div className="pt-2 border-t border-border/50 grid grid-cols-2 gap-2 text-[11px]">
+                      {dressCode && (
+                        <div className="p-2 rounded-xl bg-black/5 dark:bg-white/5">
+                          <span className="font-semibold text-foreground block">👗 Dress Code</span>
+                          <span className="text-muted line-clamp-2">{dressCode}</span>
+                        </div>
+                      )}
+                      {foodInfo && (
+                        <div className="p-2 rounded-xl bg-black/5 dark:bg-white/5">
+                          <span className="font-semibold text-foreground block">🍽️ Food</span>
+                          <span className="text-muted line-clamp-2">{foodInfo}</span>
+                        </div>
+                      )}
+                      {parkingInfo && (
+                        <div className="p-2 rounded-xl bg-black/5 dark:bg-white/5">
+                          <span className="font-semibold text-foreground block">🅿️ Parking</span>
+                          <span className="text-muted line-clamp-2">{parkingInfo}</span>
+                        </div>
+                      )}
+                      {accommodationInfo && (
+                        <div className="p-2 rounded-xl bg-black/5 dark:bg-white/5">
+                          <span className="font-semibold text-foreground block">🏨 Stay</span>
+                          <span className="text-muted line-clamp-2">{accommodationInfo}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="pt-4 border-t border-border/60 flex items-center justify-between">

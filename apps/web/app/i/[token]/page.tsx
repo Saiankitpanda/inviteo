@@ -603,6 +603,41 @@ export default function PublicInvitationPage() {
               </a>
             )}
           </div>
+
+          {/* Guest Guide: Dress Code, Food, Parking & Accommodation */}
+          {(invitation.dressCode || invitation.foodInfo || invitation.parkingInfo || invitation.accommodationInfo) && (
+            <div className="pt-4 border-t border-border/60 text-left">
+              <p className="text-[11px] font-semibold text-muted uppercase tracking-wider text-center mb-3">
+                Event Guide &amp; Logistics
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl mx-auto">
+                {invitation.dressCode && (
+                  <div className="p-3.5 rounded-2xl border border-border bg-black/5 dark:bg-white/5">
+                    <p className="text-xs font-bold text-foreground">👗 Dress Code</p>
+                    <p className="text-xs text-muted mt-1 leading-relaxed">{invitation.dressCode}</p>
+                  </div>
+                )}
+                {invitation.foodInfo && (
+                  <div className="p-3.5 rounded-2xl border border-border bg-black/5 dark:bg-white/5">
+                    <p className="text-xs font-bold text-foreground">🍽️ Food &amp; Drinks</p>
+                    <p className="text-xs text-muted mt-1 leading-relaxed">{invitation.foodInfo}</p>
+                  </div>
+                )}
+                {invitation.parkingInfo && (
+                  <div className="p-3.5 rounded-2xl border border-border bg-black/5 dark:bg-white/5">
+                    <p className="text-xs font-bold text-foreground">🅿️ Parking</p>
+                    <p className="text-xs text-muted mt-1 leading-relaxed">{invitation.parkingInfo}</p>
+                  </div>
+                )}
+                {invitation.accommodationInfo && (
+                  <div className="p-3.5 rounded-2xl border border-border bg-black/5 dark:bg-white/5">
+                    <p className="text-xs font-bold text-foreground">🏨 Accommodation</p>
+                    <p className="text-xs text-muted mt-1 leading-relaxed">{invitation.accommodationInfo}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

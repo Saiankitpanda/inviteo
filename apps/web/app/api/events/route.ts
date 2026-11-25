@@ -101,6 +101,10 @@ export async function POST(req: NextRequest) {
         typeof rawEvent.currency === 'string' && /^[A-Z]{2,4}$/.test(rawEvent.currency)
           ? rawEvent.currency
           : 'INR',
+      dressCode: typeof rawEvent.dressCode === 'string' ? rawEvent.dressCode.trim().slice(0, 300) : '',
+      foodInfo: typeof rawEvent.foodInfo === 'string' ? rawEvent.foodInfo.trim().slice(0, 300) : '',
+      parkingInfo: typeof rawEvent.parkingInfo === 'string' ? rawEvent.parkingInfo.trim().slice(0, 300) : '',
+      accommodationInfo: typeof rawEvent.accommodationInfo === 'string' ? rawEvent.accommodationInfo.trim().slice(0, 300) : '',
     };
 
     const event = await EventService.createEvent(ownerId, { ...validated, ...extras }, publishNow);
