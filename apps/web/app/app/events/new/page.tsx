@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { EventCategory } from '@inviteo/domain';
 import { Sparkles, Calendar, MapPin, Eye, Save, Globe, Lock, Share2, Music, Video, DollarSign, Users, ExternalLink } from 'lucide-react';
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
+import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 
 const TEMPLATES: Array<{ id: string; category: EventCategory; title: string; cover: string }> = [
   { id: 'birthday', category: 'birthday', title: 'Birthday Celebration', cover: '/assets/covers/birthday.svg' },
@@ -138,42 +139,57 @@ export default function NewEventPage() {
   // Fetches venue details from Google Places (New) when a key is configured;
   // without a key it attaches a Google Maps search link automatically.
   const autoFillFromGoogle = async () => {
-    const query = (locationName || '').trim();
+    const query = (locationName || address || '').trim();
     if (!query) {
       alert(dict.event.autofillNeedName);
       return;
     }
     setAutofilling(true);
     setAutofillMsg('');
+    const mapsSearchUrl = buildGoogleMapsSearchUrl(query);
     try {
       const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-      const mapsSearchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-      if (!key) {
-        setMapsUrlOverride(mapsSearchUrl);
-        setAutofillMsg(dict.event.autofillNone);
+      if (key) {
+        const res = await fetch('https://places.googleapis.com/v1/places:searchText', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': key,
+            'X-Goog-FieldMask':
+              'places.displayName,places.formattedAddress,places.internationalPhoneNumber,places.websiteUri,places.googleMapsUri',
+          },
+          body: JSON.stringify({ textQuery: query, pageSize: 1 }),
+        });
+        const data = await res.json();
+        const place = data?.places?.[0];
+        if (!place) throw new Error('No place found');
+        if (place.displayName?.text) setLocationName(place.displayName.text);
+        if (place.formattedAddress) setAddress(place.formattedAddress);
+        if (place.internationalPhoneNumber) setVenuePhone(place.internationalPhoneNumber);
+        if (place.websiteUri) setVenueWebsite(place.websiteUri);
+        setMapsUrlOverride(place.googleMapsUri || mapsSearchUrl);
+        setAutofillMsg(dict.event.autofillDone);
         return;
       }
-      const res = await fetch('https://places.googleapis.com/v1/places:searchText', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Goog-Api-Key': key,
-          'X-Goog-FieldMask':
-            'places.displayName,places.formattedAddress,places.internationalPhoneNumber,places.websiteUri,places.googleMapsUri',
-        },
-        body: JSON.stringify({ textQuery: query, pageSize: 1 }),
-      });
-      const data = await res.json();
-      const place = data?.places?.[0];
-      if (!place) throw new Error('No place found');
-      if (place.displayName?.text) setLocationName(place.displayName.text);
-      if (place.formattedAddress) setAddress(place.formattedAddress);
-      if (place.internationalPhoneNumber) setVenuePhone(place.internationalPhoneNumber);
-      if (place.websiteUri) setVenueWebsite(place.websiteUri);
-      setMapsUrlOverride(place.googleMapsUri || mapsSearchUrl);
-      setAutofillMsg(dict.event.autofillDone);
+
+      // Free OpenStreetMap Nominatim lookup fallback + Google Maps search URL
+      setMapsUrlOverride(mapsSearchUrl);
+      const osmRes = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`,
+        { headers: { Accept: 'application/json' } }
+      );
+      if (osmRes.ok) {
+        const results = await osmRes.json();
+        if (Array.isArray(results) && results[0]?.display_name) {
+          setAddress(results[0].display_name);
+          setAutofillMsg('✓ Address auto-filled & Google Maps link attached!');
+          return;
+        }
+      }
+      setAutofillMsg('✓ Google Maps directions link attached for this venue.');
     } catch {
-      setAutofillMsg(dict.event.autofillError);
+      setMapsUrlOverride(mapsSearchUrl);
+      setAutofillMsg('✓ Google Maps directions link attached for this venue.');
     } finally {
       setAutofilling(false);
     }
@@ -425,6 +441,24 @@ export default function NewEventPage() {
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                 />
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Button variant="secondary" size="sm" type="button" onClick={autoFillFromGoogle} isLoading={autofilling}>
+                    <MapPin className="w-3.5 h-3.5 text-primary" />
+                    {dict.event.autofill}
+                  </Button>
+                  {(mapsUrlOverride || locationName.trim() || address.trim()) && (
+                    <a
+                      href={mapsUrlOverride || buildGoogleMapsSearchUrl(address || locationName)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Preview on Google Maps
+                    </a>
+                  )}
+                </div>
+                {autofillMsg && <p className="text-xs text-success font-medium">{autofillMsg}</p>}
                 <label className="flex items-center gap-2 cursor-pointer pt-1">
                   <input
                     type="checkbox"
@@ -447,12 +481,25 @@ export default function NewEventPage() {
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Music / Playlist Link"
-                placeholder="Spotify, Apple Music, or YouTube link"
-                value={musicUrl}
-                onChange={(e) => setMusicUrl(e.target.value)}
-              />
+              <div>
+                <Input
+                  label="Music / Spotify Playlist Link"
+                  placeholder="https://open.spotify.com/playlist/..."
+                  value={musicUrl}
+                  onChange={(e) => setMusicUrl(e.target.value)}
+                />
+                {musicUrl.trim() && (
+                  <a
+                    href={normalizeExternalUrl(musicUrl)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                  >
+                    <Music className="w-3 h-3" />
+                    Test Music / Spotify Link ↗
+                  </a>
+                )}
+              </div>
 
               <Input
                 label="Performers / Key Activities"
@@ -552,13 +599,6 @@ export default function NewEventPage() {
                 )}
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button variant="secondary" size="sm" type="button" onClick={autoFillFromGoogle} isLoading={autofilling}>
-                <MapPin className="w-3.5 h-3.5" />
-                {dict.event.autofill}
-              </Button>
-              {autofillMsg && <p className="text-xs text-muted">{autofillMsg}</p>}
-            </div>
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs font-semibold text-muted uppercase tracking-wider">
@@ -572,7 +612,6 @@ export default function NewEventPage() {
                   ℹ️ {showDriveHelp ? 'Hide instructions' : dict.event.driveHelpToggle}
                 </button>
               </div>
-
               <div className="flex flex-col sm:flex-row gap-2">
                 <div className="flex-1">
                   <Input
@@ -591,11 +630,22 @@ export default function NewEventPage() {
                   <ExternalLink className="w-3.5 h-3.5" />
                   {dict.event.driveAutoBtn}
                 </Button>
+                {isValidDriveUrl(driveAlbumUrl) && (
+                  <a
+                    href={normalizeExternalUrl(driveAlbumUrl)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-success/40 bg-success/10 text-success text-xs font-semibold hover:bg-success/20 transition-colors shrink-0"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Open Drive
+                  </a>
+                )}
               </div>
 
-              {driveAlbumUrl && !driveAlbumUrl.includes('drive.google.com') && (
+              {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && (
                 <p className="text-xs text-amber-500 mt-1 font-medium">
-                  ⚠️ Note: Please make sure your link starts with https://drive.google.com/
+                  ⚠️ Note: Please make sure your link is a valid Google Drive URL (https://drive.google.com/...)
                 </p>
               )}
 

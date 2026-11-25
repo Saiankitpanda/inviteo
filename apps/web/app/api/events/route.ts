@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { EventService } from '@/lib/services/eventService';
 import { createEventSchema } from '@inviteo/domain';
 import { adminDb } from '@/lib/firebase/admin';
+import { normalizeExternalUrl } from '@/lib/url';
 
 export async function GET(req: NextRequest) {
   try {
@@ -27,6 +28,12 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const rawEvent = body.event || {};
+    if (typeof rawEvent.musicUrl === 'string') {
+      rawEvent.musicUrl = normalizeExternalUrl(rawEvent.musicUrl);
+    }
+    if (rawEvent.location && typeof rawEvent.location.onlineUrl === 'string') {
+      rawEvent.location.onlineUrl = normalizeExternalUrl(rawEvent.location.onlineUrl);
+    }
     const validated = createEventSchema.parse(rawEvent);
     const ownerId = body.ownerId || 'demo-host-1';
     const publishNow = Boolean(body.publish);
@@ -42,22 +49,14 @@ export async function POST(req: NextRequest) {
         typeof rawEvent.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(rawEvent.accentColor)
           ? rawEvent.accentColor
           : '',
-      driveAlbumUrl:
-        typeof rawEvent.driveAlbumUrl === 'string' && /^https?:\/\//.test(rawEvent.driveAlbumUrl)
-          ? rawEvent.driveAlbumUrl.slice(0, 500)
-          : '',
+      driveAlbumUrl: normalizeExternalUrl(rawEvent.driveAlbumUrl).slice(0, 500),
       showPlaylist: rawEvent.showPlaylist !== false,
       showPhotos: rawEvent.showPhotos !== false,
-      mapsUrlOverride:
-        typeof rawEvent.mapsUrlOverride === 'string' && /^https?:\/\//.test(rawEvent.mapsUrlOverride)
-          ? rawEvent.mapsUrlOverride.slice(0, 500)
-          : '',
+      mapsUrlOverride: normalizeExternalUrl(rawEvent.mapsUrlOverride).slice(0, 500),
       venuePhone:
         typeof rawEvent.venuePhone === 'string' ? rawEvent.venuePhone.slice(0, 30) : '',
-      venueWebsite:
-        typeof rawEvent.venueWebsite === 'string' && /^https?:\/\//.test(rawEvent.venueWebsite)
-          ? rawEvent.venueWebsite.slice(0, 500)
-          : '',
+      venueWebsite: normalizeExternalUrl(rawEvent.venueWebsite).slice(0, 500),
+      musicUrl: normalizeExternalUrl(rawEvent.musicUrl).slice(0, 500),
       costPerPerson:
         typeof rawEvent.costPerPerson === 'number' && rawEvent.costPerPerson > 0
           ? rawEvent.costPerPerson

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { EventService } from '@/lib/services/eventService';
 import { adminDb } from '@/lib/firebase/admin';
 import { updateEventSchema } from '@inviteo/domain';
+import { normalizeExternalUrl } from '@/lib/url';
 
 export async function GET(
   _req: NextRequest,
@@ -33,10 +34,11 @@ export async function PATCH(
     // Preserve owner-directed extras the update schema strips
     const extras: Record<string, unknown> = {};
     if (typeof body.costPerPerson === 'number' && body.costPerPerson >= 0) extras.costPerPerson = body.costPerPerson;
-    if (typeof body.driveAlbumUrl === 'string') extras.driveAlbumUrl = body.driveAlbumUrl.slice(0, 500);
+    if (typeof body.driveAlbumUrl === 'string') extras.driveAlbumUrl = normalizeExternalUrl(body.driveAlbumUrl).slice(0, 500);
+    if (typeof body.musicUrl === 'string') extras.musicUrl = normalizeExternalUrl(body.musicUrl).slice(0, 500);
     if (typeof body.venuePhone === 'string') extras.venuePhone = body.venuePhone.slice(0, 30);
-    if (typeof body.venueWebsite === 'string') extras.venueWebsite = body.venueWebsite.slice(0, 500);
-    if (typeof body.mapsUrlOverride === 'string') extras.mapsUrlOverride = body.mapsUrlOverride.slice(0, 500);
+    if (typeof body.venueWebsite === 'string') extras.venueWebsite = normalizeExternalUrl(body.venueWebsite).slice(0, 500);
+    if (typeof body.mapsUrlOverride === 'string') extras.mapsUrlOverride = normalizeExternalUrl(body.mapsUrlOverride).slice(0, 500);
     if (typeof body.accentColor === 'string') extras.accentColor = body.accentColor.slice(0, 9);
     if (typeof body.stickerId === 'string') extras.stickerId = body.stickerId.slice(0, 32);
     if (Array.isArray(body.emojiDecorations)) extras.emojiDecorations = body.emojiDecorations.slice(0, 6);

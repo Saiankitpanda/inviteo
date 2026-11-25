@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase/admin';
 import { createSharedLinkSchema } from '@inviteo/domain';
+import { normalizeExternalUrl } from '@/lib/url';
 
 export async function GET(
   _req: NextRequest,
@@ -32,6 +33,7 @@ export async function POST(
     // The domain schema's category enum predates 'activity'; normalize it to 'other'.
     const normalizedBody = {
       ...body,
+      url: normalizeExternalUrl(body.url),
       category: body.category === 'activity' ? 'other' : body.category,
     };
     const validated = createSharedLinkSchema.parse(normalizedBody);

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { useAppTheme } from '@/lib/context/ThemeContext';
+import { normalizeExternalUrl, getSpotifyEmbedUrl } from '@/lib/url';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -466,19 +467,38 @@ export default function PublicInvitationPage() {
             )}
           </div>
 
-          {/* Music link pill */}
+          {/* Music & Spotify Embed */}
           {invitation.musicUrl && (
-            <div className="pt-2 flex justify-center">
-              <a
-                href={invitation.musicUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-primary/40 bg-primary/10 text-xs font-semibold text-foreground hover:bg-primary/20 transition-colors shadow-sm"
-              >
-                <Music className="w-4 h-4 text-primary animate-pulse" />
-                <span>Featured Event Soundtrack / Playlist</span>
-                <span className="text-[10px] text-primary underline">Listen ▶</span>
-              </a>
+            <div className="pt-2 space-y-3">
+              <div className="flex justify-center">
+                <a
+                  href={normalizeExternalUrl(invitation.musicUrl)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-primary/40 bg-primary/10 text-xs font-semibold text-foreground hover:bg-primary/20 transition-colors shadow-sm"
+                >
+                  <Music className="w-4 h-4 text-primary" />
+                  <span>
+                    {getSpotifyEmbedUrl(invitation.musicUrl)
+                      ? 'Event Soundtrack on Spotify'
+                      : 'Featured Event Soundtrack / Playlist'}
+                  </span>
+                  <span className="text-[10px] text-primary underline">Listen ▶</span>
+                </a>
+              </div>
+              {getSpotifyEmbedUrl(invitation.musicUrl) && (
+                <div className="max-w-md mx-auto overflow-hidden rounded-2xl border border-border shadow-sm">
+                  <iframe
+                    src={getSpotifyEmbedUrl(invitation.musicUrl) || undefined}
+                    width="100%"
+                    height="152"
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                    loading="lazy"
+                    title="Spotify Playlist"
+                    className="border-0 block"
+                  />
+                </div>
+              )}
             </div>
           )}
 
@@ -901,20 +921,34 @@ export default function PublicInvitationPage() {
               {dict.invite.playlistTitle}
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
-              {playlists.map((pl) => (
-                <a
-                  key={pl.id}
-                  href={pl.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block p-4 rounded-2xl border border-border bg-surface/60 hover:border-primary/50 transition-colors"
-                >
-                  <p className="text-sm font-semibold text-foreground truncate">{pl.title}</p>
-                  <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
-                    ▶ {dict.space.listen}
-                  </span>
-                </a>
-              ))}
+              {playlists.map((pl) => {
+                const spotifyEmbed = getSpotifyEmbedUrl(pl.url);
+                const href = normalizeExternalUrl(pl.url);
+                return (
+                  <div
+                    key={pl.id}
+                    className="p-4 rounded-2xl border border-border bg-surface/60 hover:border-primary/50 transition-colors space-y-3"
+                  >
+                    <a href={href} target="_blank" rel="noreferrer" className="block">
+                      <p className="text-sm font-semibold text-foreground truncate">{pl.title}</p>
+                      <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                        ▶ {dict.space.listen}
+                      </span>
+                    </a>
+                    {spotifyEmbed && (
+                      <iframe
+                        src={spotifyEmbed}
+                        width="100%"
+                        height="152"
+                        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                        loading="lazy"
+                        title={pl.title}
+                        className="rounded-xl border-0 block"
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </section>
         )}
@@ -953,10 +987,10 @@ export default function PublicInvitationPage() {
 
             {invitation.driveAlbumUrl && (
               <a
-                href={invitation.driveAlbumUrl}
+                href={normalizeExternalUrl(invitation.driveAlbumUrl)}
                 target="_blank"
                 rel="noreferrer"
-                className="block mb-4 p-5 rounded-2xl border border-border bg-surface/60 hover:border-primary/50 transition-colors text-center"
+                className="block mb-4 p-5 rounded-2xl border border-primary/30 bg-surface/60 hover:border-primary/60 transition-colors text-center shadow-sm"
               >
                 <p className="text-sm font-semibold text-foreground">{dict.invite.driveAlbum}</p>
                 <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">

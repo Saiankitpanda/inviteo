@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createEventSchema, submitRSVPSchema, createPollSchema, scheduleReminderSchema } from '@inviteo/domain';
+import { normalizeExternalUrl, isValidDriveUrl, getSpotifyEmbedUrl, buildGoogleMapsSearchUrl } from '../lib/url';
 
 describe('Domain Validation Schemas', () => {
   it('validates a valid event creation payload', () => {
@@ -74,5 +75,35 @@ describe('Domain Validation Schemas', () => {
 
     const parsed = scheduleReminderSchema.safeParse(reminder);
     expect(parsed.success).toBe(true);
+  });
+});
+
+describe('URL, Drive, Spotify & Maps Helpers', () => {
+  it('normalizes missing https protocols and rejects unsafe schemes', () => {
+    expect(normalizeExternalUrl('drive.google.com/drive/folders/abc')).toBe('https://drive.google.com/drive/folders/abc');
+    expect(normalizeExternalUrl('https://open.spotify.com/playlist/123')).toBe('https://open.spotify.com/playlist/123');
+    expect(normalizeExternalUrl('javascript:alert(1)')).toBe('');
+  });
+
+  it('validates Google Drive URLs accurately', () => {
+    expect(isValidDriveUrl('https://drive.google.com/drive/folders/1a2b3c?usp=sharing')).toBe(true);
+    expect(isValidDriveUrl('drive.google.com/drive/my-drive')).toBe(true);
+    expect(isValidDriveUrl('https://example.com/folder')).toBe(false);
+  });
+
+  it('parses Spotify track/playlist/album URLs into embed URLs', () => {
+    expect(getSpotifyEmbedUrl('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=xyz')).toBe(
+      'https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M?utm_source=generator&theme=0'
+    );
+    expect(getSpotifyEmbedUrl('open.spotify.com/intl-en/track/4cOdK2wGLETKBW3PvgPWqT')).toBe(
+      'https://open.spotify.com/embed/track/4cOdK2wGLETKBW3PvgPWqT?utm_source=generator&theme=0'
+    );
+    expect(getSpotifyEmbedUrl('https://youtube.com/watch?v=123')).toBeNull();
+  });
+
+  it('builds Google Maps search URLs properly', () => {
+    expect(buildGoogleMapsSearchUrl('Skyline Lounge, Indiranagar')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=Skyline%20Lounge%2C%20Indiranagar'
+    );
   });
 });

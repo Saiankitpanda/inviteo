@@ -8,12 +8,15 @@
   },
   "hosting": {
     "site": "inviteo-2411",
-    "public": "apps/web/public",
+    "source": "apps/web",
     "ignore": [
       "firebase.json",
       "**/.*",
       "**/node_modules/**"
-    ]
+    ],
+    "frameworksBackend": {
+      "region": "us-central1"
+    }
   },
   "emulators": {
     "auth": {

@@ -58,6 +58,12 @@ export async function GET(
       event.mapsUrlOverride ||
       (address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : null);
 
+    const normalize = (u?: string) => {
+      if (!u) return '';
+      const t = u.trim();
+      return !t ? '' : /^https?:\/\//i.test(t) ? t : `https://${t}`;
+    };
+
     // Safe public projection (strip internal notes, member UIDs, private contact books)
     const publicProjection = {
       id: event.id,
@@ -84,7 +90,7 @@ export async function GET(
         onlineUrl: event.location.hideUntilRsvp ? undefined : event.location.onlineUrl,
         hideUntilRsvp: Boolean(event.location.hideUntilRsvp),
       },
-      musicUrl: event.musicUrl || '',
+      musicUrl: normalize(event.musicUrl),
       costPerPerson: Number(event.costPerPerson || 0),
       paymentHandle: event.paymentHandle || '',
       performers: event.performers || [],
@@ -100,7 +106,7 @@ export async function GET(
       emojiDecorations: event.emojiDecorations || [],
       stickerId: event.stickerId || '',
       accentColor: event.accentColor || '',
-      driveAlbumUrl: event.driveAlbumUrl || '',
+      driveAlbumUrl: normalize(event.driveAlbumUrl),
       showPlaylist: event.showPlaylist !== false,
       showPhotos: event.showPhotos !== false,
       latestReminder,
