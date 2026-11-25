@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import { Sparkles, Phone, ShieldCheck, UserCheck, Mail } from 'lucide-react';
 
 export default function LoginPage() {
-  const { user, profile, signInWithGoogle, signInAsDemoUser, signUpWithEmail, signInWithEmail } = useAuth();
+  const { user, profile, signInWithGoogle, signInAsDemoUser, signUpWithEmail, signInWithEmail, signInWithPhone } = useAuth();
   const { dict } = useAppTheme();
   const router = useRouter();
 
@@ -46,7 +46,7 @@ export default function LoginPage() {
     );
   }
 
-  const handleSendOtp = (e: React.FormEvent) => {
+  const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!phone || phone.length < 8) {
       setError('Please enter a valid phone number with country code');
@@ -54,22 +54,39 @@ export default function LoginPage() {
     }
     setError(null);
     setLoading(true);
-    setTimeout(() => {
+    try {
+      const res = await fetch('/api/otp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Could not send OTP');
       setStep('otp');
+    } catch (err: any) {
+      setError(err.message || 'Could not send OTP');
+    } finally {
       setLoading(false);
-    }, 600);
+    }
   };
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!otp || otp.length < 4) {
-      setError('Please enter a valid verification code');
+      setError('Please enter the verification code');
       return;
     }
     setError(null);
     setLoading(true);
     try {
-      await signInAsDemoUser(true);
+      const res = await fetch('/api/otp/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, otp }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Incorrect OTP');
+      await signInWithPhone(phone);
       router.push('/app');
     } catch (err: any) {
       setError(err.message || 'Verification failed');

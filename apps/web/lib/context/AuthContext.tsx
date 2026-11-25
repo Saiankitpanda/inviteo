@@ -20,6 +20,7 @@ interface AuthContextType {
   signInWithGoogle: () => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
+  signInWithPhone: (phone: string) => Promise<void>;
   signInAsDemoUser: (asHost?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
   updateProfileData: (data: Partial<UserProfile>) => Promise<void>;
@@ -140,6 +141,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await signInWithEmailAndPassword(auth, email.trim(), password);
   };
 
+  // Phone session after MSG91 OTP verification. A production-grade version
+  // will mint a Firebase custom token once the Admin SDK credential is added.
+  const signInWithPhone = async (phone: string) => {
+    const digits = phone.replace(/\D/g, '');
+    const uid = `phone_${digits}`;
+    const name = `Guest ${digits.slice(-4)}`;
+    const userProfile: UserProfile = {
+      id: uid,
+      displayName: name,
+      email: null,
+      phoneNumber: `+${digits}`,
+      photoURL: null,
+      locale: 'en',
+      theme: 'amethyst',
+      appearance: 'system',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    try {
+      await upsertProfile(uid, userProfile);
+      setProfile(userProfile);
+      localStorage.setItem(
+        DEMO_SESSION_KEY,
+        JSON.stringify({ uid, name, email: '', phone: userProfile.phoneNumber })
+      );
+      setUser(buildMockUser(uid, name, '', userProfile.phoneNumber || null));
+    } catch (err) {
+      console.error('Error signing in with phone:', err);
+      throw err;
+    }
+  };
+
   const signInAsDemoUser = async (asHost = true) => {
     // In emulator / demo mode, we use custom token or sign-in with emulator REST API
     const uid = asHost ? 'demo-host-1' : 'demo-guest-1';
@@ -210,6 +244,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signInWithGoogle,
         signUpWithEmail,
         signInWithEmail,
+        signInWithPhone,
         signInAsDemoUser,
         signOut,
         updateProfileData,
