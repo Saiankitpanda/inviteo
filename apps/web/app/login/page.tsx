@@ -238,6 +238,10 @@ export default function LoginPage() {
               if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true') {
                 await signInAsDemoUser(true);
                 router.push('/app');
+              } else if (err?.code === 'auth/operation-not-allowed') {
+                setError(
+                  'Google sign-in is not enabled in Firebase Console yet. Use Email & Password above, or enable Google in Firebase Console → Authentication → Sign-in method.'
+                );
               } else {
                 setError(err?.message || 'Google sign-in failed. Please try again.');
               }
