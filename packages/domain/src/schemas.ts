@@ -159,7 +159,11 @@ export const createEventSchema = z.object({
     capacity: z.number().int().positive().nullable().optional(),
     rsvpDeadline: z.string().nullable().optional(),
     requireApproval: z.boolean().default(false),
-  }).default({}),
+  }).default({
+    allowPlusOnes: true,
+    maxPlusOnesPerGuest: 1,
+    requireApproval: false,
+  }),
 });
 
 export const submitRSVPSchema = z.object({

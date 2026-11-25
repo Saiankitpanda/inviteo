@@ -1,7 +1,15 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { User, onAuthStateChanged, signOut as fbSignOut, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
+import {
+  User,
+  onAuthStateChanged,
+  signOut as fbSignOut,
+  signInWithPopup,
+  GoogleAuthProvider,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+} from 'firebase/auth';
 import { auth } from '@/lib/firebase/client';
 import { UserProfile } from '@inviteo/domain';
 
@@ -10,6 +18,8 @@ interface AuthContextType {
   profile: UserProfile | null;
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
+  signUpWithEmail: (email: string, password: string) => Promise<void>;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
   signInAsDemoUser: (asHost?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
   updateProfileData: (data: Partial<UserProfile>) => Promise<void>;
@@ -120,6 +130,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await signInWithPopup(auth, provider);
   };
 
+  // Email/password authentication against the configured Firebase project.
+  // After sign-in, onAuthStateChanged loads/creates the profile server-side.
+  const signUpWithEmail = async (email: string, password: string) => {
+    await createUserWithEmailAndPassword(auth, email.trim(), password);
+  };
+
+  const signInWithEmail = async (email: string, password: string) => {
+    await signInWithEmailAndPassword(auth, email.trim(), password);
+  };
+
   const signInAsDemoUser = async (asHost = true) => {
     // In emulator / demo mode, we use custom token or sign-in with emulator REST API
     const uid = asHost ? 'demo-host-1' : 'demo-guest-1';
@@ -188,6 +208,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profile,
         loading,
         signInWithGoogle,
+        signUpWithEmail,
+        signInWithEmail,
         signInAsDemoUser,
         signOut,
         updateProfileData,

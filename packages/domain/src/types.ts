@@ -1,3 +1,5 @@
+export type EventCategory = string;
+
 export interface EventLocation {
   name: string;
   address?: string;
