@@ -11,6 +11,7 @@ import { EventCategory } from '@inviteo/domain';
 import { Sparkles, Calendar, MapPin, Eye, Save, Globe, Lock, Share2, Music, Video, DollarSign, Users, ExternalLink } from 'lucide-react';
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
+import { authFetch } from '@/lib/authFetch';
 
 const TEMPLATES: Array<{ id: string; category: EventCategory; title: string; cover: string }> = [
   { id: 'birthday', category: 'birthday', title: 'Birthday Celebration', cover: '/assets/covers/birthday.svg' },
@@ -252,7 +253,7 @@ export default function NewEventPage() {
         publish: publishNow,
       };
 
-      const res = await fetch('/api/events', {
+      const res = await authFetch('/api/events', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

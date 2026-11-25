@@ -3,18 +3,22 @@ import { EventService } from '@/lib/services/eventService';
 import { adminDb } from '@/lib/firebase/admin';
 import { updateEventSchema } from '@inviteo/domain';
 import { normalizeExternalUrl } from '@/lib/url';
+import { requireEventRole } from '@/lib/server/auth';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ eventId: string }> }
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
+
     const event = await EventService.getEvent(eventId);
     if (!event) {
       return NextResponse.json({ success: false, error: 'Event not found' }, { status: 404 });
     }
-    return NextResponse.json({ success: true, event });
+    return NextResponse.json({ success: true, event, callerRole: authCheck.role });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
@@ -26,6 +30,9 @@ export async function PATCH(
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
+
     const body = await req.json();
     const validated = updateEventSchema.parse(body);
 

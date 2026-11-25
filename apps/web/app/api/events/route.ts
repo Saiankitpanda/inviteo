@@ -3,21 +3,54 @@ import { EventService } from '@/lib/services/eventService';
 import { createEventSchema } from '@inviteo/domain';
 import { adminDb } from '@/lib/firebase/admin';
 import { normalizeExternalUrl } from '@/lib/url';
+import { verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
 
 export async function GET(req: NextRequest) {
   try {
+    const caller = await verifyCaller(req);
+    if (!caller) return unauthorizedResponse();
+
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId');
+    const requestedUid = caller.isDemo ? (searchParams.get('userId') || caller.uid) : caller.uid;
 
-    let query: FirebaseFirestore.Query = adminDb.collection('events');
-
-    if (userId) {
-      query = query.where('ownerId', '==', userId);
+    // 1. Events owned by the user
+    const ownedSnap = await adminDb.collection('events').where('ownerId', '==', requestedUid).get();
+    const eventMap = new Map<string, any>();
+    for (const doc of ownedSnap.docs) {
+      eventMap.set(doc.id, { ...doc.data(), myRole: 'owner' });
     }
 
-    const snapshot = await query.get();
-    const events = snapshot.docs.map((doc) => doc.data());
+    // 2. Events where the user is a co-host (linked by uid, phone number, or email)
+    const callerDigits = (caller.phoneNumber || '').replace(/\D/g, '');
+    const callerEmail = (caller.email || '').toLowerCase();
+    try {
+      const allEventsSnap = await adminDb.collection('events').limit(100).get();
+      await Promise.all(
+        allEventsSnap.docs.map(async (evDoc) => {
+          if (eventMap.has(evDoc.id)) return;
+          const membersSnap = await evDoc.ref.collection('members').get();
+          for (const mDoc of membersSnap.docs) {
+            const m = mDoc.data() as any;
+            const mDigits = String(m.phoneNumber || '').replace(/\D/g, '');
+            const mEmail = String(m.email || '').toLowerCase();
+            const uidMatch = m.userId === requestedUid || mDoc.id === requestedUid;
+            const phoneMatch = callerDigits.length >= 7 && mDigits.endsWith(callerDigits.slice(-10));
+            const emailMatch = callerEmail && mEmail === callerEmail;
+            if (uidMatch || phoneMatch || emailMatch) {
+              if (!m.userId && !caller.isDemo) {
+                await mDoc.ref.set({ userId: caller.uid }, { merge: true }).catch(() => {});
+              }
+              eventMap.set(evDoc.id, { ...evDoc.data(), myRole: m.role || 'co-host' });
+              break;
+            }
+          }
+        })
+      );
+    } catch (e) {
+      console.warn('Co-host event lookup warning:', e);
+    }
 
+    const events = Array.from(eventMap.values());
     return NextResponse.json({ success: true, events });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
@@ -26,6 +59,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const caller = await verifyCaller(req);
+    if (!caller) return unauthorizedResponse();
+
     const body = await req.json();
     const rawEvent = body.event || {};
     if (typeof rawEvent.musicUrl === 'string') {
@@ -35,7 +71,7 @@ export async function POST(req: NextRequest) {
       rawEvent.location.onlineUrl = normalizeExternalUrl(rawEvent.location.onlineUrl);
     }
     const validated = createEventSchema.parse(rawEvent);
-    const ownerId = body.ownerId || 'demo-host-1';
+    const ownerId = caller.isDemo ? (body.ownerId || caller.uid) : caller.uid;
     const publishNow = Boolean(body.publish);
 
     // Owner-directed invite personalization (kept outside the domain schema

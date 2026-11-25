@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } from '@inviteo/domain';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
+import { authFetch } from '@/lib/authFetch';
 import {
   Calendar,
   MapPin,
@@ -109,14 +110,14 @@ export default function ManageEventPage() {
   const loadData = async () => {
     try {
       const [resEvent, resGuests, resPolls, resAnnounce, resLinks, resReminders, resPhotos, resMembers] = await Promise.all([
-        fetch(`/api/events/${id}`),
-        fetch(`/api/events/${id}/guests`),
-        fetch(`/api/events/${id}/polls`),
-        fetch(`/api/events/${id}/announcements`),
-        fetch(`/api/events/${id}/links`),
-        fetch(`/api/events/${id}/reminders`),
-        fetch(`/api/events/${id}/photos?includeHidden=true`),
-        fetch(`/api/events/${id}/members`),
+        authFetch(`/api/events/${id}`),
+        authFetch(`/api/events/${id}/guests`),
+        authFetch(`/api/events/${id}/polls`),
+        authFetch(`/api/events/${id}/announcements`),
+        authFetch(`/api/events/${id}/links`),
+        authFetch(`/api/events/${id}/reminders`),
+        authFetch(`/api/events/${id}/photos?includeHidden=true`),
+        authFetch(`/api/events/${id}/members`),
       ]);
 
       const dataEvent = await resEvent.json();
@@ -181,7 +182,7 @@ export default function ManageEventPage() {
     if (!driveAlbumUrl.trim()) return;
     setSavingDrive(true);
     try {
-      const res = await fetch(`/api/events/${id}`, {
+      const res = await authFetch(`/api/events/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ driveAlbumUrl: driveAlbumUrl.trim() }),
@@ -205,7 +206,7 @@ export default function ManageEventPage() {
     e.preventDefault();
     if (!announcementTitle || !announcementContent) return;
     try {
-      const res = await fetch(`/api/events/${id}/announcements`, {
+      const res = await authFetch(`/api/events/${id}/announcements`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -229,7 +230,7 @@ export default function ManageEventPage() {
     e.preventDefault();
     if (!pollQuestion || !pollOption1 || !pollOption2) return;
     try {
-      const res = await fetch(`/api/events/${id}/polls`, {
+      const res = await authFetch(`/api/events/${id}/polls`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -251,7 +252,7 @@ export default function ManageEventPage() {
 
   const handleVotePoll = async (pollId: string, optionId: string) => {
     try {
-      const res = await fetch(`/api/events/${id}/polls`, {
+      const res = await authFetch(`/api/events/${id}/polls`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pollId, optionId, voterUid: user?.uid || 'guest-anon' }),
@@ -269,7 +270,7 @@ export default function ManageEventPage() {
     e.preventDefault();
     if (!linkTitle || !linkUrl) return;
     try {
-      const res = await fetch(`/api/events/${id}/links`, {
+      const res = await authFetch(`/api/events/${id}/links`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -298,7 +299,7 @@ export default function ManageEventPage() {
     e.preventDefault();
     if (!reminderSubject || !reminderMessage) return;
     try {
-      const res = await fetch(`/api/events/${id}/reminders`, {
+      const res = await authFetch(`/api/events/${id}/reminders`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -322,7 +323,7 @@ export default function ManageEventPage() {
 
   const handleExecuteReminderWorker = async (reminderId: string) => {
     try {
-      const res = await fetch(`/api/events/${id}/reminders`, {
+      const res = await authFetch(`/api/events/${id}/reminders`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reminderId }),
@@ -345,7 +346,7 @@ export default function ManageEventPage() {
 
     if (!name) return;
     try {
-      const res = await fetch(`/api/events/${id}/members`, {
+      const res = await authFetch(`/api/events/${id}/members`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -404,7 +405,7 @@ export default function ManageEventPage() {
 
   const handleRemoveCohost = async (memberId: string) => {
     try {
-      const res = await fetch(`/api/events/${id}/members?memberId=${encodeURIComponent(memberId)}`, {
+      const res = await authFetch(`/api/events/${id}/members?memberId=${encodeURIComponent(memberId)}`, {
         method: 'DELETE',
       });
       const data = await res.json();
@@ -420,7 +421,7 @@ export default function ManageEventPage() {
     e.preventDefault();
     if (!contactName.trim()) return;
     try {
-      const res = await fetch(`/api/events/${id}/guests`, {
+      const res = await authFetch(`/api/events/${id}/guests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -456,7 +457,7 @@ export default function ManageEventPage() {
             const name = (c.name && c.name[0]) || 'Friend';
             const tel = (c.tel && c.tel[0]) || '';
             const email = (c.email && c.email[0]) || '';
-            await fetch(`/api/events/${id}/guests`, {
+            await authFetch(`/api/events/${id}/guests`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -482,7 +483,7 @@ export default function ManageEventPage() {
 
   const handleTogglePaid = async (guestId: string, paid: boolean) => {
     try {
-      const res = await fetch(`/api/events/${id}/guests`, {
+      const res = await authFetch(`/api/events/${id}/guests`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ guestId, paid }),
@@ -507,7 +508,7 @@ export default function ManageEventPage() {
 
   const handleRemoveLink = async (linkId: string) => {
     try {
-      const res = await fetch(`/api/events/${id}/links?linkId=${linkId}`, { method: 'DELETE' });
+      const res = await authFetch(`/api/events/${id}/links?linkId=${linkId}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) setLinks(links.filter((l) => l.id !== linkId));
     } catch (err: any) {
@@ -525,7 +526,7 @@ export default function ManageEventPage() {
       fd.append('uploaderId', user?.uid || 'demo-host-1');
       fd.append('uploaderName', user?.displayName || 'Host');
       fd.append('isPrivate', isPhotoPrivate ? 'true' : 'false');
-      const res = await fetch(`/api/events/${id}/photos`, { method: 'POST', body: fd });
+      const res = await authFetch(`/api/events/${id}/photos`, { method: 'POST', body: fd });
       const data = await res.json();
       if (data.success) {
         setPhotos([data.photo, ...photos]);
@@ -545,7 +546,7 @@ export default function ManageEventPage() {
 
   const handleTogglePhotoVisibility = async (photoId: string, currentPrivate: boolean) => {
     try {
-      const res = await fetch(`/api/events/${id}/photos`, {
+      const res = await authFetch(`/api/events/${id}/photos`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ photoId, isPrivate: !currentPrivate }),
@@ -561,7 +562,7 @@ export default function ManageEventPage() {
 
   const handleRemovePhoto = async (photoId: string) => {
     try {
-      const res = await fetch(`/api/events/${id}/photos?photoId=${photoId}`, { method: 'DELETE' });
+      const res = await authFetch(`/api/events/${id}/photos?photoId=${photoId}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) setPhotos(photos.filter((p) => p.id !== photoId));
     } catch (err: any) {
@@ -610,7 +611,7 @@ export default function ManageEventPage() {
         },
         costPerPerson: editForm.costPerPerson ? Number(editForm.costPerPerson) : 0,
       };
-      const res = await fetch(`/api/events/${id}`, {
+      const res = await authFetch(`/api/events/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -630,7 +631,7 @@ export default function ManageEventPage() {
 
   const handleArchive = async (action: 'archive' | 'unarchive') => {
     try {
-      const res = await fetch(`/api/events/${id}/archive`, {
+      const res = await authFetch(`/api/events/${id}/archive`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action }),
@@ -646,11 +647,11 @@ export default function ManageEventPage() {
   const handleRemoveGuest = async (guestId: string) => {
     if (!confirm('Remove this guest from the event?')) return;
     try {
-      const res = await fetch(`/api/events/${id}/guests?guestId=${guestId}`, { method: 'DELETE' });
+      const res = await authFetch(`/api/events/${id}/guests?guestId=${guestId}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) {
         setGuests(guests.filter((g) => g.id !== guestId));
-        const refreshed = await fetch(`/api/events/${id}`).then((r) => r.json());
+        const refreshed = await authFetch(`/api/events/${id}`).then((r) => r.json());
         if (refreshed.success) setEvent(refreshed.event);
       } else {
         alert(data.error || 'Could not remove guest');
@@ -662,7 +663,7 @@ export default function ManageEventPage() {
 
   const handleRemoveAnnouncement = async (announcementId: string) => {
     try {
-      const res = await fetch(`/api/events/${id}/announcements?announcementId=${announcementId}`, { method: 'DELETE' });
+      const res = await authFetch(`/api/events/${id}/announcements?announcementId=${announcementId}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) setAnnouncements(announcements.filter((a) => a.id !== announcementId));
     } catch (err: any) {
@@ -672,7 +673,7 @@ export default function ManageEventPage() {
 
   const handleRemovePoll = async (pollId: string) => {
     try {
-      const res = await fetch(`/api/events/${id}/polls?pollId=${pollId}`, { method: 'DELETE' });
+      const res = await authFetch(`/api/events/${id}/polls?pollId=${pollId}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) setPolls(polls.filter((p) => p.id !== pollId));
     } catch (err: any) {
@@ -682,7 +683,7 @@ export default function ManageEventPage() {
 
   const handleCancelReminder = async (jobId: string) => {
     try {
-      const res = await fetch(`/api/events/${id}/reminders?jobId=${jobId}`, { method: 'DELETE' });
+      const res = await authFetch(`/api/events/${id}/reminders?jobId=${jobId}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) setReminders(reminders.filter((r) => r.id !== jobId));
     } catch (err: any) {
@@ -1556,40 +1557,55 @@ export default function ManageEventPage() {
                 </form>
               </Card>
 
-              {/* In-app Uploaded Photos */}
-              <Card>
-                <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
-                  <ImagePlus className="w-4 h-4 text-primary" />
-                  {dict.space.photosTitle}
-                </h2>
-                <form onSubmit={handleUploadPhoto} className="space-y-3">
-                  <input
-                    id="photo-input"
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-                    className="w-full text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
-                    required
-                  />
-                  <div className="flex items-center gap-2">
+              {/* In-app Uploaded Photos (Drive-first by default) */}
+              {process.env.NEXT_PUBLIC_ENABLE_DIRECT_STORAGE === 'true' ? (
+                <Card>
+                  <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
+                    <ImagePlus className="w-4 h-4 text-primary" />
+                    {dict.space.photosTitle}
+                  </h2>
+                  <form onSubmit={handleUploadPhoto} className="space-y-3">
                     <input
-                      type="checkbox"
-                      id="photo-private"
-                      checked={isPhotoPrivate}
-                      onChange={(e) => setIsPhotoPrivate(e.target.checked)}
-                      className="rounded border-border"
+                      id="photo-input"
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                      className="w-full text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                      required
                     />
-                    <label htmlFor="photo-private" className="text-xs text-foreground font-medium flex items-center gap-1">
-                      {isPhotoPrivate ? <EyeOff className="w-3.5 h-3.5 text-muted" /> : <Eye className="w-3.5 h-3.5 text-success" />}
-                      Hide from public (Only host can see)
-                    </label>
-                  </div>
-                  <Button variant="primary" size="sm" type="submit" isLoading={uploading} disabled={!photoFile}>
-                    <Upload className="w-3.5 h-3.5" />
-                    {dict.space.uploadPhoto}
-                  </Button>
-                </form>
-              </Card>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        id="photo-private"
+                        checked={isPhotoPrivate}
+                        onChange={(e) => setIsPhotoPrivate(e.target.checked)}
+                        className="rounded border-border"
+                      />
+                      <label htmlFor="photo-private" className="text-xs text-foreground font-medium flex items-center gap-1">
+                        {isPhotoPrivate ? <EyeOff className="w-3.5 h-3.5 text-muted" /> : <Eye className="w-3.5 h-3.5 text-success" />}
+                        Hide from public (Only host can see)
+                      </label>
+                    </div>
+                    <Button variant="primary" size="sm" type="submit" isLoading={uploading} disabled={!photoFile}>
+                      <Upload className="w-3.5 h-3.5" />
+                      {dict.space.uploadPhoto}
+                    </Button>
+                  </form>
+                </Card>
+              ) : (
+                <Card className="p-4 border-dashed">
+                  <p className="text-xs text-muted leading-relaxed">
+                    📸 <strong>Google Drive Album</strong> keeps your event photos free &amp; unlimited. Need direct in-app cloud photo hosting?{' '}
+                    <a
+                      href="mailto:support@inviteo.app?subject=Direct%20Photo%20Hosting%20Request"
+                      className="text-primary font-semibold hover:underline"
+                    >
+                      Reach out to us
+                    </a>
+                    .
+                  </p>
+                </Card>
+              )}
 
               {photos.length === 0 ? (
                 <p className="text-xs text-muted py-4 text-center">{dict.space.noPhotos}</p>

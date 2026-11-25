@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase/admin';
 import { scheduleReminderSchema, ReminderJob } from '@inviteo/domain';
+import { requireEventRole } from '@/lib/server/auth';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ eventId: string }> }
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
     const snap = await adminDb
       .collection('reminderJobs')
       .where('eventId', '==', eventId)
@@ -26,6 +29,8 @@ export async function POST(
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
     const body = await req.json();
 
     // Trigger local deterministic delivery worker if requested
@@ -92,6 +97,8 @@ export async function DELETE(
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
     const { searchParams } = new URL(req.url);
     const jobId = searchParams.get('jobId');
     if (!jobId) {

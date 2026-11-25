@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/Badge';
 import { EventModel } from '@inviteo/domain';
 import { Plus, Calendar, MapPin, Users, Share2, Sparkles, Search, Video } from 'lucide-react';
 import { AdBanner } from '@/components/AdBanner';
+import { authFetch } from '@/lib/authFetch';
 
 export default function EventDashboardPage() {
   const router = useRouter();
@@ -24,7 +25,7 @@ export default function EventDashboardPage() {
 
   const fetchEvents = async () => {
     try {
-      const res = await fetch(`/api/events?userId=${user?.uid || 'demo-host-1'}`);
+      const res = await authFetch(`/api/events?userId=${user?.uid || 'demo-host-1'}`);
       const data = await res.json();
       if (data.success) {
         setEvents(data.events);
@@ -73,41 +74,37 @@ export default function EventDashboardPage() {
         <div className="flex items-center gap-2 p-1 bg-black/5 dark:bg-white/5 rounded-2xl border border-border">
           <button
             onClick={() => setTab('upcoming')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-              tab === 'upcoming'
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-muted hover:text-foreground'
-            }`}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${tab === 'upcoming'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted hover:text-foreground'
+              }`}
           >
             {dict.dashboard.upcoming}
           </button>
           <button
             onClick={() => setTab('drafts')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-              tab === 'drafts'
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-muted hover:text-foreground'
-            }`}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${tab === 'drafts'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted hover:text-foreground'
+              }`}
           >
             {dict.dashboard.drafts}
           </button>
           <button
             onClick={() => setTab('past')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-              tab === 'past'
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-muted hover:text-foreground'
-            }`}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${tab === 'past'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted hover:text-foreground'
+              }`}
           >
             {dict.dashboard.past}
           </button>
           <button
             onClick={() => setTab('archived')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-              tab === 'archived'
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-muted hover:text-foreground'
-            }`}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${tab === 'archived'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted hover:text-foreground'
+              }`}
           >
             Archived
           </button>

@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { EventService } from '@/lib/services/eventService';
 import { adminDb } from '@/lib/firebase/admin';
+import { requireEventRole } from '@/lib/server/auth';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ eventId: string }> }
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
+
     const guests = await EventService.getGuests(eventId);
     return NextResponse.json({ success: true, guests });
   } catch (err: any) {
@@ -22,6 +26,8 @@ export async function POST(
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
     const body = await req.json();
     const displayName = String(body.displayName || '').trim();
     if (!displayName) {
@@ -78,6 +84,8 @@ export async function DELETE(
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
     const { searchParams } = new URL(req.url);
     const guestId = searchParams.get('guestId');
     if (!guestId) {
@@ -118,6 +126,8 @@ export async function PATCH(
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
     const body = await req.json();
     const guestId = String(body.guestId || '');
     if (!guestId) {

@@ -999,35 +999,37 @@ export default function PublicInvitationPage() {
               </a>
             )}
 
-            <form
-              onSubmit={handleGuestPhotoUpload}
-              className="mb-4 p-4 rounded-2xl border border-dashed border-border bg-black/5 dark:bg-white/5 space-y-3"
-            >
-              <p className="text-xs font-semibold text-foreground">{dict.invite.addPhotos}</p>
-              <div className="flex flex-col sm:flex-row gap-3">
-                <Input
-                  placeholder={dict.invite.uploadNamePh}
-                  value={uploadName}
-                  onChange={(e) => setUploadName(e.target.value)}
-                />
-                <input
-                  id="guest-photo-input"
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                  className="w-full text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
-                />
-              </div>
-              <Button variant="primary" size="sm" type="submit" isLoading={uploadingAlbum} disabled={!uploadFile}>
-                <Upload className="w-3.5 h-3.5" />
-                {dict.invite.uploadBtn}
-              </Button>
-              {uploadOk && (
-                <p role="status" className="text-xs" style={{ color: 'var(--success)' }}>
-                  {dict.invite.uploadOk}
-                </p>
-              )}
-            </form>
+            {process.env.NEXT_PUBLIC_ENABLE_DIRECT_STORAGE === 'true' && (
+              <form
+                onSubmit={handleGuestPhotoUpload}
+                className="mb-4 p-4 rounded-2xl border border-dashed border-border bg-black/5 dark:bg-white/5 space-y-3"
+              >
+                <p className="text-xs font-semibold text-foreground">{dict.invite.addPhotos}</p>
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <Input
+                    placeholder={dict.invite.uploadNamePh}
+                    value={uploadName}
+                    onChange={(e) => setUploadName(e.target.value)}
+                  />
+                  <input
+                    id="guest-photo-input"
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                    className="w-full text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                  />
+                </div>
+                <Button variant="primary" size="sm" type="submit" isLoading={uploadingAlbum} disabled={!uploadFile}>
+                  <Upload className="w-3.5 h-3.5" />
+                  {dict.invite.uploadBtn}
+                </Button>
+                {uploadOk && (
+                  <p role="status" className="text-xs" style={{ color: 'var(--success)' }}>
+                    {dict.invite.uploadOk}
+                  </p>
+                )}
+              </form>
+            )}
 
             {photos.length > 0 && (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">

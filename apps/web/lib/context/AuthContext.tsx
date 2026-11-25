@@ -70,8 +70,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Restore the local demo session after a page refresh
+  // Restore the local demo session after a page refresh (emulator mode only)
   useEffect(() => {
+    if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR !== 'true') return;
     try {
       const raw = localStorage.getItem(DEMO_SESSION_KEY);
       if (raw) {

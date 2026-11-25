@@ -182,35 +182,37 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Quick Demo Buttons for Instant Local Verification */}
-        <div className="mt-6 flex flex-col gap-2 p-3 bg-black/5 dark:bg-white/5 rounded-xl border border-border">
-          <span className="text-[11px] font-semibold text-muted uppercase tracking-wider">
-            Local Emulator Instant Login
-          </span>
-          <div className="grid grid-cols-2 gap-2 mt-1">
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={async () => {
-                await signInAsDemoUser(true);
-                router.push('/app');
-              }}
-            >
-              <UserCheck className="w-3.5 h-3.5" />
-              Host Demo
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={async () => {
-                await signInAsDemoUser(false);
-                router.push('/app');
-              }}
-            >
-              Guest Demo
-            </Button>
+        {/* Quick Demo Buttons for Instant Local Verification (Emulator only) */}
+        {process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true' && (
+          <div className="mt-6 flex flex-col gap-2 p-3 bg-black/5 dark:bg-white/5 rounded-xl border border-border">
+            <span className="text-[11px] font-semibold text-muted uppercase tracking-wider">
+              Local Emulator Instant Login
+            </span>
+            <div className="grid grid-cols-2 gap-2 mt-1">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={async () => {
+                  await signInAsDemoUser(true);
+                  router.push('/app');
+                }}
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                Host Demo
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={async () => {
+                  await signInAsDemoUser(false);
+                  router.push('/app');
+                }}
+              >
+                Guest Demo
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="my-6 relative flex items-center justify-center">
           <div className="absolute inset-0 flex items-center">
@@ -228,10 +230,13 @@ export default function LoginPage() {
               await signInWithGoogle();
               router.push('/app');
             } catch (err: any) {
-              // If popup is closed or emulator requires fallback
               console.warn(err);
-              await signInAsDemoUser(true);
-              router.push('/app');
+              if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true') {
+                await signInAsDemoUser(true);
+                router.push('/app');
+              } else {
+                setError(err?.message || 'Google sign-in failed. Please try again.');
+              }
             }
           }}
         >

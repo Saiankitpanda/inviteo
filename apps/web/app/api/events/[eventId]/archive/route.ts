@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { EventService } from '@/lib/services/eventService';
+import { requireEventRole } from '@/lib/server/auth';
 
 // Soft delete / restore: archive hides the event from the dashboard,
 // unarchive brings it back. Data is never hard-deleted here.
@@ -9,6 +10,8 @@ export async function POST(
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'owner');
+    if (authCheck instanceof NextResponse) return authCheck;
     const body = await req.json().catch(() => ({}));
     const action = body.action === 'unarchive' ? 'unarchive' : 'archive';
 
