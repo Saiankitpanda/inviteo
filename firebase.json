@@ -6,6 +6,11 @@
   "storage": {
     "rules": "firebase/storage.rules"
   },
+  "hosting": {
+    "site": "inviteo-friend",
+    "public": "apps/web/public",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"]
+  },
   "emulators": {
     "auth": {
       "port": 9099,

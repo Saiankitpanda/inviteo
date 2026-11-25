@@ -7,12 +7,17 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useRouter } from 'next/navigation';
-import { Sparkles, Phone, ShieldCheck, UserCheck } from 'lucide-react';
+import { Sparkles, Phone, ShieldCheck, UserCheck, Mail } from 'lucide-react';
 
 export default function LoginPage() {
-  const { user, profile, signInWithGoogle, signInAsDemoUser } = useAuth();
+  const { user, profile, signInWithGoogle, signInAsDemoUser, signUpWithEmail, signInWithEmail } = useAuth();
   const { dict } = useAppTheme();
   const router = useRouter();
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [emailLoading, setEmailLoading] = useState(false);
 
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
@@ -73,6 +78,42 @@ export default function LoginPage() {
     }
   };
 
+  // Email/password authentication against the real Firebase project
+  const handleEmailAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || !password) {
+      setError('Please enter your email and password');
+      return;
+    }
+    setError(null);
+    setEmailLoading(true);
+    try {
+      if (authMode === 'signup') {
+        await signUpWithEmail(email, password);
+      } else {
+        await signInWithEmail(email, password);
+      }
+      router.push('/app');
+    } catch (err: any) {
+      const code = err?.code || '';
+      if (code === 'auth/email-already-in-use') {
+        setError('An account with this email already exists — sign in instead.');
+      } else if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        setError('Incorrect email or password.');
+      } else if (code === 'auth/weak-password') {
+        setError('Password should be at least 6 characters.');
+      } else if (code === 'auth/invalid-email') {
+        setError('Please enter a valid email address.');
+      } else if (code === 'auth/too-many-requests') {
+        setError('Too many attempts — please wait a moment and try again.');
+      } else {
+        setError(err?.message || 'Authentication failed');
+      }
+    } finally {
+      setEmailLoading(false);
+    }
+  };
+
   return (
     <div className="max-w-md mx-auto my-10 px-4">
       <Card className="text-center">
@@ -87,6 +128,42 @@ export default function LoginPage() {
             {error}
           </div>
         )}
+
+        {/* Email & Password — real Firebase Auth (inviteo-2411) */}
+        <form onSubmit={handleEmailAuth} className="mt-6 space-y-3 text-left">
+          <div className="text-center">
+            <span className="text-[11px] font-semibold text-muted uppercase tracking-wider">
+              {authMode === 'signin' ? 'Sign in with email' : 'Create your account'}
+            </span>
+          </div>
+          <Input
+            label="Email"
+            type="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <Input
+            label="Password"
+            type="password"
+            placeholder="At least 6 characters"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          <Button variant="primary" className="w-full" type="submit" isLoading={emailLoading}>
+            <Mail className="w-3.5 h-3.5" />
+            {authMode === 'signin' ? 'Sign in' : 'Create account'}
+          </Button>
+          <button
+            type="button"
+            onClick={() => setAuthMode(authMode === 'signin' ? 'signup' : 'signin')}
+            className="w-full text-xs text-primary hover:underline text-center"
+          >
+            {authMode === 'signin' ? "Don't have an account? Create one" : 'Already have an account? Sign in'}
+          </button>
+        </form>
 
         {/* Quick Demo Buttons for Instant Local Verification */}
         <div className="mt-6 flex flex-col gap-2 p-3 bg-black/5 dark:bg-white/5 rounded-xl border border-border">
