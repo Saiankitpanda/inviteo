@@ -13,6 +13,7 @@ import { Plus, Calendar, MapPin, Users, Share2, Sparkles, Search, Video } from '
 import { AdBanner } from '@/components/AdBanner';
 import { authFetch } from '@/lib/authFetch';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
+import { EventPreview3D } from '@/components/events/EventPreview3D';
 
 export default function EventDashboardPage() {
   const router = useRouter();
@@ -135,83 +136,19 @@ export default function EventDashboardPage() {
           actionLabel={dict.nav.create}
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 justify-items-center">
           {filteredEvents.map((event) => (
-            <Card
-              key={event.id}
-              onClick={() => router.push(`/app/events/${event.id}`)}
-              className="p-0 overflow-hidden hover:shadow-xl transition-all flex flex-col justify-between group cursor-pointer hover:border-primary/50 relative"
-            >
-              <div>
-                {/* Cover art preview */}
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-black/10">
-                  <img
-                    src={event.coverPath}
-                    alt={event.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/20" />
-                  <div className="absolute top-3 left-3 flex gap-2">
-                    <Badge variant={event.status === 'published' ? 'going' : 'pending'}>
-                      {event.status === 'published' ? `✨ Live Celebration` : `✏️ In-Progress Draft`}
-                    </Badge>
-                  </div>
-                </div>
-
-                <div className="p-5 space-y-3">
-                  <h3 className="text-lg font-bold font-serif text-foreground truncate group-hover:text-primary transition-colors">
-                    {event.title}
-                  </h3>
-
-                  <div className="space-y-1.5 text-xs text-muted">
-                    <div className="flex items-center gap-2">
-                      <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
-                      <span>{new Date(event.startAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {event.location?.isOnline ? (
-                        <Video className="w-3.5 h-3.5 text-primary shrink-0" />
-                      ) : (
-                        <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-                      )}
-                      <span className="truncate">
-                        {event.location?.isOnline ? 'Online via Meeting Link' : event.location?.name}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Guest counters */}
-                  <div className="pt-3 border-t border-border flex items-center justify-between text-xs">
-                    <span className="text-muted flex items-center gap-1.5 font-medium">
-                      <Users className="w-3.5 h-3.5 text-primary" />
-                      {event.stats.goingCount} {dict.dashboard.going}
-                    </span>
-                    <span className="text-muted">
-                      {event.stats.totalHeadcount} headcount
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action footer */}
-              <div
-                className="p-4 bg-black/5 dark:bg-white/5 border-t border-border flex items-center justify-between gap-2"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <Link href={`/app/events/${event.id}?tab=guests`} className="flex-1">
-                  <Button variant="secondary" size="sm" className="w-full">
-                    {dict.dashboard.manage}
-                  </Button>
-                </Link>
-
-                <Link href={`/i/${event.invitationToken}`} target="_blank">
-                  <Button variant="outline" size="sm" title="View Public Invite">
-                    <Share2 className="w-3.5 h-3.5" />
-                  </Button>
-                </Link>
-              </div>
-            </Card>
+            <div key={event.id} className="w-full flex flex-col items-center gap-1.5">
+              <EventPreview3D
+                title={event.title}
+                description={event.location?.isOnline ? 'Online Event' : event.location?.name}
+                startAt={event.startAt}
+                href={`/app/events/${event.id}`}
+                actionLabel={dict.dashboard.manage}
+                accentColor={(event as any).themeConfig?.accentColor || (event as any).accentColor || '#6d28d9'}
+                metaText={`${event.stats?.goingCount || 0} ${dict.dashboard.going} • ${event.stats?.totalHeadcount || 0} total`}
+              />
+            </div>
           ))}
         </div>
       )}

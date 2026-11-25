@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { HomeDemoAnimation } from '@/components/HomeDemoAnimation';
+import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { Sparkles, Calendar, Users, ArrowRight } from 'lucide-react';
 
 export default function HomePage() {
@@ -57,29 +58,22 @@ export default function HomePage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6 justify-items-center">
           {[
-            { title: 'Birthday Soirée', cover: '/assets/covers/birthday.svg' },
-            { title: 'Wedding & Reception', cover: '/assets/covers/wedding.svg' },
-            { title: 'Intimate Dinner', cover: '/assets/covers/dinner.svg' },
-            { title: 'House Party', cover: '/assets/covers/house-party.svg' },
+            { title: 'Birthday Soirée', desc: 'Confetti, music & cake.', date: '2026-12-05T19:00:00Z', color: '#6d28d9' },
+            { title: 'Sangeet & Wedding', desc: 'Ivory, gold & celebrations.', date: '2026-12-14T18:30:00Z', color: '#9a6b2f' },
+            { title: 'Candlelit Dinner', desc: 'Intimate supper club.', date: '2026-12-20T20:00:00Z', color: '#e07a5f' },
+            { title: 'Neon House Party', desc: 'Late-night DJ & drinks.', date: '2026-12-27T22:00:00Z', color: '#ec4899' },
           ].map((item) => (
-            <div
+            <EventPreview3D
               key={item.title}
-              className="group rounded-2xl overflow-hidden border border-border bg-surface/40 hover:shadow-2xl transition-all duration-300"
-            >
-              <div className="aspect-[4/5] overflow-hidden relative">
-                <img
-                  src={item.cover}
-                  alt={item.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/20" />
-                <div className="absolute bottom-4 left-4 right-4">
-                  <h3 className="text-sm font-semibold text-foreground font-serif">{item.title}</h3>
-                </div>
-              </div>
-            </div>
+              title={item.title}
+              description={item.desc}
+              startAt={item.date}
+              accentColor={item.color}
+              href="/sample"
+              actionLabel="Preview"
+            />
           ))}
         </div>
       </section>

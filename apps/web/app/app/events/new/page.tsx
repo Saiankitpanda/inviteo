@@ -23,6 +23,7 @@ import {
 } from '@/lib/themes';
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
 import { ImageCropperModal } from '@/components/ImageCropperModal';
+import { EventPreview3D } from '@/components/events/EventPreview3D';
 
 const TEMPLATES: Array<{ id: string; category: EventCategory; title: string; cover: string }> = [
   { id: 'birthday', category: 'birthday', title: 'Birthday Celebration', cover: '/assets/covers/birthday.svg' },
@@ -1154,6 +1155,19 @@ export default function NewEventPage() {
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
                 Live Guest Card
               </span>
+            </div>
+
+            {/* Compact 3D Mini Preview */}
+            <div className="mb-4 flex justify-center">
+              <EventPreview3D
+                title={title || 'Your Event Title'}
+                description={description || 'Event summary preview'}
+                startAt={startAt}
+                href="/sample"
+                actionLabel="3D Card Preview"
+                accentColor={accentColor || getThemeById(themeId).colors.primary}
+                textColor={getThemeById(themeId).colors.onPrimary}
+              />
             </div>
 
             {/* Shared Theme Engine Invitation Card */}

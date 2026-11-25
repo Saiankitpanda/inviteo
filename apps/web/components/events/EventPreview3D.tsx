@@ -13,6 +13,8 @@ interface EventPreview3DProps {
   href: string;
   actionLabel?: string;
   accentColor?: string;
+  textColor?: string;
+  hostName?: string;
   metaText?: string;
 }
 
@@ -23,35 +25,46 @@ export function EventPreview3D({
   href,
   actionLabel = 'Open Event',
   accentColor = '#6d28d9',
+  textColor = '#ffffff',
+  hostName,
   metaText,
 }: EventPreview3DProps) {
   const parsed = startAt ? new Date(startAt) : null;
-  const month = parsed && !isNaN(parsed.getTime())
-    ? parsed.toLocaleString(undefined, { month: 'short' })
-    : 'TBA';
-  const day = parsed && !isNaN(parsed.getTime())
-    ? String(parsed.getDate())
-    : '--';
+  const month =
+    parsed && !isNaN(parsed.getTime())
+      ? parsed.toLocaleString(undefined, { month: 'short' })
+      : 'TBA';
+  const day =
+    parsed && !isNaN(parsed.getTime()) ? String(parsed.getDate()) : '--';
 
   return (
-    <Link
-      href={href}
-      className={`block ${styles.parent}`}
-      style={{ ['--card-accent' as string]: accentColor }}
+    <div
+      className={styles.previewShell}
+      style={
+        {
+          '--event-card-bg': accentColor,
+          '--event-card-fg': textColor,
+        } as React.CSSProperties
+      }
     >
-      <div className={styles.card}>
-        <div className={styles.dateBox}>
+      <div className={styles.previewCard}>
+        <div className={styles.previewDate} aria-hidden="true">
           <span className={styles.month}>{month}</span>
           <span className={styles.day}>{day}</span>
         </div>
-        <div className={styles.contentBox}>
-          <span className={styles.title}>{title}</span>
-          <p className={styles.content}>
-            {description ? description.slice(0, 95) : metaText || 'Tap to view details and manage guests.'}
+        <div className={styles.previewContent}>
+          <span className={styles.previewTitle} title={title}>
+            {title || 'Untitled Event'}
+          </span>
+          <p className={styles.previewDescription}>
+            {description || metaText || 'Tap to view event details and RSVP.'}
           </p>
-          <span className={styles.action}>{actionLabel}</span>
+          {hostName && <p className={styles.previewMeta}>By {hostName}</p>}
+          <Link href={href} className={styles.previewAction} aria-label={`${actionLabel}: ${title}`}>
+            {actionLabel}
+          </Link>
         </div>
       </div>
-    </Link>
+    </div>
   );
 }

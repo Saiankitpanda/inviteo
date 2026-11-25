@@ -19,10 +19,11 @@
 
 ---
 
-## Final Verification Results (Post-Phase 8)
+## Final Verification Results (Post-V4)
 - `npx tsc --noEmit --project apps/web/tsconfig.json`: **Passed (0 errors)**
 - `npm run lint`: **Passed (0 errors; pre-existing warnings only)**
-- `npx vitest run --config apps/web/vitest.config.ts apps/web/tests/validation.test.ts apps/web/tests/inviteo2.test.ts`: **Passed (15/15 tests across 2 files)**
-- `npm run build`: **Passed (29 static/dynamic routes compiled cleanly)**
+- `npx vitest run --config apps/web/vitest.config.ts apps/web/tests/validation.test.ts apps/web/tests/inviteo2.test.ts apps/web/tests/rsvp.test.tsx`: **Passed (18/18 tests across 3 files)**
+- `npm run build`: **Passed (33 static/dynamic routes compiled cleanly)**
+- **V4 Compact 3D Cards & Multi-Viewport Playwright QA (`320px`, `390px`, `768px`, `1440px`)**: `0px` horizontal overflow and zero runtime JS errors across `/dev/gallery`, `/`, and `/app/events/new`.
 
 > **Note**: Browser was not launched per owner instruction ("I will say open then do else do not"). Live Firestore integration tests (`integration.test.ts`) require starting the Firebase Emulator Suite (`npm run emulators`).
