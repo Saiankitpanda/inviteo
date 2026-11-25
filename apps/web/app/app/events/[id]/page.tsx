@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Card } from '@/components/ui/Card';
@@ -28,6 +28,11 @@ import {
   ImagePlus,
   Upload,
   Trash2,
+  Eye,
+  EyeOff,
+  Contact,
+  CreditCard,
+  Video,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { PhotoDoc } from '@/app/api/events/[eventId]/photos/route';
@@ -35,6 +40,7 @@ import { ACTIVITY_SUGGESTIONS, EMOJI_SET } from '@/lib/emoji';
 
 export default function ManageEventPage() {
   const { id } = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const { dict } = useAppTheme();
 
@@ -47,8 +53,15 @@ export default function ManageEventPage() {
   const [photos, setPhotos] = useState<PhotoDoc[]>([]);
   const [members, setMembers] = useState<any[]>([]);
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'guests' | 'space' | 'reminders'>('overview');
+  const initialTab = (searchParams.get('tab') as 'overview' | 'guests' | 'space' | 'reminders' | 'invite') || 'overview';
+  const [activeTab, setActiveTab] = useState<'overview' | 'guests' | 'space' | 'reminders' | 'invite'>(initialTab);
   const [loading, setLoading] = useState(true);
+
+  // Invite-out form state
+  const [contactName, setContactName] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [copied, setCopied] = useState(false);
 
   // Form states for space collaboration
   const [announcementTitle, setAnnouncementTitle] = useState('');
@@ -62,6 +75,7 @@ export default function ManageEventPage() {
   const [cohostName, setCohostName] = useState('');
   const [cohostEmail, setCohostEmail] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [isPhotoPrivate, setIsPhotoPrivate] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [reminderSubject, setReminderSubject] = useState('');
   const [reminderMessage, setReminderMessage] = useState('');
@@ -79,7 +93,7 @@ export default function ManageEventPage() {
         fetch(`/api/events/${id}/announcements`),
         fetch(`/api/events/${id}/links`),
         fetch(`/api/events/${id}/reminders`),
-        fetch(`/api/events/${id}/photos`),
+        fetch(`/api/events/${id}/photos?includeHidden=true`),
         fetch(`/api/events/${id}/members`),
       ]);
 
@@ -119,7 +133,7 @@ export default function ManageEventPage() {
     }
   }, [id]);
 
-  // Auto-draft the reminder from the event details (owner can edit or send as-is)
+  // Auto-draft reminder
   useEffect(() => {
     if (!event || reminderSubject || reminderMessage) return;
     const when = new Date(event.startAt).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
@@ -140,8 +154,6 @@ export default function ManageEventPage() {
         body: JSON.stringify({
           title: announcementTitle,
           content: announcementContent,
-          isPinned: false,
-          authorId: user?.uid || 'demo-host-1',
           authorName: user?.displayName || 'Host',
         }),
       });
@@ -151,8 +163,8 @@ export default function ManageEventPage() {
         setAnnouncementTitle('');
         setAnnouncementContent('');
       }
-    } catch (err) {
-      console.error(err);
+    } catch (e) {
+      console.error('Failed to post announcement:', e);
     }
   };
 
@@ -166,8 +178,6 @@ export default function ManageEventPage() {
         body: JSON.stringify({
           question: pollQuestion,
           options: [pollOption1, pollOption2],
-          allowMultiple: false,
-          creatorId: user?.uid || 'demo-host-1',
         }),
       });
       const data = await res.json();
@@ -177,81 +187,24 @@ export default function ManageEventPage() {
         setPollOption1('');
         setPollOption2('');
       }
-    } catch (err) {
-      console.error(err);
+    } catch (e) {
+      console.error('Failed to create poll:', e);
     }
   };
 
   const handleVotePoll = async (pollId: string, optionId: string) => {
     try {
       const res = await fetch(`/api/events/${id}/polls`, {
-        method: 'POST',
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'vote',
-          pollId,
-          voterId: user?.uid || 'guest_' + Math.random().toString(36).substring(7),
-          optionIds: [optionId],
-        }),
+        body: JSON.stringify({ pollId, optionId, voterUid: user?.uid || 'guest-anon' }),
       });
       const data = await res.json();
       if (data.success) {
-        // Refresh polls
-        const refreshed = await fetch(`/api/events/${id}/polls`).then((r) => r.json());
-        if (refreshed.success) setPolls(refreshed.polls);
-      } else {
-        alert(data.error || 'Vote could not be submitted');
+        setPolls(polls.map((p) => (p.id === pollId ? data.poll : p)));
       }
-    } catch (err: any) {
-      alert(err.message);
-    }
-  };
-
-  const handleCreateReminder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!reminderSubject || !reminderMessage) return;
-    try {
-      const res = await fetch(`/api/events/${id}/reminders`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          scheduledAt: new Date(Date.now() + 3600000).toISOString(),
-          audience: reminderAudience,
-          subject: reminderSubject,
-          message: reminderMessage,
-          channel: reminderChannel,
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setReminders([data.reminder, ...reminders]);
-        setReminderSubject('');
-        setReminderMessage('');
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const handleExecuteReminderWorker = async (jobId: string) => {
-    try {
-      const res = await fetch(`/api/events/${id}/reminders`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'deliver_now',
-          jobId,
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        alert(data.message);
-        // Refresh reminders
-        const refreshed = await fetch(`/api/events/${id}/reminders`).then((r) => r.json());
-        if (refreshed.success) setReminders(refreshed.reminders);
-      }
-    } catch (err: any) {
-      alert(err.message);
+    } catch (e) {
+      console.error('Failed to vote:', e);
     }
   };
 
@@ -266,7 +219,6 @@ export default function ManageEventPage() {
           title: linkTitle,
           url: linkUrl,
           category: linkCategory,
-          creatorId: user?.uid || 'demo-host-1',
         }),
       });
       const data = await res.json();
@@ -274,17 +226,58 @@ export default function ManageEventPage() {
         setLinks([data.link, ...links]);
         setLinkTitle('');
         setLinkUrl('');
-      } else {
-        alert(data.error || 'Link could not be added');
       }
-    } catch (err: any) {
-      alert(err.message);
+    } catch (e) {
+      console.error('Failed to add link:', e);
     }
   };
 
   const applySuggestion = (title: string) => {
     setLinkTitle(title);
     setLinkCategory('activity');
+  };
+
+  const handleCreateReminder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reminderSubject || !reminderMessage) return;
+    try {
+      const res = await fetch(`/api/events/${id}/reminders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: reminderSubject,
+          message: reminderMessage,
+          channel: reminderChannel,
+          audience: reminderAudience,
+          scheduledFor: new Date().toISOString(),
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setReminders([data.reminder, ...reminders]);
+        setReminderSubject('');
+        setReminderMessage('');
+      }
+    } catch (e) {
+      console.error('Failed to create reminder:', e);
+    }
+  };
+
+  const handleExecuteReminderWorker = async (reminderId: string) => {
+    try {
+      const res = await fetch(`/api/events/${id}/reminders`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reminderId }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setReminders(reminders.map((r) => (r.id === reminderId ? data.reminder : r)));
+        alert(`Dispatched successfully! Processed by local deterministic worker for ${data.dispatchedTo} guests.`);
+      }
+    } catch (e) {
+      console.error('Failed to dispatch reminder:', e);
+    }
   };
 
   const handleAddCohost = async (e: React.FormEvent) => {
@@ -294,7 +287,11 @@ export default function ManageEventPage() {
       const res = await fetch(`/api/events/${id}/members`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ displayName: cohostName.trim(), email: cohostEmail.trim() }),
+        body: JSON.stringify({
+          displayName: cohostName.trim(),
+          email: cohostEmail.trim() || undefined,
+          role: 'cohost',
+        }),
       });
       const data = await res.json();
       if (data.success) {
@@ -302,7 +299,7 @@ export default function ManageEventPage() {
         setCohostName('');
         setCohostEmail('');
       } else {
-        alert(data.error || 'Co-host could not be added');
+        alert(data.error || 'Could not add co-host');
       }
     } catch (err: any) {
       alert(err.message);
@@ -311,13 +308,105 @@ export default function ManageEventPage() {
 
   const handleRemoveCohost = async (memberId: string) => {
     try {
-      const res = await fetch(`/api/events/${id}/members?memberId=${memberId}`, { method: 'DELETE' });
+      const res = await fetch(`/api/events/${id}/members?memberId=${encodeURIComponent(memberId)}`, {
+        method: 'DELETE',
+      });
       const data = await res.json();
-      if (data.success) setMembers(members.filter((m) => m.id !== memberId));
-      else alert(data.error || 'Co-host could not be removed');
+      if (data.success) {
+        setMembers(members.filter((m) => m.id !== memberId));
+      }
     } catch (err: any) {
       alert(err.message);
     }
+  };
+
+  const handleAddContact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contactName.trim()) return;
+    try {
+      const res = await fetch(`/api/events/${id}/guests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          displayName: contactName.trim(),
+          phoneNumber: contactPhone.trim() || undefined,
+          email: contactEmail.trim() || undefined,
+          status: 'pending',
+          avatarEmoji: '💌',
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setGuests([data.guest, ...guests]);
+        setContactName('');
+        setContactPhone('');
+        setContactEmail('');
+      } else {
+        alert(data.error || 'Could not add contact');
+      }
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  // Standard W3C Contacts Picker API integration (with WhatsApp direct share fallback)
+  const handleSelectSystemContacts = async () => {
+    if ('contacts' in navigator && 'ContactsManager' in window) {
+      try {
+        const props = ['name', 'tel', 'email'];
+        const contacts = await (navigator as any).contacts.select(props, { multiple: true });
+        if (contacts && contacts.length > 0) {
+          for (const c of contacts) {
+            const name = (c.name && c.name[0]) || 'Friend';
+            const tel = (c.tel && c.tel[0]) || '';
+            const email = (c.email && c.email[0]) || '';
+            await fetch(`/api/events/${id}/guests`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                displayName: name,
+                phoneNumber: tel || undefined,
+                email: email || undefined,
+                status: 'pending',
+                avatarEmoji: '💌',
+              }),
+            });
+          }
+          await loadData();
+          alert(`Successfully imported ${contacts.length} contact(s)!`);
+        }
+      } catch (err: any) {
+        console.warn('Contact picker cancelled or failed:', err);
+      }
+    } else {
+      // Desktop / unsupported browser fallback notice
+      alert('The native Contact Picker is supported on mobile devices. You can add contact names and phones directly below!');
+    }
+  };
+
+  const handleTogglePaid = async (guestId: string, paid: boolean) => {
+    try {
+      const res = await fetch(`/api/events/${id}/guests`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guestId, paid }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setGuests(guests.map((g) => (g.id === guestId ? (data.guest as any) : g)));
+      }
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const inviteUrl = event ? `${typeof window !== 'undefined' ? window.location.origin : ''}/i/${event.invitationToken}` : '';
+
+  const copyInviteLink = async () => {
+    if (!inviteUrl) return;
+    await navigator.clipboard.writeText(inviteUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
   };
 
   const handleRemoveLink = async (linkId: string) => {
@@ -339,11 +428,13 @@ export default function ManageEventPage() {
       fd.append('file', photoFile);
       fd.append('uploaderId', user?.uid || 'demo-host-1');
       fd.append('uploaderName', user?.displayName || 'Host');
+      fd.append('isPrivate', isPhotoPrivate ? 'true' : 'false');
       const res = await fetch(`/api/events/${id}/photos`, { method: 'POST', body: fd });
       const data = await res.json();
       if (data.success) {
         setPhotos([data.photo, ...photos]);
         setPhotoFile(null);
+        setIsPhotoPrivate(false);
         const input = document.getElementById('photo-input') as HTMLInputElement | null;
         if (input) input.value = '';
       } else {
@@ -353,6 +444,22 @@ export default function ManageEventPage() {
       alert(err.message);
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleTogglePhotoVisibility = async (photoId: string, currentPrivate: boolean) => {
+    try {
+      const res = await fetch(`/api/events/${id}/photos`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photoId, isPrivate: !currentPrivate }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setPhotos(photos.map((p) => (p.id === photoId ? data.photo : p)));
+      }
+    } catch (err: any) {
+      alert(err.message);
     }
   };
 
@@ -392,15 +499,15 @@ export default function ManageEventPage() {
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-serif font-bold text-foreground">{event.title}</h1>
               <Badge variant={event.status === 'published' ? 'going' : 'pending'}>
-                {event.status}
+                {event.status === 'published' ? `✨ Live Celebration` : `✏️ ${dict.dashboard.draftBadge}`}
               </Badge>
             </div>
             <p className="text-xs text-muted mt-1 flex items-center gap-2">
               <Calendar className="w-3.5 h-3.5" />
               {new Date(event.startAt).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })}
               <span>•</span>
-              <MapPin className="w-3.5 h-3.5" />
-              {event.location.name}
+              {event.location?.isOnline ? <Video className="w-3.5 h-3.5" /> : <MapPin className="w-3.5 h-3.5" />}
+              {event.location?.isOnline ? 'Online Event' : event.location.name}
             </p>
           </div>
         </div>
@@ -429,23 +536,25 @@ export default function ManageEventPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-border gap-6 text-sm font-semibold">
+      <div className="flex border-b border-border gap-6 text-sm font-semibold overflow-x-auto">
         {[
           { key: 'overview', label: 'Overview & RSVP Stats' },
           { key: 'guests', label: `Guest List (${guests.length})` },
+          { key: 'invite', label: dict.space.inviteTab },
           { key: 'space', label: 'Collaborative Event Space' },
           { key: 'reminders', label: 'Reminders & Notifications' },
         ].map((t) => (
           <button
             key={t.key}
             onClick={() => setActiveTab(t.key as any)}
-            className={`pb-3 border-b-2 transition-all ${
-              activeTab === t.key
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted hover:text-foreground'
+            className={`pb-3 transition-colors relative whitespace-nowrap ${
+              activeTab === t.key ? 'text-primary' : 'text-muted hover:text-foreground'
             }`}
           >
             {t.label}
+            {activeTab === t.key && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-full" />
+            )}
           </button>
         ))}
       </div>
@@ -453,95 +562,117 @@ export default function ManageEventPage() {
       {/* TAB 1: OVERVIEW */}
       {activeTab === 'overview' && (
         <>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <Card className="text-center">
-            <span className="text-xs font-semibold text-muted uppercase">Attending Guests</span>
-            <div className="text-3xl font-bold font-serif text-success mt-2">
-              {event.stats.goingCount}
-            </div>
-            <span className="text-xs text-muted mt-1 block">Headcount: {event.stats.totalHeadcount}</span>
-          </Card>
-
-          <Card className="text-center">
-            <span className="text-xs font-semibold text-muted uppercase">Maybe</span>
-            <div className="text-3xl font-bold font-serif text-maybe mt-2">
-              {event.stats.maybeCount}
-            </div>
-            <span className="text-xs text-muted mt-1 block">Pending confirmation</span>
-          </Card>
-
-          <Card className="text-center">
-            <span className="text-xs font-semibold text-muted uppercase">Declined</span>
-            <div className="text-3xl font-bold font-serif text-declined mt-2">
-              {event.stats.declinedCount}
-            </div>
-            <span className="text-xs text-muted mt-1 block">Cannot attend</span>
-          </Card>
-
-          <Card className="text-center">
-            <span className="text-xs font-semibold text-muted uppercase">Capacity</span>
-            <div className="text-3xl font-bold font-serif text-foreground mt-2">
-              {event.rsvpSettings.capacity ? `${event.stats.totalHeadcount} / ${event.rsvpSettings.capacity}` : 'Unlimited'}
-            </div>
-            <span className="text-xs text-muted mt-1 block">Guest limits</span>
-          </Card>
-        </div>
-
-        {/* Co-hosts */}
-        <Card className="mt-6">
-          <h2 className="text-base font-serif font-bold text-foreground mb-1 flex items-center gap-2">
-            <Users className="w-4 h-4 text-primary" />
-            {dict.space.cohostTitle}
-          </h2>
-          <p className="text-xs text-muted mb-4">{dict.space.cohostNote}</p>
-
-          <form onSubmit={handleAddCohost} className="flex flex-col sm:flex-row gap-3 mb-5">
-            <Input
-              placeholder={dict.space.cohostNamePh}
-              value={cohostName}
-              onChange={(e) => setCohostName(e.target.value)}
-              required
-            />
-            <Input
-              placeholder={dict.space.cohostEmailPh}
-              type="email"
-              value={cohostEmail}
-              onChange={(e) => setCohostEmail(e.target.value)}
-            />
-            <Button variant="primary" size="sm" type="submit" className="shrink-0">
-              <Plus className="w-3.5 h-3.5" />
-              {dict.space.addCoHost}
-            </Button>
-          </form>
-
-          <div className="space-y-2">
-            {members.map((m) => (
-              <div key={m.id} className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-primary/15 text-primary flex items-center justify-center text-xs font-bold uppercase">
-                    {(m.displayName || '?').slice(0, 1)}
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">
-                      {m.displayName}
-                      {m.role === 'owner' && <span className="ml-2 text-[10px] uppercase text-muted">owner</span>}
-                    </p>
-                    <p className="text-xs text-muted">{m.email || 'No email'}</p>
-                  </div>
-                </div>
-                {m.role !== 'owner' && (
-                  <button
-                    onClick={() => handleRemoveCohost(m.id)}
-                    className="text-xs text-declined hover:underline flex items-center gap-1"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    {dict.space.remove}
-                  </button>
-                )}
-              </div>
-            ))}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <Card className="text-center p-4">
+              <span className="text-xs font-semibold text-muted uppercase">Attending</span>
+              <p className="text-3xl font-serif font-bold text-success mt-1">{event.stats.goingCount}</p>
+            </Card>
+            <Card className="text-center p-4">
+              <span className="text-xs font-semibold text-muted uppercase">Maybe</span>
+              <p className="text-3xl font-serif font-bold text-maybe mt-1">{event.stats.maybeCount}</p>
+            </Card>
+            <Card className="text-center p-4">
+              <span className="text-xs font-semibold text-muted uppercase">Declined</span>
+              <p className="text-3xl font-serif font-bold text-declined mt-1">{event.stats.declinedCount}</p>
+            </Card>
+            <Card className="text-center p-4">
+              <span className="text-xs font-semibold text-muted uppercase">Headcount</span>
+              <p className="text-3xl font-serif font-bold text-primary mt-1">{event.stats.totalHeadcount}</p>
+            </Card>
           </div>
-        </Card>
+
+          {/* Performing Activities & Music Summary */}
+          {((event as any).performers?.length > 0 || (event as any).musicUrl) && (
+            <Card className="mt-6 p-5">
+              <h3 className="text-sm font-serif font-bold text-foreground mb-3 flex items-center gap-2">
+                <Music className="w-4 h-4 text-primary" />
+                Featured Soundtrack & Performers
+              </h3>
+              {(event as any).musicUrl && (
+                <p className="text-xs text-muted mb-2">
+                  Soundtrack Link:{' '}
+                  <a
+                    href={(event as any).musicUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary underline font-medium"
+                  >
+                    {(event as any).musicUrl}
+                  </a>
+                </p>
+              )}
+              {(event as any).performers?.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {(event as any).performers.map((p: any, i: number) => (
+                    <span
+                      key={i}
+                      className="px-3 py-1 rounded-xl bg-black/5 dark:bg-white/5 border border-border text-xs font-semibold text-foreground flex items-center gap-1.5"
+                    >
+                      <span>{p.emoji || '🎭'}</span>
+                      <span>{p.name}</span>
+                      <span className="text-muted font-normal">({p.role})</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* Co-hosts */}
+          <Card className="mt-6">
+            <h2 className="text-base font-serif font-bold text-foreground mb-1 flex items-center gap-2">
+              <Users className="w-4 h-4 text-primary" />
+              {dict.space.cohostTitle}
+            </h2>
+            <p className="text-xs text-muted mb-4">{dict.space.cohostNote}</p>
+
+            <form onSubmit={handleAddCohost} className="flex flex-col sm:flex-row gap-3 mb-5">
+              <Input
+                placeholder={dict.space.cohostNamePh}
+                value={cohostName}
+                onChange={(e) => setCohostName(e.target.value)}
+                required
+              />
+              <Input
+                placeholder={dict.space.cohostEmailPh}
+                type="email"
+                value={cohostEmail}
+                onChange={(e) => setCohostEmail(e.target.value)}
+              />
+              <Button variant="primary" size="sm" type="submit" className="shrink-0">
+                <Plus className="w-3.5 h-3.5" />
+                {dict.space.addCoHost}
+              </Button>
+            </form>
+
+            <div className="space-y-2">
+              {members.map((m) => (
+                <div key={m.id} className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-primary/15 text-primary flex items-center justify-center text-xs font-bold uppercase">
+                      {(m.displayName || '?').slice(0, 1)}
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">
+                        {m.displayName}
+                        {m.role === 'owner' && <span className="ml-2 text-[10px] uppercase text-muted">owner</span>}
+                      </p>
+                      <p className="text-xs text-muted">{m.email || 'No email'}</p>
+                    </div>
+                  </div>
+                  {m.role !== 'owner' && (
+                    <button
+                      onClick={() => handleRemoveCohost(m.id)}
+                      className="text-xs text-declined hover:underline flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {dict.space.remove}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Card>
         </>
       )}
 
@@ -549,7 +680,7 @@ export default function ManageEventPage() {
       {activeTab === 'guests' && (
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-serif font-bold text-foreground">Registered Guests</h2>
+            <h2 className="text-lg font-serif font-bold text-foreground">Registered Guests &amp; Responses</h2>
             <div className="flex gap-2">
               {(['all', 'going', 'maybe', 'declined'] as const).map((filter) => (
                 <button
@@ -575,9 +706,13 @@ export default function ManageEventPage() {
                 <thead>
                   <tr className="text-muted font-semibold uppercase">
                     <th className="py-3 px-4">Guest</th>
-                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Response Status</th>
                     <th className="py-3 px-4">Headcount (+1)</th>
-                    <th className="py-3 px-4">Notes / Dietary</th>
+                    <th className="py-3 px-4">+1 Guest Names</th>
+                    <th className="py-3 px-4">Dietary &amp; Notes</th>
+                    {(event as any).costPerPerson > 0 && (
+                      <th className="py-3 px-4">{dict.space.upiCol} / {dict.space.paidLabel}</th>
+                    )}
                     <th className="py-3 px-4">Responded</th>
                   </tr>
                 </thead>
@@ -592,20 +727,67 @@ export default function ManageEventPage() {
                         <div className="text-[11px] text-muted">{g.email || g.phoneNumber || 'Anonymous Guest'}</div>
                       </td>
                       <td className="py-3 px-4">
-                        <Badge variant={g.status === 'going' ? 'going' : g.status === 'maybe' ? 'maybe' : 'declined'}>
-                          {g.status}
+                        <Badge
+                          variant={
+                            g.status === 'going'
+                              ? 'going'
+                              : g.status === 'maybe'
+                              ? 'maybe'
+                              : g.status === 'declined'
+                              ? 'declined'
+                              : 'muted'
+                          }
+                        >
+                          {g.status === 'going'
+                            ? 'Accepted (Going)'
+                            : g.status === 'declined'
+                            ? 'Rejected (Declined)'
+                            : g.status === 'maybe'
+                            ? 'Tentative (Maybe)'
+                            : 'Invited (Pending)'}
                         </Badge>
                       </td>
                       <td className="py-3 px-4 font-semibold text-foreground">
                         1 {g.plusOnes > 0 && `+ ${g.plusOnes}`}
+                      </td>
+                      <td className="py-3 px-4 text-foreground font-medium">
+                        {((g as any).plusOneNames || []).length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {(g as any).plusOneNames.map((name: string, i: number) => (
+                              <span key={i} className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px]">
+                                {name}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
                       </td>
                       <td className="py-3 px-4 text-muted">
                         {g.dietaryPreferences && <div className="text-foreground">🍽️ {g.dietaryPreferences}</div>}
                         {g.notes && <div>&quot;{g.notes}&quot;</div>}
                         {!g.dietaryPreferences && !g.notes && '—'}
                       </td>
+                      {(event as any).costPerPerson > 0 && (
+                        <td className="py-3 px-4">
+                          <div className="text-[11px] text-muted">
+                            ₹{(event as any).costPerPerson} × {g.plusOnes + 1}
+                          </div>
+                          {(g as any).upiId && <div className="text-[11px] font-mono text-foreground">{(g as any).upiId}</div>}
+                          <button
+                            onClick={() => handleTogglePaid(g.id, !(g as any).paid)}
+                            className={`mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full transition-colors ${
+                              (g as any).paid
+                                ? 'bg-success/20 text-success'
+                                : 'bg-black/5 dark:bg-white/5 text-muted hover:text-foreground'
+                            }`}
+                          >
+                            {(g as any).paid ? `✓ ${dict.space.paidLabel}` : dict.space.markPaid}
+                          </button>
+                        </td>
+                      )}
                       <td className="py-3 px-4 text-muted">
-                        {new Date(g.updatedAt).toLocaleDateString()}
+                        {g.respondedAt ? new Date(g.respondedAt).toLocaleDateString() : '—'}
                       </td>
                     </tr>
                   ))}
@@ -616,248 +798,411 @@ export default function ManageEventPage() {
         </Card>
       )}
 
-      {/* TAB 3: COLLABORATIVE EVENT SPACE */}
-      {activeTab === 'space' && (
-        <>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Announcements */}
-          <div className="space-y-4">
-            <Card>
-              <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-primary" />
-                Post Host Announcement
+      {/* TAB: INVITE & SHARE */}
+      {activeTab === 'invite' && (
+        <div className="max-w-2xl space-y-6">
+          <Card>
+            <div className="flex items-center justify-between mb-1">
+              <h2 className="text-base font-serif font-bold text-foreground flex items-center gap-2">
+                <Share2 className="w-4 h-4 text-primary" />
+                {dict.space.inviteTab}
               </h2>
-              <form onSubmit={handlePostAnnouncement} className="space-y-3">
-                <Input
-                  placeholder="Announcement headline (e.g. Parking instructions)"
-                  value={announcementTitle}
-                  onChange={(e) => setAnnouncementTitle(e.target.value)}
-                  required
-                />
-                <textarea
-                  rows={3}
-                  className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 text-foreground text-xs placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
-                  placeholder="Details for all invited guests..."
-                  value={announcementContent}
-                  onChange={(e) => setAnnouncementContent(e.target.value)}
-                  required
-                />
-                <Button variant="primary" size="sm" type="submit">
-                  <Send className="w-3.5 h-3.5" />
-                  Publish Announcement
-                </Button>
-              </form>
-            </Card>
-
-            {/* Announcement feed */}
-            <div className="space-y-3">
-              {announcements.map((a) => (
-                <Card key={a.id} className="p-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-foreground">{a.title}</h3>
-                    <span className="text-[10px] text-muted">
-                      {new Date(a.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted mt-2 leading-relaxed">{a.content}</p>
-                </Card>
-              ))}
+              <Button variant="outline" size="sm" onClick={handleSelectSystemContacts}>
+                <Contact className="w-3.5 h-3.5 text-primary" />
+                Select from Device Contacts
+              </Button>
             </div>
-          </div>
+            <p className="text-xs text-muted mb-4">{dict.space.shareNote}</p>
 
-          {/* Interactive Polls */}
-          <div className="space-y-4">
-            <Card>
-              <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
-                <BarChart2 className="w-4 h-4 text-primary" />
-                Create Interactive Poll
-              </h2>
-              <form onSubmit={handleCreatePoll} className="space-y-3">
-                <Input
-                  placeholder="Question (e.g. Which cocktail should we feature?)"
-                  value={pollQuestion}
-                  onChange={(e) => setPollQuestion(e.target.value)}
-                  required
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <Input
-                    placeholder="Option 1"
-                    value={pollOption1}
-                    onChange={(e) => setPollOption1(e.target.value)}
-                    required
-                  />
-                  <Input
-                    placeholder="Option 2"
-                    value={pollOption2}
-                    onChange={(e) => setPollOption2(e.target.value)}
-                    required
-                  />
-                </div>
+            <div className="flex flex-wrap gap-2 mb-3">
+              <Button variant="primary" size="sm" onClick={copyInviteLink}>
+                <Copy className="w-3.5 h-3.5" />
+                {copied ? '✓ Copied' : dict.space.copyLink}
+              </Button>
+              <Link href={`/i/${event.invitationToken}`} target="_blank">
+                <Button variant="outline" size="sm">
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  View Live Invite
+                </Button>
+              </Link>
+            </div>
+            <p className="text-[11px] text-muted mb-4 break-all bg-black/5 dark:bg-white/5 p-2 rounded-xl">
+              {inviteUrl}
+            </p>
+
+            <form onSubmit={handleAddContact} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Input
+                placeholder={dict.space.contactNamePh}
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+                required
+              />
+              <Input
+                placeholder={dict.space.contactPhonePh}
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value)}
+              />
+              <Input
+                placeholder={dict.space.contactEmailPh}
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+              />
+              <div className="sm:col-span-3">
                 <Button variant="primary" size="sm" type="submit">
                   <Plus className="w-3.5 h-3.5" />
-                  Add Poll
+                  {dict.space.addContact}
                 </Button>
-              </form>
-            </Card>
-
-            {/* Poll list */}
-            <div className="space-y-3">
-              {polls.map((p) => (
-                <Card key={p.id} className="p-4 space-y-3">
-                  <h3 className="text-sm font-semibold text-foreground">{p.question}</h3>
-                  <div className="space-y-2">
-                    {p.options.map((opt) => (
-                      <button
-                        key={opt.id}
-                        onClick={() => handleVotePoll(p.id, opt.id)}
-                        className="w-full text-left p-2.5 rounded-xl border border-border bg-black/5 dark:bg-white/5 hover:border-primary/40 text-xs flex items-center justify-between transition-colors group"
-                      >
-                        <span className="font-medium group-hover:text-primary">{opt.text}</span>
-                        <Badge variant="muted">{opt.voteCount} votes</Badge>
-                      </button>
-                    ))}
-                  </div>
-                </Card>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Music & Playlist + Photo Album */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-          {/* Music & Playlist */}
-          <div className="space-y-4">
-            <Card>
-              <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
-                <Music className="w-4 h-4 text-primary" />
-                {dict.space.musicTitle}
-              </h2>
-              <div className="flex flex-wrap gap-1.5 mb-3">
-                {ACTIVITY_SUGGESTIONS.map((s) => (
-                  <button
-                    key={s.title}
-                    type="button"
-                    onClick={() => applySuggestion(s.title)}
-                    className="text-[11px] px-2.5 py-1 rounded-full border border-border bg-black/5 dark:bg-white/5 text-muted hover:text-foreground hover:border-primary/40 transition-colors"
-                  >
-                    {s.emoji} {s.title}
-                  </button>
-                ))}
               </div>
-              <form onSubmit={handleAddLink} className="space-y-3">
-                <Input
-                  placeholder={dict.space.linkTitlePh}
-                  value={linkTitle}
-                  onChange={(e) => setLinkTitle(e.target.value)}
-                  required
-                />
-                <Input
-                  placeholder={dict.space.linkUrlPh}
-                  value={linkUrl}
-                  onChange={(e) => setLinkUrl(e.target.value)}
-                  required
-                />
-                <div className="flex flex-col gap-1.5 text-left">
-                  <label className="text-xs font-semibold text-muted uppercase">{dict.space.linkCategory}</label>
-                  <select
-                    value={linkCategory}
-                    onChange={(e) => setLinkCategory(e.target.value as any)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-                  >
-                    <option value="playlist">{dict.space.catPlaylist}</option>
-                    <option value="activity">{dict.space.catActivity}</option>
-                    <option value="other">{dict.space.catOther}</option>
-                  </select>
-                </div>
-                <Button variant="primary" size="sm" type="submit">
-                  <Plus className="w-3.5 h-3.5" />
-                  {dict.space.addLink}
-                </Button>
-              </form>
-            </Card>
+            </form>
+          </Card>
 
-            <div className="space-y-3">
-              {links.length === 0 && (
-                <p className="text-xs text-muted py-4 text-center">{dict.space.noLinks}</p>
-              )}
-              {links.map((l) => (
-                <Card key={l.id} className="p-4 flex items-center justify-between gap-3">
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold text-muted uppercase tracking-wider">
+              Track Responses for Sent Invitations ({guests.length})
+            </h3>
+            {guests.map((g) => {
+              const phone = String((g as any).phoneNumber || '').replace(/[^0-9+]/g, '');
+              const waText = encodeURIComponent(
+                `Hi ${g.displayName}! You're warmly invited to "${event.title}". Please view the invite & RSVP here: ${inviteUrl}`
+              );
+              const emailBody = encodeURIComponent(
+                `Hi ${g.displayName}!\n\nYou are invited to ${event.title}.\n\nPlease view the details and confirm your RSVP here: ${inviteUrl}\n\nWarm regards!`
+              );
+              return (
+                <Card key={g.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-foreground truncate">{l.title}</p>
-                    <a
-                      href={l.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs text-primary hover:underline inline-flex items-center gap-1 mt-1"
-                    >
-                      {l.category === 'playlist' ? `▶ ${dict.space.listen}` : `↗ ${dict.space.open}`}
-                    </a>
+                    <p className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
+                      <span>{(g as any).avatarEmoji || '💌'}</span>
+                      <span>{g.displayName}</span>
+                      <Badge
+                        variant={
+                          g.status === 'going'
+                            ? 'going'
+                            : g.status === 'maybe'
+                            ? 'maybe'
+                            : g.status === 'declined'
+                            ? 'declined'
+                            : 'muted'
+                        }
+                      >
+                        {g.status === 'going'
+                          ? '✓ Accepted'
+                          : g.status === 'declined'
+                          ? '✕ Rejected'
+                          : g.status === 'maybe'
+                          ? '? Maybe'
+                          : 'Pending Response'}
+                      </Badge>
+                    </p>
+                    <p className="text-xs text-muted mt-1">
+                      {(g as any).phoneNumber || (g as any).email || 'Direct Link / In-app'}
+                    </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[10px] uppercase px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 text-muted">
-                      {l.category}
-                    </span>
-                    <button
-                      onClick={() => handleRemoveLink(l.id)}
-                      className="text-xs text-declined hover:underline flex items-center gap-1"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      {dict.space.remove}
-                    </button>
+                    {phone && (
+                      <a
+                        href={`https://wa.me/${phone}?text=${waText}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-1.5 rounded-lg bg-success/15 text-success text-xs font-semibold hover:bg-success/25 transition-colors"
+                      >
+                        {dict.space.sendWhatsApp}
+                      </a>
+                    )}
+                    {(g as any).email && (
+                      <a
+                        href={`mailto:${(g as any).email}?subject=${encodeURIComponent(
+                          `Invitation: ${event.title}`
+                        )}&body=${emailBody}`}
+                        className="px-3 py-1.5 rounded-lg bg-black/5 dark:bg-white/5 text-xs font-semibold hover:bg-black/10 transition-colors"
+                      >
+                        {dict.space.sendEmail}
+                      </a>
+                    )}
                   </div>
                 </Card>
-              ))}
-            </div>
-          </div>
-
-          {/* Photo Album */}
-          <div className="space-y-4">
-            <Card>
-              <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
-                <ImagePlus className="w-4 h-4 text-primary" />
-                {dict.space.photosTitle}
-              </h2>
-              <form onSubmit={handleUploadPhoto} className="space-y-3">
-                <input
-                  id="photo-input"
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-                  className="w-full text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
-                  required
-                />
-                <Button variant="primary" size="sm" type="submit" isLoading={uploading} disabled={!photoFile}>
-                  <Upload className="w-3.5 h-3.5" />
-                  {dict.space.uploadPhoto}
-                </Button>
-              </form>
-            </Card>
-
-            {photos.length === 0 ? (
-              <p className="text-xs text-muted py-4 text-center">{dict.space.noPhotos}</p>
-            ) : (
-              <div className="grid grid-cols-3 gap-2">
-                {photos.map((p) => (
-                  <div key={p.id} className="group relative overflow-hidden rounded-xl border border-border">
-                    <img
-                      src={`/api/events/${id}/photos/${p.id}/file`}
-                      alt={dict.space.photoAlt}
-                      className="aspect-square w-full object-cover"
-                      loading="lazy"
-                    />
-                    <button
-                      onClick={() => handleRemovePhoto(p.id)}
-                      title={dict.space.remove}
-                      className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
+              );
+            })}
+            {guests.length === 0 && (
+              <p className="text-xs text-muted py-4 text-center">{dict.dashboard.noEvents}</p>
             )}
           </div>
         </div>
+      )}
+
+      {/* TAB 3: COLLABORATIVE EVENT SPACE */}
+      {activeTab === 'space' && (
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Announcements */}
+            <div className="space-y-4">
+              <Card>
+                <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
+                  <MessageSquare className="w-4 h-4 text-primary" />
+                  Post Host Announcement
+                </h2>
+                <form onSubmit={handlePostAnnouncement} className="space-y-3">
+                  <Input
+                    placeholder="Announcement headline (e.g. Parking instructions)"
+                    value={announcementTitle}
+                    onChange={(e) => setAnnouncementTitle(e.target.value)}
+                    required
+                  />
+                  <textarea
+                    rows={3}
+                    className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 text-foreground text-xs placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    placeholder="Details for all invited guests..."
+                    value={announcementContent}
+                    onChange={(e) => setAnnouncementContent(e.target.value)}
+                    required
+                  />
+                  <Button variant="primary" size="sm" type="submit">
+                    <Send className="w-3.5 h-3.5" />
+                    Publish Announcement
+                  </Button>
+                </form>
+              </Card>
+
+              {/* Announcement feed */}
+              <div className="space-y-3">
+                {announcements.map((a) => (
+                  <Card key={a.id} className="p-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-foreground">{a.title}</h3>
+                      <span className="text-[10px] text-muted">
+                        {new Date(a.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted mt-2 leading-relaxed">{a.content}</p>
+                  </Card>
+                ))}
+              </div>
+            </div>
+
+            {/* Interactive Polls */}
+            <div className="space-y-4">
+              <Card>
+                <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
+                  <BarChart2 className="w-4 h-4 text-primary" />
+                  Create Interactive Poll
+                </h2>
+                <form onSubmit={handleCreatePoll} className="space-y-3">
+                  <Input
+                    placeholder="Question (e.g. Which cocktail should we feature?)"
+                    value={pollQuestion}
+                    onChange={(e) => setPollQuestion(e.target.value)}
+                    required
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <Input
+                      placeholder="Option 1"
+                      value={pollOption1}
+                      onChange={(e) => setPollOption1(e.target.value)}
+                      required
+                    />
+                    <Input
+                      placeholder="Option 2"
+                      value={pollOption2}
+                      onChange={(e) => setPollOption2(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <Button variant="primary" size="sm" type="submit">
+                    <Plus className="w-3.5 h-3.5" />
+                    Add Poll
+                  </Button>
+                </form>
+              </Card>
+
+              {/* Poll list */}
+              <div className="space-y-3">
+                {polls.map((p) => (
+                  <Card key={p.id} className="p-4 space-y-3">
+                    <h3 className="text-sm font-semibold text-foreground">{p.question}</h3>
+                    <div className="space-y-2">
+                      {p.options.map((opt) => (
+                        <button
+                          key={opt.id}
+                          onClick={() => handleVotePoll(p.id, opt.id)}
+                          className="w-full text-left p-2.5 rounded-xl border border-border bg-black/5 dark:bg-white/5 hover:border-primary/40 text-xs flex items-center justify-between transition-colors group"
+                        >
+                          <span className="font-medium group-hover:text-primary">{opt.text}</span>
+                          <Badge variant="muted">{opt.voteCount} votes</Badge>
+                        </button>
+                      ))}
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Music & Playlist + Photo Album */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+            {/* Music & Playlist */}
+            <div className="space-y-4">
+              <Card>
+                <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
+                  <Music className="w-4 h-4 text-primary" />
+                  {dict.space.musicTitle}
+                </h2>
+                <div className="flex flex-wrap gap-1.5 mb-3">
+                  {ACTIVITY_SUGGESTIONS.map((s) => (
+                    <button
+                      key={s.title}
+                      type="button"
+                      onClick={() => applySuggestion(s.title)}
+                      className="text-[11px] px-2.5 py-1 rounded-full border border-border bg-black/5 dark:bg-white/5 text-muted hover:text-foreground hover:border-primary/40 transition-colors"
+                    >
+                      {s.emoji} {s.title}
+                    </button>
+                  ))}
+                </div>
+                <form onSubmit={handleAddLink} className="space-y-3">
+                  <Input
+                    placeholder={dict.space.linkTitlePh}
+                    value={linkTitle}
+                    onChange={(e) => setLinkTitle(e.target.value)}
+                    required
+                  />
+                  <Input
+                    placeholder={dict.space.linkUrlPh}
+                    value={linkUrl}
+                    onChange={(e) => setLinkUrl(e.target.value)}
+                    required
+                  />
+                  <div className="flex flex-col gap-1.5 text-left">
+                    <label className="text-xs font-semibold text-muted uppercase">{dict.space.linkCategory}</label>
+                    <select
+                      value={linkCategory}
+                      onChange={(e) => setLinkCategory(e.target.value as any)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    >
+                      <option value="playlist">{dict.space.catPlaylist}</option>
+                      <option value="activity">{dict.space.catActivity}</option>
+                      <option value="other">{dict.space.catOther}</option>
+                    </select>
+                  </div>
+                  <Button variant="primary" size="sm" type="submit">
+                    <Plus className="w-3.5 h-3.5" />
+                    {dict.space.addLink}
+                  </Button>
+                </form>
+              </Card>
+
+              <div className="space-y-3">
+                {links.length === 0 && (
+                  <p className="text-xs text-muted py-4 text-center">{dict.space.noLinks}</p>
+                )}
+                {links.map((l) => (
+                  <Card key={l.id} className="p-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-foreground truncate">{l.title}</p>
+                      <a
+                        href={l.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-primary hover:underline inline-flex items-center gap-1 mt-1"
+                      >
+                        {l.category === 'playlist' ? `▶ ${dict.space.listen}` : `↗ ${dict.space.open}`}
+                      </a>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[10px] uppercase px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 text-muted">
+                        {l.category}
+                      </span>
+                      <button
+                        onClick={() => handleRemoveLink(l.id)}
+                        className="text-xs text-declined hover:underline flex items-center gap-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        {dict.space.remove}
+                      </button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+
+            {/* Photo Album with Public / Hidden toggle */}
+            <div className="space-y-4">
+              <Card>
+                <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
+                  <ImagePlus className="w-4 h-4 text-primary" />
+                  {dict.space.photosTitle}
+                </h2>
+                <form onSubmit={handleUploadPhoto} className="space-y-3">
+                  <input
+                    id="photo-input"
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                    className="w-full text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                    required
+                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="photo-private"
+                      checked={isPhotoPrivate}
+                      onChange={(e) => setIsPhotoPrivate(e.target.checked)}
+                      className="rounded border-border"
+                    />
+                    <label htmlFor="photo-private" className="text-xs text-foreground font-medium flex items-center gap-1">
+                      {isPhotoPrivate ? <EyeOff className="w-3.5 h-3.5 text-muted" /> : <Eye className="w-3.5 h-3.5 text-success" />}
+                      Hide from public (Only host can see)
+                    </label>
+                  </div>
+                  <Button variant="primary" size="sm" type="submit" isLoading={uploading} disabled={!photoFile}>
+                    <Upload className="w-3.5 h-3.5" />
+                    {dict.space.uploadPhoto}
+                  </Button>
+                </form>
+              </Card>
+
+              {photos.length === 0 ? (
+                <p className="text-xs text-muted py-4 text-center">{dict.space.noPhotos}</p>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  {photos.map((p) => (
+                    <div key={p.id} className="group relative overflow-hidden rounded-xl border border-border">
+                      <img
+                        src={`/api/events/${id}/photos/${p.id}/file`}
+                        alt={dict.space.photoAlt}
+                        className="aspect-square w-full object-cover"
+                        loading="lazy"
+                      />
+                      {/* Privacy Badge */}
+                      <span
+                        className={`absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase ${
+                          p.isPrivate ? 'bg-black/70 text-white' : 'bg-success/80 text-white'
+                        }`}
+                      >
+                        {p.isPrivate ? 'Hidden' : 'Public'}
+                      </span>
+
+                      <div className="absolute top-1.5 right-1.5 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={() => handleTogglePhotoVisibility(p.id, Boolean(p.isPrivate))}
+                          title={p.isPrivate ? 'Make Public' : 'Hide from Public'}
+                          className="p-1 rounded-lg bg-black/60 text-white hover:bg-black/80"
+                        >
+                          {p.isPrivate ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          onClick={() => handleRemovePhoto(p.id)}
+                          title={dict.space.remove}
+                          className="p-1 rounded-lg bg-black/60 text-white hover:bg-declined"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </>
       )}
 

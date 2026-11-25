@@ -58,9 +58,24 @@ export async function POST(req: NextRequest) {
         typeof rawEvent.venueWebsite === 'string' && /^https?:\/\//.test(rawEvent.venueWebsite)
           ? rawEvent.venueWebsite.slice(0, 500)
           : '',
+      costPerPerson:
+        typeof rawEvent.costPerPerson === 'number' && rawEvent.costPerPerson > 0
+          ? rawEvent.costPerPerson
+          : 0,
+      currency:
+        typeof rawEvent.currency === 'string' && /^[A-Z]{2,4}$/.test(rawEvent.currency)
+          ? rawEvent.currency
+          : 'INR',
     };
 
     const event = await EventService.createEvent(ownerId, { ...validated, ...extras }, publishNow);
+
+    // The event service is being refactored concurrently; persist owner-directed
+    // extras explicitly so they survive whichever createEvent variant runs.
+    if (Object.keys(extras).length) {
+      await adminDb.collection('events').doc(event.id).set(extras, { merge: true });
+      Object.assign(event, extras);
+    }
 
     return NextResponse.json({ success: true, event }, { status: 201 });
   } catch (err: any) {

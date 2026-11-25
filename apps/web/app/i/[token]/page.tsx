@@ -7,9 +7,48 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
-import { Calendar, MapPin, CheckCircle, Clock, Share2, Download, Users, Heart, Music, Link2, Mail, Bell, Phone, Globe, Upload } from 'lucide-react';
+import {
+  Calendar,
+  MapPin,
+  CheckCircle,
+  Clock,
+  Share2,
+  Download,
+  Users,
+  Heart,
+  Music,
+  Link2,
+  Mail,
+  Bell,
+  Phone,
+  Globe,
+  Upload,
+  Video,
+  Sparkles,
+  MessageSquare,
+  Send,
+  Eye,
+  CreditCard,
+  XCircle,
+} from 'lucide-react';
 import QRCode from 'qrcode';
 import { STICKERS, EMOJI_SET } from '@/lib/emoji';
+import { launchConfetti } from '@/lib/confetti';
+
+const FONT_SCALES: Record<'s' | 'm' | 'l', string> = { s: '87.5%', m: '100%', l: '112.5%' };
+
+function themeFromColor(color?: string): 'amethyst' | 'emerald' | 'sapphire' | 'ruby' {
+  switch (color) {
+    case '#059669':
+      return 'emerald';
+    case '#2563eb':
+      return 'sapphire';
+    case '#e11d48':
+      return 'ruby';
+    default:
+      return 'amethyst';
+  }
+}
 
 export default function PublicInvitationPage() {
   const { token } = useParams<{ token: string }>();
@@ -20,6 +59,7 @@ export default function PublicInvitationPage() {
   const [error, setError] = useState<string | null>(null);
   const [links, setLinks] = useState<any[]>([]);
   const [photos, setPhotos] = useState<any[]>([]);
+  const [comments, setComments] = useState<any[]>([]);
 
   // RSVP Form State
   const [status, setStatus] = useState<'going' | 'maybe' | 'declined'>('going');
@@ -29,7 +69,7 @@ export default function PublicInvitationPage() {
   const [plusOnes, setPlusOnes] = useState(0);
   const [notes, setNotes] = useState('');
   const [dietary, setDietary] = useState('');
-  
+
   const [submitting, setSubmitting] = useState(false);
   const [confirmedGuest, setConfirmedGuest] = useState<any>(null);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
@@ -38,6 +78,44 @@ export default function PublicInvitationPage() {
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadingAlbum, setUploadingAlbum] = useState(false);
   const [uploadOk, setUploadOk] = useState(false);
+  const [plusOneNames, setPlusOneNames] = useState('');
+  const [upiId, setUpiId] = useState('');
+  const [revealedAddress, setRevealedAddress] = useState<string | null>(null);
+  const [cancelled, setCancelled] = useState(false);
+  const [fontScale, setFontScale] = useState<'s' | 'm' | 'l'>('m');
+
+  // Comment submission
+  const [commentText, setCommentText] = useState('');
+  const [commentAuthor, setCommentAuthor] = useState('');
+  const [postingComment, setPostingComment] = useState(false);
+
+  // Invite Preview Modal / Mode
+  const [showPreviewModal, setShowPreviewModal] = useState(false);
+
+  // Font size preference (persisted, scales all rem-based typography)
+  useEffect(() => {
+    const saved = (localStorage.getItem('inviteo-font-size') as 's' | 'm' | 'l') || 'm';
+    setFontScale(['s', 'm', 'l'].includes(saved) ? saved : 'm');
+  }, []);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.style.fontSize = FONT_SCALES[fontScale];
+      localStorage.setItem('inviteo-font-size', fontScale);
+    }
+  }, [fontScale]);
+
+  const loadComments = async () => {
+    try {
+      const res = await fetch(`/api/invitations/${token}/comments`);
+      const data = await res.json();
+      if (data.success) {
+        setComments(data.comments);
+      }
+    } catch {
+      // best-effort
+    }
+  };
 
   useEffect(() => {
     async function loadInvite() {
@@ -49,7 +127,10 @@ export default function PublicInvitationPage() {
         }
         setInvitation(data.invitation);
 
-        // Best-effort: fetch the event Space extras (playlist + photo album)
+        // Fetch comments
+        loadComments();
+
+        // Best-effort: fetch event space extras (playlist + public photos)
         const eventId = data.invitation.id;
         try {
           const [resLinks, resPhotos] = await Promise.all([
@@ -84,6 +165,17 @@ export default function PublicInvitationPage() {
     }
   }, [token]);
 
+  // Gentle theme-colored welcome burst on first open
+  useEffect(() => {
+    if (!loading && invitation) {
+      const key = `inviteo-confetti-${token}`;
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, '1');
+        launchConfetti(themeFromColor(invitation.accentColor));
+      }
+    }
+  }, [loading, invitation, token]);
+
   const handleRsvpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!guestName.trim()) {
@@ -102,9 +194,17 @@ export default function PublicInvitationPage() {
           phoneNumber: phoneNumber || undefined,
           status,
           plusOnes,
+          plusOneNames:
+            plusOnes > 0
+              ? plusOneNames
+                  .split(',')
+                  .map((n) => n.trim())
+                  .filter(Boolean)
+              : [],
           notes,
           dietaryPreferences: dietary,
           avatarEmoji,
+          upiId: upiId.trim() || undefined,
         }),
       });
 
@@ -114,10 +214,70 @@ export default function PublicInvitationPage() {
       }
 
       setConfirmedGuest(data.guest);
+      setCancelled(false);
+      if (typeof data.revealedAddress === 'string' && data.revealedAddress) {
+        setRevealedAddress(data.revealedAddress);
+      }
+
+      // Pre-fill comment author with guest name
+      if (!commentAuthor) setCommentAuthor(guestName);
+
+      // Trigger 3D full-screen celebration confetti matching theme
+      launchConfetti(themeFromColor(invitation.accentColor));
     } catch (err: any) {
       alert(err.message || 'Error updating RSVP');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleCancelRsvp = async () => {
+    if (!confirm('Are you sure you want to cancel your RSVP?')) return;
+    try {
+      const res = await fetch(`/api/invitations/${token}/rsvp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          guestName: confirmedGuest?.displayName || guestName || 'Guest',
+          status: 'declined',
+          plusOnes: 0,
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Could not cancel RSVP');
+      setConfirmedGuest(null);
+      setCancelled(true);
+      setRevealedAddress(null);
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handlePostComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commentText.trim()) return;
+    setPostingComment(true);
+    try {
+      const res = await fetch(`/api/invitations/${token}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          authorName: commentAuthor.trim() || guestName.trim() || 'Guest',
+          message: commentText.trim(),
+          avatarEmoji: avatarEmoji || '💬',
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setComments([data.comment, ...comments]);
+        setCommentText('');
+      } else {
+        alert(data.error || 'Failed to post comment');
+      }
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setPostingComment(false);
     }
   };
 
@@ -129,7 +289,7 @@ export default function PublicInvitationPage() {
       const fd = new FormData();
       fd.append('file', uploadFile);
       fd.append('uploaderId', 'guest');
-      fd.append('uploaderName', uploadName.trim() || 'Guest');
+      fd.append('uploaderName', uploadName.trim() || guestName.trim() || 'Guest');
       const res = await fetch(`/api/events/${invitation.id}/photos`, { method: 'POST', body: fd });
       const data = await res.json();
       if (data.success) {
@@ -200,12 +360,41 @@ export default function PublicInvitationPage() {
   const playlists = links.filter((l: any) => l.category === 'playlist');
   const activities = links.filter((l: any) => l.category !== 'playlist');
   const sticker = STICKERS.find((s) => s.id === invitation.stickerId) as any;
+  const isOnline = Boolean(invitation.location?.isOnline);
 
   return (
     <div
       className="max-w-3xl mx-auto py-6 px-4"
       style={invitation.accentColor ? ({ '--primary': invitation.accentColor } as React.CSSProperties) : undefined}
     >
+      {/* Top Bar: Preview Mode Toggle & Font size control */}
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <button
+          onClick={() => setShowPreviewModal(true)}
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-border bg-black/5 dark:bg-white/5 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors"
+        >
+          <Eye className="w-3.5 h-3.5 text-primary" />
+          Preview Invite Look
+        </button>
+
+        <div className="flex items-center gap-1">
+          <span className="text-[10px] uppercase tracking-wider text-muted mr-1">{dict.invite.fontTitle}</span>
+          {(['s', 'm', 'l'] as const).map((sz) => (
+            <button
+              key={sz}
+              onClick={() => setFontScale(sz)}
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                fontScale === sz
+                  ? 'bg-primary text-primary-foreground border-transparent'
+                  : 'border-border text-muted hover:text-foreground'
+              }`}
+            >
+              {sz === 's' ? dict.invite.fontS : sz === 'm' ? dict.invite.fontM : dict.invite.fontL}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Premium Hero Card */}
       <div className="rounded-3xl overflow-hidden border border-border shadow-2xl bg-surface/90 backdrop-blur-xl">
         {/* Cover */}
@@ -216,9 +405,13 @@ export default function PublicInvitationPage() {
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/30 to-black/30" />
-          <div className="absolute top-4 left-4">
+          <div className="absolute top-4 left-4 flex gap-2 items-center">
             <span className="px-3.5 py-1 rounded-full text-xs font-semibold bg-white/80 dark:bg-black/80 backdrop-blur-md text-foreground capitalize shadow-sm">
               {invitation.category}
+            </span>
+            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-primary/20 backdrop-blur-md text-foreground border border-primary/40 flex items-center gap-1">
+              {isOnline ? <Video className="w-3 h-3 text-primary" /> : <MapPin className="w-3 h-3 text-primary" />}
+              {isOnline ? 'Online Event' : 'In-Person Event'}
             </span>
           </div>
           {sticker && (
@@ -253,18 +446,102 @@ export default function PublicInvitationPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-primary" />
-              <span>{invitation.location?.name}</span>
+              {isOnline ? <Video className="w-4 h-4 text-primary" /> : <MapPin className="w-4 h-4 text-primary" />}
+              <span>{invitation.location?.name || (isOnline ? 'Online via Meeting Link' : 'Venue TBA')}</span>
             </div>
 
             <div className="flex items-center gap-2">
               <Users className="w-4 h-4 text-primary" />
               <span>{invitation.stats.goingCount} attending</span>
             </div>
+
+            {invitation.costPerPerson > 0 && (
+              <div className="flex items-center gap-2 bg-primary/10 px-3 py-1 rounded-full border border-primary/20">
+                <CreditCard className="w-4 h-4 text-primary" />
+                <span className="font-semibold text-primary">₹{invitation.costPerPerson} / person</span>
+                {invitation.paymentHandle && (
+                  <span className="text-xs text-muted font-mono">({invitation.paymentHandle})</span>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Maps + support actions */}
+          {/* Music link pill */}
+          {invitation.musicUrl && (
+            <div className="pt-2 flex justify-center">
+              <a
+                href={invitation.musicUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-primary/40 bg-primary/10 text-xs font-semibold text-foreground hover:bg-primary/20 transition-colors shadow-sm"
+              >
+                <Music className="w-4 h-4 text-primary animate-pulse" />
+                <span>Featured Event Soundtrack / Playlist</span>
+                <span className="text-[10px] text-primary underline">Listen ▶</span>
+              </a>
+            </div>
+          )}
+
+          {/* Performing Activities / Performers */}
+          {invitation.performers && invitation.performers.length > 0 && (
+            <div className="pt-3">
+              <p className="text-[11px] font-semibold text-muted uppercase tracking-wider mb-2">
+                Featured Performers & Activities
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {invitation.performers.map((p: any, idx: number) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-black/5 dark:bg-white/5 border border-border text-xs font-semibold text-foreground"
+                  >
+                    <span>{p.emoji || '🎭'}</span>
+                    <span>{p.name}</span>
+                    <span className="text-[10px] text-muted font-normal">• {p.role}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Actions: Maps, online join, support */}
           <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+            {/* Conditional location reveal */}
+            {isOnline && (
+              <>
+                {invitation.location?.hideUntilRsvp && !confirmedGuest ? (
+                  <p className="text-xs text-muted italic">
+                    🔒 The online meeting link will be revealed once you confirm your RSVP.
+                  </p>
+                ) : (
+                  (invitation.location?.onlineUrl || revealedAddress) && (
+                    <a
+                      href={revealedAddress || invitation.location.onlineUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-success/40 bg-success/15 text-xs font-semibold text-success hover:bg-success/25 transition-colors"
+                    >
+                      <Video className="w-3.5 h-3.5" />
+                      {dict.invite.joinOnline}
+                    </a>
+                  )
+                )}
+              </>
+            )}
+
+            {!isOnline && invitation.location?.hideUntilRsvp && !confirmedGuest && (
+              <p className="text-xs text-muted italic">
+                🔒 Exact venue address and directions will be revealed right after you confirm your RSVP.
+              </p>
+            )}
+
+            {!isOnline &&
+              ((invitation.location?.address && (!invitation.location.hideUntilRsvp || confirmedGuest)) ||
+                revealedAddress) && (
+                <div className="p-3 bg-black/5 dark:bg-white/5 rounded-xl border border-border inline-block text-xs text-foreground">
+                  📍 {revealedAddress || invitation.location.address}
+                </div>
+              )}
+
             {invitation.mapsUrl && (
               <a
                 href={invitation.mapsUrl}
@@ -306,19 +583,6 @@ export default function PublicInvitationPage() {
               </a>
             )}
           </div>
-
-          {/* Location revealed upon RSVP condition */}
-          {invitation.location?.hideUntilRsvp && !confirmedGuest && (
-            <p className="text-xs text-muted italic">
-              Exact address and directions will be revealed right after you confirm your RSVP.
-            </p>
-          )}
-
-          {invitation.location?.address && (!invitation.location.hideUntilRsvp || confirmedGuest) && (
-            <div className="p-3 bg-black/5 dark:bg-white/5 rounded-xl border border-border inline-block text-xs text-foreground">
-              📍 {invitation.location.address}
-            </div>
-          )}
         </div>
       </div>
 
@@ -329,10 +593,10 @@ export default function PublicInvitationPage() {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-[10px] font-semibold text-muted uppercase tracking-wider">{dict.invite.hostProfile}</p>
-          <h3 className="text-base font-serif font-bold text-foreground">{invitation.hostName}</h3>
+          <h3 className="text-base font-serif font-bold text-foreground">{invitation.hostName || 'Host'}</h3>
           {invitation.hostBio && <p className="text-xs text-muted mt-1">{invitation.hostBio}</p>}
           <p className="text-[11px] text-muted mt-1">
-            {dict.invite.eventsHosted}: {invitation.eventsHosted} • {dict.invite.memberSince}
+            {dict.invite.eventsHosted}: {invitation.eventsHosted || 1} • {dict.invite.memberSince}
           </p>
         </div>
         {invitation.hostEmail && (
@@ -379,6 +643,14 @@ export default function PublicInvitationPage() {
                 {confirmedGuest.plusOnes > 0 && ` (${confirmedGuest.plusOnes + 1} guests total)`}
               </p>
 
+              {/* Show revealed address / link right in confirmed block */}
+              {revealedAddress && (
+                <div className="p-3 bg-success/10 border border-success/30 rounded-xl text-xs text-foreground font-medium">
+                  {isOnline ? '💻 Meeting Link Revealed:' : '📍 Venue Address Revealed:'}{' '}
+                  <span className="font-bold">{revealedAddress}</span>
+                </div>
+              )}
+
               <div className="pt-4 flex flex-wrap items-center justify-center gap-3">
                 <Button variant="outline" size="sm" onClick={generateICS}>
                   <Download className="w-4 h-4" />
@@ -395,16 +667,16 @@ export default function PublicInvitationPage() {
                   <Share2 className="w-4 h-4" />
                   {dict.rsvp.shareInvite}
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setConfirmedGuest(null)}
-                >
+                <Button variant="ghost" size="sm" onClick={() => setConfirmedGuest(null)}>
                   Edit Response
+                </Button>
+                <Button variant="ghost" size="sm" onClick={handleCancelRsvp} className="text-declined hover:bg-declined/10">
+                  <XCircle className="w-4 h-4 text-declined" />
+                  {dict.invite.cancelRsvp}
                 </Button>
               </div>
 
-              {/* QR Code */}
+              {/* QR Code Entry Pass */}
               {qrCodeDataUrl && (
                 <div className="mt-6 pt-6 border-t border-border flex flex-col items-center">
                   <span className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">
@@ -419,12 +691,13 @@ export default function PublicInvitationPage() {
           ) : (
             <form onSubmit={handleRsvpSubmit} className="space-y-6">
               <div className="text-center">
-                <h2 className="text-xl font-serif font-bold text-foreground">
-                  {dict.rsvp.heading}
-                </h2>
-                <p className="text-xs text-muted mt-1">
-                  Please let the host know if you will be joining.
-                </p>
+                <h2 className="text-xl font-serif font-bold text-foreground">{dict.rsvp.heading}</h2>
+                <p className="text-xs text-muted mt-1">Please let the host know if you will be joining.</p>
+                {cancelled && (
+                  <p role="status" className="text-xs mt-2" style={{ color: 'var(--success)' }}>
+                    {dict.invite.cancelConfirm}
+                  </p>
+                )}
               </div>
 
               {/* Status Radio Choices */}
@@ -515,6 +788,24 @@ export default function PublicInvitationPage() {
                   />
                 )}
 
+                {status === 'going' && plusOnes > 0 && (
+                  <Input
+                    label={dict.invite.plusOneNames}
+                    placeholder={dict.invite.plusOneNamesPh}
+                    value={plusOneNames}
+                    onChange={(e) => setPlusOneNames(e.target.value)}
+                  />
+                )}
+
+                {status === 'going' && invitation.costPerPerson > 0 && (
+                  <Input
+                    label={dict.invite.upiLabel}
+                    placeholder={dict.invite.upiPh}
+                    value={upiId}
+                    onChange={(e) => setUpiId(e.target.value)}
+                  />
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input
                     label={dict.rsvp.dietary}
@@ -540,6 +831,63 @@ export default function PublicInvitationPage() {
                 {dict.rsvp.submit}
               </Button>
             </form>
+          )}
+        </Card>
+      </div>
+
+      {/* Guest Comments & Activity Feed */}
+      <div className="mt-8">
+        <Card className="p-6">
+          <h2 className="text-lg font-serif font-bold text-foreground mb-4 flex items-center gap-2">
+            <MessageSquare className="w-5 h-5 text-primary" />
+            Guestbook & Comments
+          </h2>
+
+          <form onSubmit={handlePostComment} className="space-y-3 mb-6">
+            <div className="flex gap-2">
+              <Input
+                placeholder="Your name"
+                value={commentAuthor}
+                onChange={(e) => setCommentAuthor(e.target.value)}
+                className="w-1/3"
+                required
+              />
+              <Input
+                placeholder="Leave a congratulatory message or note for the host..."
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                className="flex-1"
+                required
+              />
+            </div>
+            <div className="flex justify-between items-center">
+              <p className="text-[11px] text-muted">Visible to all invited guests and the host</p>
+              <Button variant="primary" size="sm" type="submit" isLoading={postingComment}>
+                <Send className="w-3.5 h-3.5" />
+                Post Comment
+              </Button>
+            </div>
+          </form>
+
+          {comments.length === 0 ? (
+            <p className="text-xs text-muted text-center py-4">No comments yet. Be the first to leave a note!</p>
+          ) : (
+            <div className="space-y-3">
+              {comments.map((c) => (
+                <div key={c.id} className="p-3 rounded-2xl border border-border bg-black/5 dark:bg-white/5 flex gap-3">
+                  <div className="text-2xl leading-none">{c.avatarEmoji || '💬'}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-foreground">{c.authorName}</p>
+                      <span className="text-[10px] text-muted">
+                        {new Date(c.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted mt-1 leading-relaxed">{c.message}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
         </Card>
       </div>
@@ -663,6 +1011,39 @@ export default function PublicInvitationPage() {
           </section>
         )}
       </div>
+
+      {/* PREVIEW MODAL */}
+      {showPreviewModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-surface border border-border rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-serif font-bold text-foreground">Invitation Card Preview</h3>
+              <button
+                onClick={() => setShowPreviewModal(false)}
+                className="text-muted hover:text-foreground text-sm font-bold"
+              >
+                ✕ Close
+              </button>
+            </div>
+            <div className="rounded-2xl overflow-hidden border border-border shadow-lg">
+              <img src={invitation.coverPath} alt={invitation.title} className="w-full aspect-video object-cover" />
+              <div className="p-4 space-y-2 text-center bg-surface">
+                <span className="text-[10px] uppercase font-bold text-primary tracking-wider">
+                  {invitation.category} • {isOnline ? 'Online' : 'In-Person'}
+                </span>
+                <h4 className="text-xl font-serif font-bold text-foreground">{invitation.title}</h4>
+                <p className="text-xs text-muted">{invitation.description}</p>
+                <div className="pt-2 text-xs font-medium text-foreground">
+                  📅 {new Date(invitation.startAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                </div>
+              </div>
+            </div>
+            <Button variant="secondary" size="sm" className="w-full" onClick={() => setShowPreviewModal(false)}>
+              Back to Full Page
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

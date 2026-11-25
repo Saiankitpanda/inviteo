@@ -7,9 +7,9 @@ import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { EventCategory, EventModel } from '@inviteo/domain';
-import { Sparkles, Calendar, MapPin, Eye, Save, Globe, Lock, Share2 } from 'lucide-react';
-import Image from 'next/image';
+import { templateIdSchema } from '@inviteo/domain';
+type EventCategory = string;
+import { Sparkles, Calendar, MapPin, Eye, Save, Globe, Lock, Share2, Music, Video, DollarSign, Users } from 'lucide-react';
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 
 const TEMPLATES: Array<{ id: string; category: EventCategory; title: string; cover: string }> = [
@@ -33,13 +33,21 @@ export default function NewEventPage() {
   const [category, setCategory] = useState<EventCategory>('birthday');
   const [selectedTemplate, setSelectedTemplate] = useState(TEMPLATES[0]);
   const [startAt, setStartAt] = useState('');
+  
+  // Location & Online/Offline
+  const [isOnline, setIsOnline] = useState(false);
+  const [onlineUrl, setOnlineUrl] = useState('');
   const [locationName, setLocationName] = useState('');
   const [address, setAddress] = useState('');
   const [hideUntilRsvp, setHideUntilRsvp] = useState(false);
-  const [allowPlusOnes, setAllowPlusOnes] = useState(true);
-  const [maxPlusOnes, setMaxPlusOnes] = useState(1);
-  const [capacity, setCapacity] = useState<number | ''>('');
-  const [visibility, setVisibility] = useState<'unlisted' | 'private' | 'public'>('unlisted');
+
+  // Music, Performers & Cost
+  const [musicUrl, setMusicUrl] = useState('');
+  const [performers, setPerformers] = useState('');
+  const [costPerPerson, setCostPerPerson] = useState<number | ''>('');
+  const [paymentHandle, setPaymentHandle] = useState('');
+
+  // Decorations & personalization
   const [emojiDecorations, setEmojiDecorations] = useState<string[]>([]);
   const [stickerId, setStickerId] = useState<string>('');
   const [accentColor, setAccentColor] = useState<string>('');
@@ -51,11 +59,16 @@ export default function NewEventPage() {
   const [venueWebsite, setVenueWebsite] = useState<string>('');
   const [autofilling, setAutofilling] = useState(false);
   const [autofillMsg, setAutofillMsg] = useState('');
+
+  // RSVP settings
+  const [allowPlusOnes, setAllowPlusOnes] = useState(true);
+  const [maxPlusOnes, setMaxPlusOnes] = useState(1);
+  const [capacity, setCapacity] = useState<number | ''>('');
+  const [visibility, setVisibility] = useState<'unlisted' | 'private' | 'public'>('unlisted');
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Restore draft if available in localStorage
   useEffect(() => {
     const draft = localStorage.getItem('inviteo_event_draft');
     if (draft) {
@@ -67,11 +80,35 @@ export default function NewEventPage() {
         if (parsed.startAt) setStartAt(parsed.startAt);
         if (parsed.locationName) setLocationName(parsed.locationName);
         if (parsed.address) setAddress(parsed.address);
+        if (parsed.isOnline !== undefined) setIsOnline(parsed.isOnline);
+        if (parsed.onlineUrl) setOnlineUrl(parsed.onlineUrl);
+        if (parsed.musicUrl) setMusicUrl(parsed.musicUrl);
+        if (parsed.performers) setPerformers(parsed.performers);
+        if (parsed.costPerPerson) setCostPerPerson(parsed.costPerPerson);
       } catch (e) {
         console.warn('Failed to parse draft', e);
       }
     }
   }, []);
+
+  const saveLocalDraft = () => {
+    localStorage.setItem(
+      'inviteo_event_draft',
+      JSON.stringify({
+        title,
+        description,
+        category,
+        startAt,
+        locationName,
+        address,
+        isOnline,
+        onlineUrl,
+        musicUrl,
+        performers,
+        costPerPerson,
+      })
+    );
+  };
 
   // Pre-fill the Google Drive album link from the owner's env config, if set
   useEffect(() => {
@@ -79,6 +116,8 @@ export default function NewEventPage() {
     if (envDrive) setDriveAlbumUrl(envDrive);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const sticker = STICKERS.find((s) => s.id === stickerId);
 
   const toggleEmoji = (emoji: string) => {
     setEmojiDecorations((current) =>
@@ -89,8 +128,6 @@ export default function NewEventPage() {
         : [...current, emoji]
     );
   };
-
-  const sticker = STICKERS.find((s) => s.id === stickerId);
 
   // Fetches venue details from Google Places when a key is configured; without a
   // key it attaches a Google Maps search link automatically (owner adds credentials later).
@@ -130,20 +167,6 @@ export default function NewEventPage() {
     }
   };
 
-  const saveLocalDraft = () => {
-    localStorage.setItem(
-      'inviteo_event_draft',
-      JSON.stringify({
-        title,
-        description,
-        category,
-        startAt,
-        locationName,
-        address,
-      })
-    );
-  };
-
   const handleSubmit = async (publishNow = false) => {
     if (!title.trim()) {
       setError('Please provide an event title');
@@ -154,8 +177,11 @@ export default function NewEventPage() {
     setLoading(true);
 
     try {
-      // Format startAt safely to ISO
       const isoDate = startAt ? new Date(startAt).toISOString() : new Date(Date.now() + 86400000 * 7).toISOString();
+
+      const performerList = performers
+        ? performers.split(',').map((p) => p.trim()).filter(Boolean)
+        : [];
 
       const payload = {
         event: {
@@ -167,11 +193,16 @@ export default function NewEventPage() {
           startAt: isoDate,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
           location: {
-            name: locationName || 'Grand Hall / Online Venue',
-            address,
+            name: isOnline ? (locationName || 'Online Virtual Space') : (locationName || 'Grand Hall / Venue'),
+            address: isOnline ? '' : address,
+            isOnline,
+            onlineUrl: isOnline ? onlineUrl : '',
             hideUntilRsvp,
-            isOnline: false,
           },
+          musicUrl,
+          performers: performerList,
+          costPerPerson: costPerPerson ? Number(costPerPerson) : 0,
+          paymentHandle,
           visibility,
           rsvpSettings: {
             allowPlusOnes,
@@ -296,7 +327,152 @@ export default function NewEventPage() {
             </div>
           </Card>
 
-          {/* Decorations & Style */}
+          {/* Details */}
+          <Card className="space-y-4">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+              2. Event Details & Format
+            </h2>
+            <Input
+              label={dict.event.titleLabel}
+              placeholder={dict.event.titlePlaceholder}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+            />
+            <div className="flex flex-col gap-1.5 text-left">
+              <label className="text-xs font-semibold text-muted uppercase tracking-wider">
+                {dict.event.descriptionLabel}
+              </label>
+              <textarea
+                rows={3}
+                className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground placeholder:text-muted/60 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+                placeholder={dict.event.descriptionPlaceholder}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label={dict.event.startAtLabel}
+                type="datetime-local"
+                value={startAt}
+                onChange={(e) => setStartAt(e.target.value)}
+              />
+
+              {/* Event Type Toggle: Online vs In-Person */}
+              <div className="flex flex-col gap-1.5 text-left">
+                <label className="text-xs font-semibold text-muted uppercase tracking-wider">
+                  Event Format
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsOnline(false)}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                      !isOnline
+                        ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                        : 'border-border bg-surface/50 text-muted hover:text-foreground'
+                    }`}
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    In-Person
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsOnline(true)}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                      isOnline
+                        ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                        : 'border-border bg-surface/50 text-muted hover:text-foreground'
+                    }`}
+                  >
+                    <Video className="w-3.5 h-3.5" />
+                    Online Event
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Venue or Online Link */}
+            {isOnline ? (
+              <Input
+                label="Virtual Meeting Link (Google Meet, Zoom, etc.)"
+                placeholder="https://meet.google.com/xyz-abcd-efg"
+                value={onlineUrl}
+                onChange={(e) => setOnlineUrl(e.target.value)}
+              />
+            ) : (
+              <>
+                <Input
+                  label={dict.event.locationLabel}
+                  placeholder={dict.event.locationPlaceholder}
+                  value={locationName}
+                  onChange={(e) => setLocationName(e.target.value)}
+                />
+                <Input
+                  label="Detailed Physical Address"
+                  placeholder="e.g. 100 Sunset Blvd, Beverly Hills, CA"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                />
+                <label className="flex items-center gap-2 cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={hideUntilRsvp}
+                    onChange={(e) => setHideUntilRsvp(e.target.checked)}
+                    className="rounded border-border text-primary focus:ring-primary"
+                  />
+                  <span className="text-xs text-muted font-medium">
+                    {dict.event.hideLocationUntilRsvp}
+                  </span>
+                </label>
+              </>
+            )}
+          </Card>
+
+          {/* Media, Performers & Financial Details */}
+          <Card className="space-y-4">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+              3. Music, Performers & Cost
+            </h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Music / Playlist Link"
+                placeholder="Spotify, Apple Music, or YouTube link"
+                value={musicUrl}
+                onChange={(e) => setMusicUrl(e.target.value)}
+              />
+
+              <Input
+                label="Performers / Key Activities"
+                placeholder="e.g. DJ Spark, Live Acoustic, Maya"
+                value={performers}
+                onChange={(e) => setPerformers(e.target.value)}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Cost Per Person (optional)"
+                type="number"
+                min={0}
+                placeholder="₹ 0 (Free if empty)"
+                value={costPerPerson}
+                onChange={(e) => setCostPerPerson(e.target.value === '' ? '' : Number(e.target.value))}
+              />
+
+              <Input
+                label="Host UPI / Payment ID (for attendees)"
+                placeholder="username@okhdfcbank"
+                value={paymentHandle}
+                onChange={(e) => setPaymentHandle(e.target.value)}
+              />
+            </div>
+          </Card>
+
+          {/* Decorations, Style & Invitation Sections */}
           <Card className="space-y-4">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
               Decorations & Stickers
@@ -325,17 +501,17 @@ export default function NewEventPage() {
             <div>
               <p className="text-xs text-muted mb-2">{dict.event.decoSticker}</p>
               <div className="flex flex-wrap gap-2">
-                {STICKERS.map((sticker) => (
+                {STICKERS.map((stk) => (
                   <button
-                    key={sticker.id}
+                    key={stk.id}
                     type="button"
-                    onClick={() => setStickerId(stickerId === sticker.id ? '' : sticker.id)}
+                    onClick={() => setStickerId(stickerId === stk.id ? '' : stk.id)}
                     className={`rounded-xl border-2 p-1.5 transition-all ${
-                      stickerId === sticker.id ? 'border-primary ring-2 ring-primary/30' : 'border-border hover:border-primary/50'
+                      stickerId === stk.id ? 'border-primary ring-2 ring-primary/30' : 'border-border hover:border-primary/50'
                     }`}
-                    title={sticker.label}
+                    title={stk.label}
                   >
-                    <img src={sticker.src} alt={sticker.label} className="w-10 h-10" />
+                    <img src={stk.src} alt={stk.label} className="w-10 h-10" />
                   </button>
                 ))}
               </div>
@@ -369,55 +545,6 @@ export default function NewEventPage() {
                 )}
               </div>
             </div>
-          </Card>
-
-          {/* Details */}
-          <Card className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              2. Event Details
-            </h2>
-            <Input
-              label={dict.event.titleLabel}
-              placeholder={dict.event.titlePlaceholder}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-            <div className="flex flex-col gap-1.5 text-left">
-              <label className="text-xs font-semibold text-muted uppercase tracking-wider">
-                {dict.event.descriptionLabel}
-              </label>
-              <textarea
-                rows={4}
-                className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground placeholder:text-muted/60 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
-                placeholder={dict.event.descriptionPlaceholder}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label={dict.event.startAtLabel}
-                type="datetime-local"
-                value={startAt}
-                onChange={(e) => setStartAt(e.target.value)}
-              />
-              <Input
-                label={dict.event.locationLabel}
-                placeholder={dict.event.locationPlaceholder}
-                value={locationName}
-                onChange={(e) => setLocationName(e.target.value)}
-              />
-            </div>
-
-            <Input
-              label="Detailed Address or Meeting Link"
-              placeholder="e.g. 100 Sunset Blvd, Beverly Hills, CA"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-            />
-
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="secondary" size="sm" type="button" onClick={autoFillFromGoogle} isLoading={autofilling}>
                 <MapPin className="w-3.5 h-3.5" />
@@ -425,31 +552,38 @@ export default function NewEventPage() {
               </Button>
               {autofillMsg && <p className="text-xs text-muted">{autofillMsg}</p>}
             </div>
-
             <Input
               label={dict.event.driveLabel}
               placeholder={dict.event.drivePh}
               value={driveAlbumUrl}
               onChange={(e) => setDriveAlbumUrl(e.target.value)}
             />
-
-            <label className="flex items-center gap-2 cursor-pointer pt-2">
-              <input
-                type="checkbox"
-                checked={hideUntilRsvp}
-                onChange={(e) => setHideUntilRsvp(e.target.checked)}
-                className="rounded border-border text-primary focus:ring-primary"
-              />
-              <span className="text-xs text-muted font-medium">
-                {dict.event.hideLocationUntilRsvp}
-              </span>
-            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showPlaylist}
+                  onChange={(e) => setShowPlaylist(e.target.checked)}
+                  className="rounded border-border text-primary focus:ring-primary"
+                />
+                <span className="text-sm text-foreground font-medium">{dict.event.showPlaylist}</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showPhotos}
+                  onChange={(e) => setShowPhotos(e.target.checked)}
+                  className="rounded border-border text-primary focus:ring-primary"
+                />
+                <span className="text-sm text-foreground font-medium">{dict.event.showPhotos}</span>
+              </label>
+            </div>
           </Card>
 
           {/* RSVP & Capacity Rules */}
           <Card className="space-y-4">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              3. RSVP & Guest Limits
+              4. RSVP & Guest Limits
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="flex items-center gap-2 cursor-pointer">
@@ -501,31 +635,6 @@ export default function NewEventPage() {
               </div>
             </div>
           </Card>
-
-          {/* Invitation Sections */}
-          <Card className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              {dict.event.sectionsTitle}
-            </h2>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showPlaylist}
-                onChange={(e) => setShowPlaylist(e.target.checked)}
-                className="rounded border-border text-primary focus:ring-primary"
-              />
-              <span className="text-sm text-foreground font-medium">{dict.event.showPlaylist}</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showPhotos}
-                onChange={(e) => setShowPhotos(e.target.checked)}
-                className="rounded border-border text-primary focus:ring-primary"
-              />
-              <span className="text-sm text-foreground font-medium">{dict.event.showPhotos}</span>
-            </label>
-          </Card>
         </div>
 
         {/* Live Preview (5 columns) */}
@@ -536,17 +645,13 @@ export default function NewEventPage() {
                 <Eye className="w-4 h-4 text-primary" />
                 {dict.event.livePreview}
               </span>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
-                Guest View
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+                Live Guest Card
               </span>
             </div>
 
             {/* Mocked Invitation Card */}
-            <div
-              className="rounded-3xl overflow-hidden border border-border shadow-2xl bg-surface/80 backdrop-blur-xl transition-all"
-              style={accentColor ? ({ '--primary': accentColor } as React.CSSProperties) : undefined}
-            >
-              {/* Cover Art */}
+            <div className="rounded-3xl overflow-hidden border border-border shadow-2xl bg-surface/80 backdrop-blur-xl transition-all">
               <div className="relative aspect-[4/3] w-full overflow-hidden bg-black/10">
                 <img
                   src={selectedTemplate.cover}
@@ -554,24 +659,23 @@ export default function NewEventPage() {
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/30" />
-                <div className="absolute top-4 left-4">
+                <div className="absolute top-4 left-4 flex gap-2">
                   <span className="px-3 py-1 rounded-full text-xs font-semibold bg-white/80 dark:bg-black/80 backdrop-blur-md text-foreground capitalize shadow-sm">
                     {category}
                   </span>
+                  {isOnline && (
+                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-primary text-primary-foreground shadow-sm flex items-center gap-1">
+                      <Video className="w-3 h-3" />
+                      Online
+                    </span>
+                  )}
                 </div>
-                {sticker && (
-                  <img src={sticker.src} alt={sticker.label} className="absolute top-3 right-3 w-12 h-12 drop-shadow-md" />
-                )}
               </div>
 
-              {/* Invitation Content */}
               <div className="p-6 space-y-4">
                 <h3 className="text-2xl font-bold font-serif text-foreground leading-tight">
                   {title || 'Your Event Title'}
                 </h3>
-                {emojiDecorations.length > 0 && (
-                  <div className="text-lg tracking-wide leading-none">{emojiDecorations.join(' ')}</div>
-                )}
 
                 <p className="text-sm text-muted line-clamp-3">
                   {description || 'Event description will appear here to welcome your guests.'}
@@ -584,19 +688,33 @@ export default function NewEventPage() {
                   </div>
 
                   <div className="flex items-center gap-2.5 text-xs text-foreground font-medium">
-                    <MapPin className="w-4 h-4 text-primary shrink-0" />
-                    <span>
-                      {locationName || 'Venue location'}
-                      {hideUntilRsvp && (
-                        <span className="ml-1 text-[10px] text-muted font-normal italic">
-                          (Revealed upon RSVP)
+                    {isOnline ? (
+                      <>
+                        <Video className="w-4 h-4 text-primary shrink-0" />
+                        <span>Virtual Space (Link provided upon RSVP)</span>
+                      </>
+                    ) : (
+                      <>
+                        <MapPin className="w-4 h-4 text-primary shrink-0" />
+                        <span>
+                          {locationName || 'Venue location'}
+                          {hideUntilRsvp && (
+                            <span className="ml-1 text-[10px] text-muted font-normal italic">
+                              (Revealed upon RSVP)
+                            </span>
+                          )}
                         </span>
-                      )}
-                    </span>
+                      </>
+                    )}
                   </div>
+
+                  {costPerPerson ? (
+                    <div className="flex items-center gap-2.5 text-xs text-primary font-semibold">
+                      <span>Contribution: ₹{costPerPerson} per person</span>
+                    </div>
+                  ) : null}
                 </div>
 
-                {/* Mock RSVP action bar */}
                 <div className="pt-4 border-t border-border/60 flex items-center justify-between">
                   <span className="text-xs text-muted">Ready to respond?</span>
                   <Button variant="primary" size="sm" disabled>

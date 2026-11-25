@@ -1,15 +1,41 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Button } from '@/components/ui/Button';
-import { Calendar, Plus, Compass, Settings, LogIn, LogOut, Moon, Sun, Globe } from 'lucide-react';
+import { Calendar, Plus, Compass, Settings, LogIn, LogOut, Moon, Sun, Globe, Bell } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
   const { user, signOut } = useAuth();
   const { locale, setLocale, appearance, setAppearance, theme, setTheme, dict } = useAppTheme();
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    const load = () => {
+      fetch(`/api/notifications?userId=${encodeURIComponent(user.uid)}`)
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.success) setNotifications(d.notifications);
+        })
+        .catch(() => {});
+    };
+    load();
+    const id = setInterval(load, 30000);
+    return () => clearInterval(id);
+  }, [user]);
+
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
 
   const toggleAppearance = () => {
     if (appearance === 'dark') {
@@ -124,6 +150,41 @@ export const Navbar: React.FC = () => {
           {/* User auth */}
           {user ? (
             <div className="flex items-center gap-2">
+              {/* Notifications bell */}
+              <div className="relative" ref={notifRef}>
+                <button
+                  onClick={() => setNotifOpen((o) => !o)}
+                  className="p-2 rounded-lg border border-border text-muted hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5 transition-colors relative"
+                  title={dict.nav.notifications}
+                >
+                  <Bell className="w-4 h-4" />
+                  {notifications.length > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-declined" />
+                  )}
+                </button>
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 max-h-96 overflow-y-auto rounded-2xl border border-border bg-surface shadow-2xl p-2 z-50">
+                    <p className="px-3 py-2 text-xs font-bold text-foreground uppercase tracking-wider">
+                      {dict.nav.notifications}
+                    </p>
+                    {notifications.length === 0 ? (
+                      <p className="px-3 py-4 text-xs text-muted">No activity yet.</p>
+                    ) : (
+                      notifications.map((n) => (
+                        <Link
+                          key={n.id}
+                          href={`/app/events/${n.eventId}`}
+                          onClick={() => setNotifOpen(false)}
+                          className="block px-3 py-2.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                        >
+                          <p className="text-xs font-semibold text-foreground leading-snug">{n.text}</p>
+                          <p className="text-[10px] text-muted mt-0.5 truncate">{n.eventTitle}</p>
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
               <Link href="/app/settings" className="hidden sm:inline">
                 <Button variant="ghost" size="sm">
                   <Settings className="w-4 h-4" />

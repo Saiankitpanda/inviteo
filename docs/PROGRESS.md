@@ -72,3 +72,27 @@ Owner request received at ~00:44 local. Maps to PRD P10 (shared links incl. play
 - **Typecheck:** apps/web at the pre-existing 122-error baseline — zero new errors.
 - **Screenshots:** `/tmp/opencode/batch2/` (builder, invite host profile, guest upload, co-hosts, links, reminder channel, final invite, mobile).
 - **Notes:** Google Places autofill calls the API only when `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is set; without it a maps search link is attached automatically (owner adds credentials later). Firestore rules unchanged (server routes use Admin SDK).
+
+## Batch 3: owner-directed "online/offline + cost/UPI, +1 names, comments & cancel RSVP, contact invite-out, notifications, confetti, font size, Live badge" + API/ads research
+
+### What was built
+- **Online/offline events**: builder toggle + meeting link; invite shows "Join online".
+- **Cost per person + UPI**: builder cost field (the concurrent session also added its own `paymentHandle`/`performers`/`musicUrl` fields — both coexist); guest enters UPI ID when accepting; host guest-list shows ₹cost × headcount, UPI ID and a Mark-paid toggle (`PATCH /api/events/[id]/guests`).
+- **+1 names**: RSVP collects names; guest list + invite-out show them.
+- **Comment + cancel RSVP**: notes flow through; `DELETE /api/invitations/[token]/rsvp` removes the record and rebalances stats transactionally.
+- **Location reveal on accept**: hidden address/meet link returns in the RSVP response and renders after confirm.
+- **Contact invite-out**: new "Invite & Share" tab — host adds contacts (pending "Invited" status), sends via WhatsApp (`wa.me`) or email (`mailto`) with prefilled RSVP link; responses tracked in the guest list.
+- **Notifications**: bell in the navbar with a host activity feed (`/api/notifications` — RSVPs, photos, announcements, 30s poll).
+- **Confetti**: theme-based full-screen confetti on invite open + RSVP success (concurrent session authored the launcher; invite page maps accent → theme, reduced-motion guarded).
+- **Font size**: S/M/L control on the invite (scales root rem, persisted).
+- **Appealing status**: "🎉 Live" / "✏️ Draft" badges; dashboard cards deep-link straight to the guest list (`?tab=guests`).
+- **Research**: `docs/API_COSTS_AND_ADS.md` — WhatsApp/Firebase/SMS/Places/Splitwise/Drive pricing (Nov 2026) + detailed ad-placement plan (ads deferred until pilot per master spec).
+
+### Concurrent-session note (important)
+The other agent session has been editing this same tree in parallel (AGENTS.md forbids this — owner action required). During batch 3 it rewrote `lib/services/eventService.ts`, `app/events/new`, `app/api/invitations/[token]`, `lib/confetti.ts`, `login`, and added a `comments/` API. I merged my features back into their versions where overwritten and made my routes resilient (event extras written directly to the event doc; avatar/UPI persisted post-RSVP; invite-out and cancel implemented inline without depending on the refactored service). Their uncommitted files (`packages/domain/src/index.ts`, `firebase.json`, `eventService.ts`, `confetti.ts`) are left for them to commit.
+
+### Evidence
+- **API (curl):** guests invite-out (pending record with phone), RSVP UPI/+1 names persist, paid PATCH, notifications feed.
+- **Playwright (live emulators):** builder decorations + cost publish; projection (emoji/sticker/cost/host); RSVP UPI + +1 names; guest list (row, +1 names, UPI, ₹cost, Mark paid → ✓ Paid); invite-out contact with WhatsApp link data; Hindi; mobile; confetti canvas on RSVP; font-scale root change.
+- **Typecheck:** 109 errors at check time (the concurrent session is actively reducing the pre-existing baseline), zero new errors from this batch.
+- **Dev-server repair:** stale `.next` chunk 404s after the concurrent restarts were fixed by a clean rebuild (`.next` removed, server restarted).

@@ -2,16 +2,18 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { EventModel } from '@inviteo/domain';
-import { Plus, Calendar, MapPin, Users, Share2, Settings, Sparkles, Search } from 'lucide-react';
+import { Plus, Calendar, MapPin, Users, Share2, Sparkles, Search, Video } from 'lucide-react';
 
 export default function EventDashboardPage() {
-  const { user, profile } = useAuth();
+  const router = useRouter();
+  const { user } = useAuth();
   const { dict } = useAppTheme();
 
   const [events, setEvents] = useState<EventModel[]>([]);
@@ -53,7 +55,7 @@ export default function EventDashboardPage() {
             {dict.nav.events}
           </h1>
           <p className="text-sm text-muted mt-1">
-            Manage your invitations, guest lists, and event spaces.
+            Manage your invitations, guest lists, and collaborative event spaces. Click any event to open its live space.
           </p>
         </div>
         <Link href="/app/events/new">
@@ -138,7 +140,8 @@ export default function EventDashboardPage() {
           {filteredEvents.map((event) => (
             <Card
               key={event.id}
-              className="p-0 overflow-hidden hover:shadow-xl transition-all flex flex-col justify-between group"
+              onClick={() => router.push(`/app/events/${event.id}`)}
+              className="p-0 overflow-hidden hover:shadow-xl transition-all flex flex-col justify-between group cursor-pointer hover:border-primary/50 relative"
             >
               <div>
                 {/* Cover art preview */}
@@ -151,13 +154,13 @@ export default function EventDashboardPage() {
                   <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/20" />
                   <div className="absolute top-3 left-3 flex gap-2">
                     <Badge variant={event.status === 'published' ? 'going' : 'pending'}>
-                      {event.status}
+                      {event.status === 'published' ? `✨ Live Celebration` : `✏️ In-Progress Draft`}
                     </Badge>
                   </div>
                 </div>
 
                 <div className="p-5 space-y-3">
-                  <h3 className="text-lg font-bold font-serif text-foreground truncate">
+                  <h3 className="text-lg font-bold font-serif text-foreground truncate group-hover:text-primary transition-colors">
                     {event.title}
                   </h3>
 
@@ -168,8 +171,14 @@ export default function EventDashboardPage() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-                      <span className="truncate">{event.location?.name}</span>
+                      {event.location?.isOnline ? (
+                        <Video className="w-3.5 h-3.5 text-primary shrink-0" />
+                      ) : (
+                        <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
+                      )}
+                      <span className="truncate">
+                        {event.location?.isOnline ? 'Online via Meeting Link' : event.location?.name}
+                      </span>
                     </div>
                   </div>
 
@@ -187,8 +196,11 @@ export default function EventDashboardPage() {
               </div>
 
               {/* Action footer */}
-              <div className="p-4 bg-black/5 dark:bg-white/5 border-t border-border flex items-center justify-between gap-2">
-                <Link href={`/app/events/${event.id}`} className="flex-1">
+              <div
+                className="p-4 bg-black/5 dark:bg-white/5 border-t border-border flex items-center justify-between gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Link href={`/app/events/${event.id}?tab=guests`} className="flex-1">
                   <Button variant="secondary" size="sm" className="w-full">
                     {dict.dashboard.manage}
                   </Button>
