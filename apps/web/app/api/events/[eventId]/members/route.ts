@@ -6,7 +6,11 @@ import { adminDb } from '@/lib/firebase/admin';
 // real identity-based enforcement arrives with production auth (owner will
 // add credentials later). Emulator-local for this milestone.
 
-function memberDocId(email?: string): string {
+function memberDocId(email?: string, phoneNumber?: string): string {
+  if (phoneNumber) {
+    const cleanPhone = phoneNumber.replace(/[^0-9]/g, '');
+    if (cleanPhone) return `cohost_phone_${cleanPhone}`;
+  }
   if (email) {
     const clean = email.toLowerCase().replace(/[^a-z0-9]/g, '_');
     if (clean) return `cohost_${clean}`;
@@ -41,19 +45,21 @@ export async function POST(
     const { eventId } = await params;
     const body = await req.json();
     const displayName = String(body.displayName || '').trim();
+    const phoneNumber = String(body.phoneNumber || '').trim();
     const email = String(body.email || '').trim();
 
     if (!displayName) {
       return NextResponse.json({ success: false, error: 'Co-host name is required' }, { status: 400 });
     }
 
-    const id = memberDocId(email);
+    const id = memberDocId(email, phoneNumber);
     const now = new Date().toISOString();
     const member = {
       id,
       eventId,
       userId: null,
       displayName,
+      phoneNumber: phoneNumber || null,
       email: email || null,
       role: 'co-host',
       permissions: {

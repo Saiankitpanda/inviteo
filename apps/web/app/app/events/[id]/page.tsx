@@ -73,6 +73,7 @@ export default function ManageEventPage() {
   const [linkUrl, setLinkUrl] = useState('');
   const [linkCategory, setLinkCategory] = useState<'playlist' | 'activity' | 'other'>('playlist');
   const [cohostName, setCohostName] = useState('');
+  const [cohostPhone, setCohostPhone] = useState('');
   const [cohostEmail, setCohostEmail] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [isPhotoPrivate, setIsPhotoPrivate] = useState(false);
@@ -326,16 +327,21 @@ export default function ManageEventPage() {
     }
   };
 
-  const handleAddCohost = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!cohostName.trim()) return;
+  const handleAddCohost = async (e?: React.FormEvent, customData?: { name: string; phone?: string; email?: string }) => {
+    if (e) e.preventDefault();
+    const name = (customData?.name || cohostName).trim();
+    const phone = (customData?.phone || cohostPhone).trim();
+    const email = (customData?.email || cohostEmail).trim();
+
+    if (!name) return;
     try {
       const res = await fetch(`/api/events/${id}/members`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          displayName: cohostName.trim(),
-          email: cohostEmail.trim() || undefined,
+          displayName: name,
+          phoneNumber: phone || undefined,
+          email: email || undefined,
           role: 'cohost',
         }),
       });
@@ -343,13 +349,47 @@ export default function ManageEventPage() {
       if (data.success) {
         setMembers([...members, data.member]);
         setCohostName('');
+        setCohostPhone('');
         setCohostEmail('');
+        if (customData) alert(`✓ ${name} added as co-host!`);
       } else {
         alert(data.error || 'Could not add co-host');
       }
     } catch (err: any) {
       alert(err.message);
     }
+  };
+
+  const handlePickCohostFromDevice = async () => {
+    if ('contacts' in navigator && 'ContactsManager' in window) {
+      try {
+        const props = ['name', 'tel', 'email'];
+        const picked = await (navigator as any).contacts.select(props, { multiple: false });
+        if (picked && picked.length > 0) {
+          const contact = picked[0];
+          const name = (contact.name && contact.name[0]) || '';
+          const phone = (contact.tel && contact.tel[0]) || '';
+          const email = (contact.email && contact.email[0]) || '';
+          if (name) {
+            setCohostName(name);
+            setCohostPhone(phone);
+            setCohostEmail(email);
+          }
+        }
+      } catch (err: any) {
+        console.warn('Contact picker cancelled:', err);
+      }
+    } else {
+      alert('The device Contact Picker is supported on mobile browsers. You can type their phone number directly!');
+    }
+  };
+
+  const handlePromoteContactToCohost = async (guest: GuestRecord) => {
+    await handleAddCohost(undefined, {
+      name: guest.displayName,
+      phone: guest.phoneNumber,
+      email: guest.email,
+    });
   };
 
   const handleRemoveCohost = async (memberId: string) => {
@@ -664,19 +704,31 @@ export default function ManageEventPage() {
             </Card>
           )}
 
-          {/* Co-hosts */}
+          {/* Co-hosts & Collaborators */}
           <Card className="mt-6">
-            <h2 className="text-base font-serif font-bold text-foreground mb-1 flex items-center gap-2">
-              <Users className="w-4 h-4 text-primary" />
-              {dict.space.cohostTitle}
-            </h2>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-1">
+              <h2 className="text-base font-serif font-bold text-foreground flex items-center gap-2">
+                <Users className="w-4 h-4 text-primary" />
+                {dict.space.cohostTitle}
+              </h2>
+              <Button variant="outline" size="sm" type="button" onClick={handlePickCohostFromDevice}>
+                <Contact className="w-3.5 h-3.5 text-primary" />
+                {dict.space.cohostPickBtn}
+              </Button>
+            </div>
             <p className="text-xs text-muted mb-4">{dict.space.cohostNote}</p>
 
-            <form onSubmit={handleAddCohost} className="flex flex-col sm:flex-row gap-3 mb-5">
+            <form onSubmit={handleAddCohost} className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
               <Input
                 placeholder={dict.space.cohostNamePh}
                 value={cohostName}
                 onChange={(e) => setCohostName(e.target.value)}
+                required
+              />
+              <Input
+                placeholder={dict.space.cohostPhonePh}
+                value={cohostPhone}
+                onChange={(e) => setCohostPhone(e.target.value)}
                 required
               />
               <Input
@@ -685,10 +737,12 @@ export default function ManageEventPage() {
                 value={cohostEmail}
                 onChange={(e) => setCohostEmail(e.target.value)}
               />
-              <Button variant="primary" size="sm" type="submit" className="shrink-0">
-                <Plus className="w-3.5 h-3.5" />
-                {dict.space.addCoHost}
-              </Button>
+              <div className="sm:col-span-3">
+                <Button variant="primary" size="sm" type="submit" className="shrink-0">
+                  <Plus className="w-3.5 h-3.5" />
+                  {dict.space.addCoHost}
+                </Button>
+              </div>
             </form>
 
             <div className="space-y-2">
@@ -703,7 +757,10 @@ export default function ManageEventPage() {
                         {m.displayName}
                         {m.role === 'owner' && <span className="ml-2 text-[10px] uppercase text-muted">owner</span>}
                       </p>
-                      <p className="text-xs text-muted">{m.email || 'No email'}</p>
+                      <p className="text-xs text-muted">
+                        {m.phoneNumber && <span className="mr-2">📱 {m.phoneNumber}</span>}
+                        {m.email ? <span>✉️ {m.email}</span> : !m.phoneNumber && 'No contact info'}
+                      </p>
                     </div>
                   </div>
                   {m.role !== 'owner' && (
@@ -945,6 +1002,16 @@ export default function ManageEventPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
+                    {/* Make Co-host Button */}
+                    <button
+                      type="button"
+                      onClick={() => handlePromoteContactToCohost(g)}
+                      className="px-2.5 py-1.5 rounded-lg border border-primary/30 text-primary text-xs font-semibold hover:bg-primary/10 transition-colors flex items-center gap-1"
+                      title="Make this contact a co-host"
+                    >
+                      <Users className="w-3 h-3" />
+                      <span>Co-host</span>
+                    </button>
                     {phone && (
                       <a
                         href={`https://wa.me/${phone}?text=${waText}`}
