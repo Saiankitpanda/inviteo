@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { normalizeMobile } from '../send/route';
+import { normalizeMobile } from '@/lib/phone';
 
 // MSG91 OTP verification (server-side only).
 const MSG91_BASE = 'https://control.msg91.com/api/v5/otp';

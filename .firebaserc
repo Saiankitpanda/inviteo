@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "demo-inviteo"
+    "default": "inviteo-2411",
+    "production": "inviteo-2411",
+    "emulator": "demo-inviteo"
   }
 }

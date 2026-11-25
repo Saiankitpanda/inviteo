@@ -7,9 +7,13 @@
     "rules": "firebase/storage.rules"
   },
   "hosting": {
-    "site": "inviteo-friend",
+    "site": "inviteo-2411",
     "public": "apps/web/public",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"]
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ]
   },
   "emulators": {
     "auth": {

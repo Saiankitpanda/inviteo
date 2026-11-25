@@ -1,14 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { normalizeMobile } from '@/lib/phone';
 
 // MSG91 OTP API (server-side only — the auth key never reaches the browser).
 const MSG91_BASE = 'https://control.msg91.com/api/v5/otp';
-
-export function normalizeMobile(input: string): string | null {
-  let mobile = String(input || '').replace(/[^\d]/g, '');
-  if (!mobile.startsWith('91')) mobile = '91' + mobile.replace(/^0+/, '');
-  if (!/^91[6-9]\d{9}$/.test(mobile)) return null;
-  return mobile;
-}
 
 export async function POST(req: NextRequest) {
   try {

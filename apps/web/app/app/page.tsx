@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { EventModel } from '@inviteo/domain';
 import { Plus, Calendar, MapPin, Users, Share2, Sparkles, Search, Video } from 'lucide-react';
+import { AdBanner } from '@/components/AdBanner';
 
 export default function EventDashboardPage() {
   const router = useRouter();
@@ -216,6 +217,9 @@ export default function EventDashboardPage() {
           ))}
         </div>
       )}
+
+      {/* Non-intrusive bottom sponsored banner */}
+      <AdBanner slotId="dashboard-bottom-banner" format="horizontal" />
     </div>
   );
 }
