@@ -15,14 +15,14 @@ export class EventService {
    */
   static async createEvent(
     ownerId: string,
-    eventData: Partial<EventModel>,
+    eventData: any,
     publishNow = false
-  ): Promise<EventModel> {
+  ): Promise<any> {
     const eventRef = adminDb.collection('events').doc();
     const token = this.generateToken();
     const now = new Date().toISOString();
 
-    const newEvent: EventModel = {
+    const newEvent: any = {
       id: eventRef.id,
       ownerId,
       title: eventData.title || 'Untitled Event',
@@ -36,10 +36,15 @@ export class EventService {
       location: {
         name: eventData.location?.name || 'To Be Announced',
         address: eventData.location?.address || '',
-        isOnline: eventData.location?.isOnline || false,
+        isOnline: Boolean(eventData.location?.isOnline),
         onlineUrl: eventData.location?.onlineUrl || '',
-        hideUntilRsvp: eventData.location?.hideUntilRsvp || false,
+        hideUntilRsvp: Boolean(eventData.location?.hideUntilRsvp),
       },
+      musicUrl: eventData.musicUrl || '',
+      costPerPerson: Number(eventData.costPerPerson || 0),
+      paymentHandle: eventData.paymentHandle || '',
+      performers: eventData.performers || [],
+      photos: eventData.photos || [],
       visibility: eventData.visibility || 'unlisted',
       status: publishNow ? 'published' : 'draft',
       rsvpSettings: {
@@ -63,19 +68,6 @@ export class EventService {
       updatedAt: now,
       publishedAt: publishNow ? now : null,
       archivedAt: null,
-      // Invite personalization (owner-directed scope: emojis, stickers, free color, Drive album, section toggles)
-      emojiDecorations: Array.isArray((eventData as any).emojiDecorations)
-        ? (eventData as any).emojiDecorations.slice(0, 6)
-        : [],
-      stickerId: (eventData as any).stickerId || '',
-      accentColor: (eventData as any).accentColor || '',
-      driveAlbumUrl: (eventData as any).driveAlbumUrl || '',
-      showPlaylist: (eventData as any).showPlaylist !== false,
-      showPhotos: (eventData as any).showPhotos !== false,
-      // Venue extras (Google autofill)
-      mapsUrlOverride: (eventData as any).mapsUrlOverride || '',
-      venuePhone: (eventData as any).venuePhone || '',
-      venueWebsite: (eventData as any).venueWebsite || '',
     };
 
     const batch = adminDb.batch();
@@ -112,16 +104,16 @@ export class EventService {
   /**
    * Retrieves an event by ID
    */
-  static async getEvent(eventId: string): Promise<EventModel | null> {
+  static async getEvent(eventId: string): Promise<any | null> {
     const snap = await adminDb.collection('events').doc(eventId).get();
     if (!snap.exists) return null;
-    return snap.data() as EventModel;
+    return snap.data();
   }
 
   /**
    * Finds an event by public invitation token
    */
-  static async getEventByToken(token: string): Promise<EventModel | null> {
+  static async getEventByToken(token: string): Promise<any | null> {
     const inviteSnap = await adminDb.collection('invitations').doc(token).get();
     if (!inviteSnap.exists) return null;
     const { eventId } = inviteSnap.data() as { eventId: string };
@@ -133,19 +125,19 @@ export class EventService {
    */
   static async updateEvent(
     eventId: string,
-    updates: Partial<EventModel>
-  ): Promise<EventModel> {
+    updates: any
+  ): Promise<any> {
     const eventRef = adminDb.collection('events').doc(eventId);
     const snap = await eventRef.get();
     if (!snap.exists) {
       throw new Error('Event not found');
     }
 
-    const current = snap.data() as EventModel;
-    const updated: EventModel = {
+    const current = snap.data();
+    const updated = {
       ...current,
       ...updates,
-      version: (current.version || 1) + 1,
+      version: (current?.version || 1) + 1,
       updatedAt: new Date().toISOString(),
     };
 
@@ -156,7 +148,7 @@ export class EventService {
   /**
    * Publish an event
    */
-  static async publishEvent(eventId: string): Promise<EventModel> {
+  static async publishEvent(eventId: string): Promise<any> {
     return this.updateEvent(eventId, {
       status: 'published',
       publishedAt: new Date().toISOString(),
@@ -166,7 +158,7 @@ export class EventService {
   /**
    * Archive an event
    */
-  static async archiveEvent(eventId: string): Promise<EventModel> {
+  static async archiveEvent(eventId: string): Promise<any> {
     return this.updateEvent(eventId, {
       status: 'archived',
       archivedAt: new Date().toISOString(),
@@ -174,7 +166,7 @@ export class EventService {
   }
 
   /**
-   * Upsert a Guest RSVP transaction-safely
+   * Upsert or Cancel a Guest RSVP transaction-safely
    */
   static async submitRSVP(
     eventId: string,
@@ -182,16 +174,16 @@ export class EventService {
       guestName: string;
       email?: string | null;
       phoneNumber?: string | null;
-      status: 'going' | 'maybe' | 'declined';
+      status: 'going' | 'maybe' | 'declined' | 'cancelled';
       plusOnes?: number;
       plusOneNames?: string[];
       notes?: string;
       dietaryPreferences?: string;
-      avatarEmoji?: string;
       invitationToken: string;
       userId?: string | null;
+      upiId?: string;
     }
-  ): Promise<GuestRecord> {
+  ): Promise<any> {
     const eventRef = adminDb.collection('events').doc(eventId);
 
     return await adminDb.runTransaction(async (t) => {
@@ -200,7 +192,7 @@ export class EventService {
         throw new Error('Event not found');
       }
 
-      const event = eventSnap.data() as EventModel;
+      const event = eventSnap.data() as any;
 
       // Identify guest document by email/phone or existing user ID or name
       const guestsRef = eventRef.collection('guests');
@@ -223,27 +215,29 @@ export class EventService {
       let previousHeadcount = 0;
 
       if (existingGuestSnap.exists) {
-        const prev = existingGuestSnap.data() as GuestRecord;
+        const prev = existingGuestSnap.data() as any;
         previousStatus = prev.status;
-        previousHeadcount = 1 + (prev.plusOnes || 0);
+        if (prev.status === 'going') {
+          previousHeadcount = 1 + (prev.plusOnes || 0);
+        }
       }
 
-      const safePlusOnes = event.rsvpSettings.allowPlusOnes
-        ? Math.min(rsvpData.plusOnes || 0, event.rsvpSettings.maxPlusOnesPerGuest || 10)
+      const safePlusOnes = event.rsvpSettings?.allowPlusOnes
+        ? Math.min(rsvpData.plusOnes || 0, event.rsvpSettings?.maxPlusOnesPerGuest || 10)
         : 0;
 
       const newHeadcount = rsvpData.status === 'going' ? 1 + safePlusOnes : 0;
 
       // Check capacity constraint if applicable
       if (
-        event.rsvpSettings.capacity &&
+        event.rsvpSettings?.capacity &&
         rsvpData.status === 'going' &&
-        event.stats.totalHeadcount - previousHeadcount + newHeadcount > event.rsvpSettings.capacity
+        (event.stats?.totalHeadcount || 0) - previousHeadcount + newHeadcount > event.rsvpSettings.capacity
       ) {
         throw new Error('Event is currently at maximum capacity');
       }
 
-      const guestRecord: GuestRecord = {
+      const guestRecord: any = {
         id: guestDocRef.id,
         eventId,
         userId: rsvpData.userId || null,
@@ -256,7 +250,7 @@ export class EventService {
         notes: rsvpData.notes || '',
         invitationToken: rsvpData.invitationToken,
         dietaryPreferences: rsvpData.dietaryPreferences || '',
-        avatarEmoji: rsvpData.avatarEmoji || '',
+        upiId: rsvpData.upiId || '',
         createdAt: existingGuestSnap.exists ? (existingGuestSnap.data() as any).createdAt : now,
         updatedAt: now,
         respondedAt: now,
@@ -265,7 +259,7 @@ export class EventService {
       t.set(guestDocRef, guestRecord);
 
       // Recompute stats incrementally
-      const stats = { ...event.stats };
+      const stats = { ...(event.stats || { goingCount: 0, maybeCount: 0, declinedCount: 0, pendingCount: 0, totalHeadcount: 0 }) };
 
       if (previousStatus === 'going') stats.goingCount = Math.max(0, stats.goingCount - 1);
       if (previousStatus === 'maybe') stats.maybeCount = Math.max(0, stats.maybeCount - 1);
@@ -289,7 +283,7 @@ export class EventService {
   /**
    * Retrieves all guests for an event
    */
-  static async getGuests(eventId: string): Promise<GuestRecord[]> {
+  static async getGuests(eventId: string): Promise<any[]> {
     const snap = await adminDb
       .collection('events')
       .doc(eventId)
@@ -297,6 +291,6 @@ export class EventService {
       .orderBy('updatedAt', 'desc')
       .get();
 
-    return snap.docs.map((d) => d.data() as GuestRecord);
+    return snap.docs.map((d) => d.data());
   }
 }

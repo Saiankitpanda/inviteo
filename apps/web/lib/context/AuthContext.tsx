@@ -148,7 +148,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         JSON.stringify({ uid, name, email, phone: userProfile.phoneNumber })
       );
       // Create a mocked User object for the context if client auth is in demo mode
-      setUser(buildMockUser(uid, name, email, userProfile.phoneNumber));
+      setUser(buildMockUser(uid, name, email, userProfile.phoneNumber || null));
     } catch (err) {
       console.error('Error signing in as demo user:', err);
     }
@@ -176,7 +176,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...data,
       updatedAt: new Date().toISOString(),
     };
-    await upsertProfile(profile.id, updated);
+    const profileId = profile.id || profile.uid || 'demo-host-1';
+    await upsertProfile(profileId, updated);
     setProfile(updated);
   };
 

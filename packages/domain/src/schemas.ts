@@ -69,8 +69,17 @@ export const guestRecordSchema = z.object({
   id: z.string().min(1),
   eventId: z.string().min(1),
   displayName: z.string().trim().min(1).max(120),
+  email: z.string().email().optional().or(z.literal('')),
+  phoneNumber: z.string().optional().or(z.literal('')),
   status: rsvpStatusSchema,
   plusOnes: z.number().int().min(0).max(5).default(0),
+  plusOneNames: z.array(z.string()).optional().default([]),
+  notes: z.string().optional(),
+  dietaryPreferences: z.string().optional(),
+  avatarEmoji: z.string().optional(),
+  upiId: z.string().optional(),
+  paid: z.boolean().optional(),
+  respondedAt: z.string().optional(),
   updatedAt: z.string(),
 });
 export type GuestRecord = z.infer<typeof guestRecordSchema>;
