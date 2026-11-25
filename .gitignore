@@ -14,3 +14,10 @@ playwright-report/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+
+# Firebase Service Account Credentials & Keys (Never commit to git)
+*-firebase-adminsdk-*.json
+service-account*.json
+credentials.json
+*.key.json
+
