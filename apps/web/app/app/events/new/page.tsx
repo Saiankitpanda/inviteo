@@ -7,8 +7,7 @@ import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { templateIdSchema } from '@inviteo/domain';
-type EventCategory = string;
+import { EventCategory } from '@inviteo/domain';
 import { Sparkles, Calendar, MapPin, Eye, Save, Globe, Lock, Share2, Music, Video, DollarSign, Users } from 'lucide-react';
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 
@@ -33,7 +32,7 @@ export default function NewEventPage() {
   const [category, setCategory] = useState<EventCategory>('birthday');
   const [selectedTemplate, setSelectedTemplate] = useState(TEMPLATES[0]);
   const [startAt, setStartAt] = useState('');
-  
+
   // Location & Online/Offline
   const [isOnline, setIsOnline] = useState(false);
   const [onlineUrl, setOnlineUrl] = useState('');
@@ -65,7 +64,7 @@ export default function NewEventPage() {
   const [maxPlusOnes, setMaxPlusOnes] = useState(1);
   const [capacity, setCapacity] = useState<number | ''>('');
   const [visibility, setVisibility] = useState<'unlisted' | 'private' | 'public'>('unlisted');
-  
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -124,13 +123,13 @@ export default function NewEventPage() {
       current.includes(emoji)
         ? current.filter((e) => e !== emoji)
         : current.length >= MAX_EMOJI_DECORATIONS
-        ? current
-        : [...current, emoji]
+          ? current
+          : [...current, emoji]
     );
   };
 
-  // Fetches venue details from Google Places when a key is configured; without a
-  // key it attaches a Google Maps search link automatically (owner adds credentials later).
+  // Fetches venue details from Google Places (New) when a key is configured;
+  // without a key it attaches a Google Maps search link automatically.
   const autoFillFromGoogle = async () => {
     const query = (locationName || '').trim();
     if (!query) {
@@ -147,18 +146,24 @@ export default function NewEventPage() {
         setAutofillMsg(dict.event.autofillNone);
         return;
       }
-      const url = `https://maps.googleapis.com/maps/api/place/findplacefromtext/json?input=${encodeURIComponent(
-        query
-      )}&inputtype=textquery&fields=name,formatted_address,international_phone_number,website,url&key=${encodeURIComponent(key)}`;
-      const res = await fetch(url);
+      const res = await fetch('https://places.googleapis.com/v1/places:searchText', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': key,
+          'X-Goog-FieldMask':
+            'places.displayName,places.formattedAddress,places.internationalPhoneNumber,places.websiteUri,places.googleMapsUri',
+        },
+        body: JSON.stringify({ textQuery: query, pageSize: 1 }),
+      });
       const data = await res.json();
-      const place = data?.candidates?.[0];
+      const place = data?.places?.[0];
       if (!place) throw new Error('No place found');
-      if (place.name) setLocationName(place.name);
-      if (place.formatted_address) setAddress(place.formatted_address);
-      if (place.international_phone_number) setVenuePhone(place.international_phone_number);
-      if (place.website) setVenueWebsite(place.website);
-      setMapsUrlOverride(place.url || mapsSearchUrl);
+      if (place.displayName?.text) setLocationName(place.displayName.text);
+      if (place.formattedAddress) setAddress(place.formattedAddress);
+      if (place.internationalPhoneNumber) setVenuePhone(place.internationalPhoneNumber);
+      if (place.websiteUri) setVenueWebsite(place.websiteUri);
+      setMapsUrlOverride(place.googleMapsUri || mapsSearchUrl);
       setAutofillMsg(dict.event.autofillDone);
     } catch {
       setAutofillMsg(dict.event.autofillError);
@@ -308,11 +313,10 @@ export default function NewEventPage() {
                     setSelectedTemplate(tmpl);
                     setCategory(tmpl.category);
                   }}
-                  className={`group relative rounded-xl overflow-hidden border-2 text-left transition-all aspect-[4/3] ${
-                    selectedTemplate.id === tmpl.id
-                      ? 'border-primary ring-2 ring-primary/30 scale-[1.02]'
-                      : 'border-border hover:border-primary/50'
-                  }`}
+                  className={`group relative rounded-xl overflow-hidden border-2 text-left transition-all aspect-[4/3] ${selectedTemplate.id === tmpl.id
+                    ? 'border-primary ring-2 ring-primary/30 scale-[1.02]'
+                    : 'border-border hover:border-primary/50'
+                    }`}
                 >
                   <img
                     src={tmpl.cover}
@@ -369,11 +373,10 @@ export default function NewEventPage() {
                   <button
                     type="button"
                     onClick={() => setIsOnline(false)}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
-                      !isOnline
-                        ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                        : 'border-border bg-surface/50 text-muted hover:text-foreground'
-                    }`}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${!isOnline
+                      ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                      : 'border-border bg-surface/50 text-muted hover:text-foreground'
+                      }`}
                   >
                     <MapPin className="w-3.5 h-3.5" />
                     In-Person
@@ -381,11 +384,10 @@ export default function NewEventPage() {
                   <button
                     type="button"
                     onClick={() => setIsOnline(true)}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
-                      isOnline
-                        ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                        : 'border-border bg-surface/50 text-muted hover:text-foreground'
-                    }`}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${isOnline
+                      ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                      : 'border-border bg-surface/50 text-muted hover:text-foreground'
+                      }`}
                   >
                     <Video className="w-3.5 h-3.5" />
                     Online Event
@@ -487,11 +489,10 @@ export default function NewEventPage() {
                     key={emoji}
                     type="button"
                     onClick={() => toggleEmoji(emoji)}
-                    className={`text-xl w-9 h-9 rounded-lg flex items-center justify-center transition-all ${
-                      emojiDecorations.includes(emoji)
-                        ? 'bg-primary/20 ring-2 ring-primary/40 scale-110'
-                        : 'bg-black/5 dark:bg-white/5 hover:bg-black/10'
-                    }`}
+                    className={`text-xl w-9 h-9 rounded-lg flex items-center justify-center transition-all ${emojiDecorations.includes(emoji)
+                      ? 'bg-primary/20 ring-2 ring-primary/40 scale-110'
+                      : 'bg-black/5 dark:bg-white/5 hover:bg-black/10'
+                      }`}
                   >
                     {emoji}
                   </button>
@@ -506,9 +507,8 @@ export default function NewEventPage() {
                     key={stk.id}
                     type="button"
                     onClick={() => setStickerId(stickerId === stk.id ? '' : stk.id)}
-                    className={`rounded-xl border-2 p-1.5 transition-all ${
-                      stickerId === stk.id ? 'border-primary ring-2 ring-primary/30' : 'border-border hover:border-primary/50'
-                    }`}
+                    className={`rounded-xl border-2 p-1.5 transition-all ${stickerId === stk.id ? 'border-primary ring-2 ring-primary/30' : 'border-border hover:border-primary/50'
+                      }`}
                     title={stk.label}
                   >
                     <img src={stk.src} alt={stk.label} className="w-10 h-10" />
