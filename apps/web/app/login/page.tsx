@@ -123,6 +123,10 @@ export default function LoginPage() {
         setError('Please enter a valid email address.');
       } else if (code === 'auth/too-many-requests') {
         setError('Too many attempts — please wait a moment and try again.');
+      } else if (code === 'auth/operation-not-allowed') {
+        setError(
+          'Email/Password sign-in is not enabled in Firebase Console yet. Open Firebase Console → Authentication → Sign-in method → enable Email/Password (and Google).'
+        );
       } else {
         setError(err?.message || 'Authentication failed');
       }
