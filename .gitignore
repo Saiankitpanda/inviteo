@@ -5,6 +5,7 @@ dist/
 out/
 .npm-cache/
 node-dist/
+java-dist/
 *.log
 .DS_Store
 .env.local
