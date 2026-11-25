@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { INVITE_THEMES, InviteThemeConfig } from '@/lib/themes';
-import { DirectionalRsvp, RsvpChoice } from '@/components/rsvp/DirectionalRsvp';
 import { ArrowRight, Sparkles } from 'lucide-react';
 
 const CATEGORIES: Array<'all' | InviteThemeConfig['category']> = [
@@ -20,11 +19,6 @@ const CATEGORIES: Array<'all' | InviteThemeConfig['category']> = [
 
 export default function TemplatesPage() {
   const [category, setCategory] = useState<'all' | InviteThemeConfig['category']>('all');
-  const [demoChoice, setDemoChoice] = useState<RsvpChoice | null>(null);
-  const [demoThemeId, setDemoThemeId] = useState<string>('birthday');
-  const [demoConfirmed, setDemoConfirmed] = useState<string | null>(null);
-
-  const demoTheme = INVITE_THEMES.find((t) => t.id === demoThemeId) || INVITE_THEMES[0];
 
   const filtered =
     category === 'all'
@@ -115,58 +109,6 @@ export default function TemplatesPage() {
           </Card>
         ))}
       </div>
-
-      {/* Interactive Theme-Adaptive RSVP Controller V3 Showcase */}
-      <Card
-        className="p-6 sm:p-8 space-y-4"
-        style={{
-          backgroundColor: demoTheme.colors.canvas,
-          color: demoTheme.colors.text,
-          borderColor: demoTheme.colors.border,
-        }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-serif font-bold">Directional RSVP Controller V3 (Theme-Adaptive Preview)</h2>
-            <p className="text-xs opacity-80">
-              Try hovering, clicking, or using keyboard arrows (Up: Going, Left: Not Going, Right: Maybe, Down: Confirm).
-            </p>
-          </div>
-          <select
-            value={demoThemeId}
-            onChange={(e) => setDemoThemeId(e.target.value)}
-            aria-label="Preview RSVP controller with theme"
-            className="min-h-[44px] px-3 rounded-xl border text-xs font-semibold"
-            style={{
-              backgroundColor: demoTheme.colors.surface,
-              color: demoTheme.colors.text,
-              borderColor: demoTheme.colors.border,
-            }}
-          >
-            {INVITE_THEMES.map((t) => (
-              <option key={t.id} value={t.id}>
-                Theme: {t.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <DirectionalRsvp
-          value={demoChoice}
-          onChange={(c) => {
-            setDemoChoice(c);
-            setDemoConfirmed(null);
-          }}
-          onConfirm={(c) => setDemoConfirmed(`Preview confirmed: ${c.toUpperCase()}`)}
-          accentColor={demoTheme.colors.primary}
-        />
-
-        {demoConfirmed && (
-          <p className="text-center text-xs font-bold" style={{ color: demoTheme.colors.primary }}>
-            {demoConfirmed}
-          </p>
-        )}
-      </Card>
     </div>
   );
 }
