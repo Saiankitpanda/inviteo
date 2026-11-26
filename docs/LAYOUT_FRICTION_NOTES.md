@@ -5,6 +5,11 @@
 
 PR context: https://github.com/Saiankitpanda/inviteo/pull/1 (CI quality ✅)
 
+Audit sources:
+- [Audit API and tech debt](bc-b44c01dc-0cb8-5258-af81-97da6bb3c57a)
+- [Audit guest RSVP friction](bc-15c4b54b-ba6e-53d9-8d19-1811aa5252bb)
+- [Audit host UX friction](bc-1181c948-ad46-5ff3-8de3-3e9d1ad6f7b3)
+
 ---
 
 ## How to use this doc
@@ -18,11 +23,11 @@ PR context: https://github.com/Saiankitpanda/inviteo/pull/1 (CI quality ✅)
 
 | # | Topic | Why it matters |
 |---|---|---|
-| A | **Create-event form is too long** | `/app/events/new` is ~1300 lines / many cards. Hosts must scroll past theme, fonts, effects, venue, guide, music, cost, privacy, questionnaires before publish. Feels heavy for a “under 3 minutes” claim. |
-| B | **Manage-event is a mega-page** | `/app/events/[id]` is ~2260 lines with 5 tabs packed into one file. Overview / Guests / Invite / Space / Reminders compete; mobile tab strip will feel crowded. |
-| C | **Guest invite page is dense** | `/i/[token]` stacks hero, guide, host, reminder, RSVP, comments, playlist, album. First viewport clarity for RSVP is easy to lose. |
-| D | **Homepage story vs product UI** | Marketing iMessage demo is polished; once inside `/app` the visual language becomes denser cards, tables, and alerts — brand continuity break. |
-| E | **Feature completeness vs polish** | Many features exist (co-host link, reminders, contacts, effects) but several are partially wired or use `alert()` instead of inline feedback. |
+| A | **Create-event form is too long** | `/app/events/new` is ~1300 lines / many cards. Hosts scroll past theme, fonts, effects, venue, guide, music, cost, privacy, questionnaires before publish. Undercuts “under 3 minutes.” |
+| B | **Manage-event is a mega-page** | `/app/events/[id]` ~2260 lines, 5 tabs. Mobile tab strip crowded; Overview / Guests / Invite / Space / Reminders compete. |
+| C | **Guest invite first viewport** | Dual heroes + long stack bury RSVP; no sticky mobile CTA (spec expects one). Dual confirm paths (dial + Submit) confuse. |
+| D | **Homepage story vs product UI** | Marketing iMessage demo is polished; `/app` becomes dense cards, tables, and `alert()`s. |
+| E | **Features look live but aren’t** | Co-host link, reminder worker, Event Room for guests, performers/payment fields — several are incomplete or silently dropped. |
 
 ---
 
@@ -30,94 +35,111 @@ PR context: https://github.com/Saiankitpanda/inviteo/pull/1 (CI quality ✅)
 
 | Severity | Location | Issue |
 |---|---|---|
-| **Critical** | Manage → Reminders deliver | UI sends `PATCH` + `{ reminderId }`; API only has `POST` `{ action: 'deliver_now', jobId }`. Response also mismatches (`dispatchedTo` vs `deliveryCount`). **Execute Delivery Worker is a dead button.** |
-| **Critical** | Co-host invite link | Mint works, but invitee cannot accept: no UI reads `cohostInvite`, accept `POST` is owner-gated, invitee can’t load manage page, accept leaves `userId: null`. |
-| **Medium** | Reminder “push” / delivery | No web-push/FCM wiring; `deliver_now` only flips status — no real email/push send. |
-| **Medium** | Duplicate app trees | `apps/web/app/**` (active) vs `apps/web/src/**` (legacy; `/api/invites` vs `/api/invitations`). Footgun for wrong imports. |
-| **Medium** | Dashboard “upcoming” filter | Past published events can still appear under Upcoming (past vs upcoming overlap). |
-| **Medium** | Guest `PATCH` gaps | Contact/notes/paid only — no host status/plusOnes correction; email change doesn’t migrate doc id → duplicate risk. |
-| **Low** | Many `alert()` / `confirm()` calls (~39 in app routes) | Blocks UI; inconsistent with the design system. |
+| **Critical** | Manage → Reminders deliver | UI `PATCH` + `{ reminderId }` vs API `POST` `{ action: 'deliver_now', jobId }`; response shape also wrong. Dead button. |
+| **Critical** | Co-host invite link | Mint works; invitee cannot accept (no UI, owner-gated POST, no manage access, `userId: null`). |
+| **Critical** | Password-locked invites | Locked payload still returns `invitation.id`; comments/links/photos/room APIs ungated → unlock can be bypassed. |
+| **Critical** | Online hide-until-RSVP | Client ignores `revealedOnlineUrl` — meeting link often never appears after confirm. |
+| **High** | Maps + hide-until-RSVP | `mapsUrl` built from real address even when address is stripped — venue leak. |
+| **High** | Manage missing event | `if (loading \|\| !event)` never exits spinner on 404/401 — infinite loading. |
+| **High** | Create performers / payment | Collected in form but stripped by Zod/API — never persisted. |
+| **High** | Guest RSVP persistence | Confirmed state is memory-only; refresh loses confirmation and re-hides address. |
+| **High** | `.ics` export | Omits `DTEND`/`DURATION` — broken/zero-length events in many calendars. |
+| **High** | Dashboard Upcoming | All non-draft/non-archived events; past published stay in Upcoming. |
+| **Medium** | Guest cancel RSVP | “Cancel” POSTs `declined` instead of DELETE — cancel ≈ decline. |
+| **Medium** | Local draft save | Omits theme/cover/RSVP/password/questionnaire fields. |
+| **Medium** | Empty start date on publish | Silently defaults to +7 days with no warning. |
+| **Medium** | Invite font scale | Writes `documentElement.fontSize` + localStorage — leaks site-wide after leave. |
+| **Medium** | Guest `PATCH` gaps | No host status/plusOnes correction; email change doesn’t migrate doc id. |
+| **Medium** | Reminder push / delivery | No FCM/web-push; `deliver_now` only flips status. |
+| **Medium** | Duplicate `apps/web/src` tree | Legacy `/api/invites` vs active `/api/invitations`. |
+| **Low** | ~39 `alert()` / `confirm()` in app routes | Hostile on mobile; not design-system aligned. |
 
 ---
 
-## Security / auth gaps (from API audit)
-
-> Source: [Audit API and tech debt](bc-b44c01dc-0cb8-5258-af81-97da6bb3c57a). Decide if these are P0 before layout polish / any public pilot.
+## Security / auth gaps
 
 | Severity | Location | Issue |
 |---|---|---|
-| **High** | `/api/notifications` + Navbar | No `verifyCaller`; any client can pass `?userId=` and read that host’s activity feed. |
-| **High** | announcements / polls / links APIs | Missing `requireEventRole` on several paths — unauthenticated Space read/write by `eventId`. |
-| **High** | `/api/users/upsert` | Accepts arbitrary `uid` via Admin SDK — spoof/overwrite profiles. |
-| **High** | Invite RSVP `DELETE` | Token + any `guestId` can delete that guest with no guest-session proof. |
-| **High** | Invitation tokens | Stored/returned in plaintext; master spec prefers hashed tokens. |
-| **Medium** | Reminder DELETE / deliver | `jobId` not verified against `eventId`. |
-| **Medium** | Public invite projection | May expose `hostEmail` / `hostPhone` to anyone with the link. |
-| **Medium** | Demo auth fallback | Missing Bearer can resolve to `demo-host-1` when demo flags are on — dangerous if flags leak to deploy. |
+| **High** | `/api/notifications` | No `verifyCaller`; scrape any `userId` feed. |
+| **High** | announcements / polls / links | Missing `requireEventRole` on several paths. |
+| **High** | `/api/users/upsert` | Arbitrary `uid` via Admin SDK. |
+| **High** | Invite RSVP `DELETE` | Token + any `guestId` deletes guest. |
+| **High** | Invitation tokens | Plaintext store/return; spec prefers hashes. |
+| **High** | Locked invite secondary APIs | Comments/links/photos/room not unlock-gated. |
+| **Medium** | Reminder jobId | Not bound to `eventId` on delete/deliver. |
+| **Medium** | Public projection | May expose `hostEmail` / `hostPhone`. |
+| **Medium** | Demo auth fallback | Missing Bearer → `demo-host-1` if flags on in deploy. |
+| **Medium** | Host routes unauthenticated | Dashboard/create have no sign-in gate; late 401 only. |
 
 ---
 
-## UX friction & inconvenience (by surface)
+## UX friction by surface
 
 ### Homepage `/`
-- Three CTAs (Create / Sample / Templates) compete; Sample may confuse first-time hosts.
-- iMessage demo is illustrative only — no bridge CTA into “create this invite”.
-- Theme gallery still separate from create flow (jump to `/app/templates` then again to create).
+- Three CTAs dilute primary Create.
+- How-it-works step 3 → `/app` dumps logged-out users into empty/failing dashboard.
+- Brand weaker in hero than nav (per brand-first guideline).
 
 ### Login `/login`
-- Demo / Google / phone paths can feel unclear about what is real vs local.
-- Failure modes historically needed special-case copy when Google provider not enabled.
+- Ignores AuthContext loading → flash of sign-in when already signed in.
+- Demo vs real Google/phone clarity; OTP inputs missing `inputMode`.
 
 ### Dashboard `/app`
-- Grid of 3D cards is visually nice but **hard to scan** name/status/RSVP counts vs a list view.
-- Tabs (Upcoming / Drafts / Past / Archived) + search on one row — tight on 320–390px.
-- Ad banner at bottom may feel out of place while product is still free/pilot.
+- Fetch failure looks like empty state.
+- Cards omit cover images (unlike homepage/create).
+- Tabs + search cramped at 320–390px.
+- Navbar “My Events” + GlassDock “Events” duplicate; Calendar dock-only.
 
 ### Create `/app/events/new`
-- **Everything on one page** — Theme Studio + details + guest guide + decorations + privacy + live preview.
-- Visual effect tiles animate (good) but picker + live preview + sticky preview can overwhelm mobile.
-- Local draft vs account save still uses `alert()` when title missing.
-- Decorations / Drive / questionnaires feel like “advanced” but sit in the main path.
-- Category typing when picking themes can mismatch `EventCategory` vs theme category strings.
+- No stepper / progressive disclosure.
+- Dual sticky previews (3D + full card) redundant on short screens.
+- Suggestion dropdowns lack outside-click/Escape dismiss.
+- Theme category vs event `category` drift.
+- AI Studio Assistant documented historically but absent from UI.
 
 ### Manage `/app/events/[id]`
-- Guest table is wide (many columns) → horizontal scroll on mobile; edit form appears only after Pencil.
-- Invite tab mixes link copy, contacts, WhatsApp, co-host promote — jobs overlap with Overview co-host card.
-- Space tab: announcements, polls, music, Drive, photos, comments — **six jobs in one tab**.
-- Reminder UI promises email + web notification; delivery is still “local worker” / queued, not real mail.
-- Host feedback is mostly `alert()` success/error.
+- No top-level Publish for drafts (buried in Edit).
+- Guest filters omit Pending.
+- Reminder “Deterministic Local Worker” is eng jargon.
+- Edit CTA uses Eye icon.
+- Space: announcements/polls/music/Drive/photos/comments — six jobs.
+- Wide guest table → horizontal scroll on mobile.
 
 ### Guest invite `/i/[token]`
-- Long scroll before / after RSVP; comments and collaboration can distract from primary RSVP.
-- Directional RSVP is distinctive but may need clearer affordance for first-time guests.
-- Password unlock / restricted flows add friction if copy isn’t crystal clear.
-- Calendar (.ics + Google) exists — good; make sure it’s near confirmation, not buried.
+- **Dual hero** (`InviteCardRenderer` + Premium Hero) duplicates title/date/location.
+- **No sticky mobile RSVP CTA** (spec gap).
+- **Dual confirm** (dial Down + bottom Submit); dial can fire before details filled.
+- Event Room shown to anonymous guests but POST needs auth — dead-end CTA.
+- Calendar CTAs gated on `themeConfig.themeId`; missing until after confirm sometimes.
+- Comments name/message row crushes at ~320–390px.
+- Directional dial: <380px stack order breaks mental model; 34px arrow targets.
+- Incomplete guest UI for `registryUrl` / `rsvpDeadline` / `requireApproval`.
+- QR labeled “Event Entry Pass” but encodes invite URL only.
+- Sample RSVP oversells (no name validation / calendar / comments parity).
 
-### Templates / Theme Studio
-- Templates page + create Theme Studio overlap conceptually.
-- “Curated Themes” vs old “20+” messaging cleaned, but inventory still large for first choice.
+### Nav / dock / chrome
+- GlassDock 6 items + labels tight at 390px; competes with `pb-28` footer.
+- Notification panel `w-80` can overflow on 320px; missing `aria-expanded`.
 
 ---
 
 ## Accessibility & mobile layout risks
-- Wide guest table and dense form grids below 390px.
-- `alert()` / native dialogs are poor for screen readers and in-app continuity.
-- Motion effects on invite cards need continued `prefers-reduced-motion` respect (mostly present).
-- Sticky / floating CTAs (FAB history, sticky preview) can collide with mobile browser chrome.
-- Touch targets generally aim for 44px but not audited uniformly on manage tabs.
+- Sticky RSVP missing; long guest page under mobile chrome.
+- Dial keyboard handler on non-focusable group; arrow targets < 44px.
+- Invite modals lack Escape / focus trap / consistent `role="dialog"`.
+- `alert()` / native dialogs poor for screen readers.
+- Motion mostly respects `prefers-reduced-motion` — keep that in redesigns.
 
 ---
 
 ## Suggested discussion agenda (next session)
 
-1. **Primary journeys to redesign first?**  
-   Recommend: Create (A) → Guest RSVP first viewport (C) → Manage Guests/Invite (B).
-2. **Create flow shape:** wizard steps vs single scroll with progressive disclosure?
-3. **Manage IA:** keep tabs but slim each; or split routes (`/guests`, `/space`, `/reminders`)?
-4. **Guest page:** what belongs above the fold (brand, date, RSVP only)?
-5. **Ship blockers before layout work:** reminder deliver contract; co-host accept end-to-end.
-6. **Security P0 before any public pilot?** notifications auth, Space route auth, users/upsert, RSVP DELETE.
-7. **Visual system:** keep current Amethyst product chrome, or align `/app` closer to homepage/marketing?
+1. **P0 order:** security+guest privacy (locked invites, maps leak) vs layout first?
+2. **Create shape:** wizard steps vs single scroll with progressive disclosure?
+3. **Guest first viewport:** brand + date + one RSVP only? Sticky CTA?
+4. **Manage IA:** slim tabs vs split routes (`/guests`, `/space`, `/reminders`)?
+5. **Ship blockers:** reminder deliver, co-host accept, performers persist, infinite loading.
+6. **Visual system:** keep Amethyst product chrome or align `/app` to homepage?
 
 ---
 
@@ -125,13 +147,13 @@ PR context: https://github.com/Saiankitpanda/inviteo/pull/1 (CI quality ✅)
 
 | Bucket | Scope | Depends on discussion |
 |---|---|---|
-| P0 bugs | Reminder deliver API/UI contract; co-host invite accept | No |
-| P0 security | Auth on notifications / Space writes / upsert; RSVP DELETE proof; demo-auth guard | Pilot readiness |
-| P1 create IA | Stepper or collapsible sections; essentials first | Topic A |
-| P1 guest first viewport | RSVP clarity; comments/album below fold | Topic C |
-| P2 manage IA | Slim tabs / routes; replace alerts with toasts | Topic B |
-| P2 feedback system | Shared toast/inline error component | Cross-cutting |
-| P3 cleanup | Remove or quarantine `apps/web/src` dead tree; token hashing | Tech debt |
+| P0 bugs | Reminder deliver; co-host accept; manage infinite load; performers/payment persist; upcoming filter; ICS DTEND; online reveal | No |
+| P0 security / privacy | Unlock gating; maps leak; notifications/Space/upsert auth; RSVP DELETE; demo-auth guard | Pilot readiness |
+| P1 guest RSVP IA | Single hero; sticky CTA; one confirm path; session restore; calendar always available | Topic C |
+| P1 create IA | Stepper / essentials-first; warn on missing date; complete local draft | Topic A |
+| P2 manage IA | Slim tabs/routes; toast feedback; draft Publish; Pending filter | Topic B |
+| P2 feedback system | Shared toast/inline errors; remove `alert()` | Cross-cutting |
+| P3 cleanup | Quarantine `apps/web/src`; token hashing; Room auth UX; sample parity | Tech debt |
 
 ---
 
