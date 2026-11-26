@@ -16,6 +16,8 @@ interface EventPreview3DProps {
   textColor?: string;
   hostName?: string;
   metaText?: string;
+  /** Marketing feature variant: use a numbered step badge instead of an event date. */
+  featureStep?: number;
 }
 
 export function EventPreview3D({
@@ -28,7 +30,9 @@ export function EventPreview3D({
   textColor = '#ffffff',
   hostName,
   metaText,
+  featureStep,
 }: EventPreview3DProps) {
+  const isFeature = featureStep !== undefined;
   const parsed = startAt ? new Date(startAt) : null;
   const month =
     parsed && !isNaN(parsed.getTime())
@@ -39,7 +43,7 @@ export function EventPreview3D({
 
   return (
     <div
-      className={styles.previewShell}
+      className={isFeature ? `${styles.previewShell} ${styles.featureShell}` : styles.previewShell}
       style={
         {
           '--event-card-bg': accentColor,
@@ -47,15 +51,17 @@ export function EventPreview3D({
         } as React.CSSProperties
       }
     >
-      <div className={styles.previewCard}>
+      <div className={isFeature ? `${styles.previewCard} ${styles.featureCard}` : styles.previewCard}>
         <div className={styles.previewDate} aria-hidden="true">
-          <span className={styles.month}>{month}</span>
-          <span className={styles.day}>{day}</span>
+          <span className={styles.month}>{isFeature ? 'STEP' : month}</span>
+          <span className={styles.day}>{isFeature ? String(featureStep).padStart(2, '0') : day}</span>
         </div>
         <div className={styles.previewContent}>
-          <span className={styles.previewTitle} title={title}>
-            {title || 'Untitled Event'}
-          </span>
+          {isFeature ? (
+            <h3 className={styles.previewTitle}>{featureStep}. {title}</h3>
+          ) : (
+            <span className={styles.previewTitle} title={title}>{title || 'Untitled Event'}</span>
+          )}
           <p className={styles.previewDescription}>
             {description || metaText || 'Tap to view event details and RSVP.'}
           </p>

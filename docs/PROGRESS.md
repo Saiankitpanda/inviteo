@@ -96,3 +96,6 @@ The other agent session has been editing this same tree in parallel (AGENTS.md f
 - **Playwright (live emulators):** builder decorations + cost publish; projection (emoji/sticker/cost/host); RSVP UPI + +1 names; guest list (row, +1 names, UPI, ₹cost, Mark paid → ✓ Paid); invite-out contact with WhatsApp link data; Hindi; mobile; confetti canvas on RSVP; font-scale root change.
 - **Typecheck:** 109 errors at check time (the concurrent session is actively reducing the pre-existing baseline), zero new errors from this batch.
 - **Dev-server repair:** stale `.next` chunk 404s after the concurrent restarts were fixed by a clean rebuild (`.next` removed, server restarted).
+
+## Owner-directed homepage 3D feature-card refinement (2026-11-26)
+Scope: apps/web/app/page.tsx, EventPreview3D.tsx and scoped CSS; preserve upper curated theme previews and all other routes. Risks: long marketing copy and 3D projected card edges on narrow viewports; address with full-copy feature variant and single-column mobile layout. Test plan: inspect three feature links and step badges, run lint/typecheck/unit/build, and check 320/390/768/1440px hover/focus/reduced motion on a local server. Full execution blocked by unavailable authenticated clone/dependencies; source review only. No deployment.

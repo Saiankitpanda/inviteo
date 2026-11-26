@@ -27,3 +27,8 @@
 - **V4 Compact 3D Cards & Multi-Viewport Playwright QA (`320px`, `390px`, `768px`, `1440px`)**: `0px` horizontal overflow and zero runtime JS errors across `/dev/gallery`, `/`, and `/app/events/new`.
 
 > **Note**: Browser was not launched per owner instruction ("I will say open then do else do not"). Live Firestore integration tests (`integration.test.ts`) require starting the Firebase Emulator Suite (`npm run emulators`).
+
+## Homepage feature-card refinement — 2026-11-26
+- Scope: the lower three homepage feature cards now reuse EventPreview3D via an optional featureStep variant. The four curated previews and other component behavior are unchanged.
+- Full marketing descriptions, step badges, existing real routes, responsive layout and 44px feature CTA targets; no asset or backend changes.
+- Verification: source-level checks and route inspection performed. Full lint/typecheck/Vitest/build and browser viewport screenshots remain unverified: authenticated Git clone was unavailable in this environment, so project dependencies could not be installed or run. Do not treat earlier V4 results as verification of this change. No deployment requested.

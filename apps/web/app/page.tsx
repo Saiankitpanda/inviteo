@@ -3,10 +3,9 @@
 import React from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { HomeDemoAnimation } from '@/components/HomeDemoAnimation';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
-import { Sparkles, Calendar, Users, ArrowRight } from 'lucide-react';
+import { Sparkles, ArrowRight } from 'lucide-react';
 
 export default function HomePage() {
   return (
@@ -78,79 +77,36 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* How it Works / Core Pillars with Rich Visual Artwork */}
-      <section className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="p-0 overflow-hidden text-center flex flex-col">
-          <div className="relative h-32 w-full overflow-hidden">
-            <img
-              src="/assets/covers/birthday.svg"
-              alt="Design and publish invitations"
-              className="w-full h-full object-cover"
-            />
-            <img
-              src="/assets/stickers/sparkle.svg"
-              alt=""
-              className="absolute top-3 right-3 w-8 h-8 drop-shadow"
-            />
-          </div>
-          <div className="p-6 space-y-2.5">
-            <div className="w-10 h-10 bg-primary/10 text-primary rounded-2xl flex items-center justify-center mx-auto -mt-11 relative z-10 border border-border bg-surface shadow">
-              <Calendar className="w-5 h-5" />
-            </div>
-            <h3 className="text-lg font-bold font-serif text-foreground">1. Design &amp; Publish</h3>
-            <p className="text-xs text-muted leading-relaxed">
-              Choose from 20 themes, customize fonts and covers, and generate an opaque, shareable invitation link.
-            </p>
-          </div>
-        </Card>
-
-        <Card className="p-0 overflow-hidden text-center flex flex-col">
-          <div className="relative h-32 w-full overflow-hidden">
-            <img
-              src="/assets/covers/festival.svg"
-              alt="Frictionless guest RSVP"
-              className="w-full h-full object-cover"
-            />
-            <img
-              src="/assets/stickers/partyhat.svg"
-              alt=""
-              className="absolute top-3 right-3 w-8 h-8 drop-shadow"
-            />
-          </div>
-          <div className="p-6 space-y-2.5">
-            <div className="w-10 h-10 bg-primary/10 text-primary rounded-2xl flex items-center justify-center mx-auto -mt-11 relative z-10 border border-border bg-surface shadow">
-              <Users className="w-5 h-5" />
-            </div>
-            <h3 className="text-lg font-bold font-serif text-foreground">2. Frictionless RSVP</h3>
-            <p className="text-xs text-muted leading-relaxed">
-              Guests respond in seconds using the tactile Directional RSVP dial — no app install required.
-            </p>
-          </div>
-        </Card>
-
-        <Card className="p-0 overflow-hidden text-center flex flex-col">
-          <div className="relative h-32 w-full overflow-hidden">
-            <img
-              src="/assets/covers/house-party.svg"
-              alt="Live collaborative event space"
-              className="w-full h-full object-cover"
-            />
-            <img
-              src="/assets/stickers/note.svg"
-              alt=""
-              className="absolute top-3 right-3 w-8 h-8 drop-shadow"
-            />
-          </div>
-          <div className="p-6 space-y-2.5">
-            <div className="w-10 h-10 bg-primary/10 text-primary rounded-2xl flex items-center justify-center mx-auto -mt-11 relative z-10 border border-border bg-surface shadow">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <h3 className="text-lg font-bold font-serif text-foreground">3. Live Event Space</h3>
-            <p className="text-xs text-muted leading-relaxed">
-              Share Spotify playlists, run polls, reveal directions after RSVP, and collect memories in Google Drive.
-            </p>
-          </div>
-        </Card>
+      {/* How it Works — reuse the compact 3D invitation design */}
+      <section aria-label="How Inviteo works" className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-8 justify-items-center">
+        {[
+          {
+            step: 1,
+            title: 'Design & Publish',
+            description: 'Choose from 20 themes, customize fonts and covers, and generate an opaque, shareable invitation link.',
+            accentColor: '#6d28d9',
+            href: '/app/events/new',
+            actionLabel: 'Create an invite',
+          },
+          {
+            step: 2,
+            title: 'Frictionless RSVP',
+            description: 'Guests respond in seconds using the tactile Directional RSVP dial — no app install required.',
+            accentColor: '#9a3412',
+            href: '/sample#sample-rsvp',
+            actionLabel: 'Try RSVP',
+          },
+          {
+            step: 3,
+            title: 'Live Event Space',
+            description: 'Share Spotify playlists, run polls, reveal directions after RSVP, and collect memories in Google Drive.',
+            accentColor: '#3730a3',
+            href: '/app',
+            actionLabel: 'Open workspace',
+          },
+        ].map(({ step, ...feature }) => (
+          <EventPreview3D key={step} featureStep={step} {...feature} />
+        ))}
       </section>
     </div>
   );

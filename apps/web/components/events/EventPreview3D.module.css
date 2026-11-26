@@ -146,3 +146,36 @@
     transform: none;
   }
 }
+
+/* Only the homepage feature variant: retain the same 3D layers without truncating marketing copy. */
+.featureShell {
+  max-width: 260px;
+  min-width: 0;
+}
+.featureCard .previewContent {
+  min-height: 205px;
+  display: flex;
+  flex-direction: column;
+}
+.featureCard .previewTitle,
+.featureCard .previewDescription {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  overflow-wrap: anywhere;
+}
+.featureCard .previewDescription {
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 1;
+  margin-bottom: 16px;
+}
+.featureCard .previewAction {
+  align-self: flex-start;
+  margin-top: auto;
+  min-height: 44px;
+}
+@media (max-width: 480px) {
+  .featureShell { max-width: 240px; padding: 14px; }
+  .featureCard .previewContent { min-height: 0; }
+}
