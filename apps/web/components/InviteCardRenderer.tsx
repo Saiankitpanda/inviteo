@@ -88,46 +88,34 @@ export function InviteCardRenderer({
           ['--invite-on-primary' as string]: theme.colors.onPrimary,
         }}
       >
-      {/* Ambient Background Effect Layer */}
+      {/* Ambient Background Effect Layer — eye-catching, motion-safe */}
       {effect === 'aurora' && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-45 motion-reduce:hidden"
-          style={{
-            background: `radial-gradient(circle at 18% 15%, ${primary}55, transparent 55%), radial-gradient(circle at 82% 80%, ${primary}33, transparent 50%)`,
-          }}
-        />
+        <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`}>
+          <span className={styles.auroraBlob} style={{ backgroundColor: primary, top: '-8%', left: '-6%' }} />
+          <span className={styles.auroraBlob} style={{ backgroundColor: primary, bottom: '-12%', right: '-10%' }} />
+        </div>
       )}
       {effect === 'orbs' && (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden motion-reduce:hidden">
-          <div
-            className="absolute -top-12 -right-12 w-48 h-48 rounded-full blur-3xl opacity-35 animate-pulse"
-            style={{ backgroundColor: primary }}
-          />
-          <div
-            className="absolute -bottom-16 -left-10 w-56 h-56 rounded-full blur-3xl opacity-25"
-            style={{ backgroundColor: primary }}
-          />
+        <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`}>
+          <span className={styles.orb} style={{ backgroundColor: primary, width: 180, height: 180, top: -40, right: -30 }} />
+          <span className={styles.orb} style={{ backgroundColor: primary, width: 220, height: 220, bottom: -50, left: -40 }} />
         </div>
       )}
       {effect === 'starfield' && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-40 motion-reduce:hidden"
-          style={{
-            backgroundImage: `radial-gradient(${theme.colors.text} 1px, transparent 1px)`,
-            backgroundSize: '26px 26px',
-          }}
-        />
+        <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`} style={{ color: theme.colors.text }}>
+          {[12, 28, 44, 61, 73, 19, 36, 82, 55, 8].map((left, i) => (
+            <span
+              key={i}
+              className={styles.starSpeck}
+              style={{ left: `${left}%`, top: `${(i * 17) % 90}%`, animationDelay: `${i * 0.22}s` }}
+            />
+          ))}
+        </div>
       )}
       {effect === 'shimmer' && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-25 motion-reduce:hidden"
-          style={{
-            background: `linear-gradient(125deg, transparent 20%, ${primary}44 50%, transparent 80%)`,
-          }}
-        />
+        <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`}>
+          <span className={styles.shimmerSweep} />
+        </div>
       )}
       {effect === 'grain' && (
         <div

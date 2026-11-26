@@ -143,6 +143,17 @@ export async function PATCH(
     const update: Record<string, unknown> = { updatedAt: new Date().toISOString() };
     if (typeof body.paid === 'boolean') update.paid = body.paid;
     if (typeof body.upiId === 'string') update.upiId = body.upiId.slice(0, 80);
+    if (typeof body.displayName === 'string' && body.displayName.trim()) {
+      update.displayName = body.displayName.trim().slice(0, 120);
+    }
+    if (typeof body.email === 'string') update.email = body.email.trim().slice(0, 160) || null;
+    if (typeof body.phoneNumber === 'string') {
+      update.phoneNumber = body.phoneNumber.trim().slice(0, 40) || null;
+    }
+    if (typeof body.notes === 'string') update.notes = body.notes.trim().slice(0, 500);
+    if (typeof body.dietaryPreferences === 'string') {
+      update.dietaryPreferences = body.dietaryPreferences.trim().slice(0, 200);
+    }
 
     await ref.update(update);
     const after = await ref.get();

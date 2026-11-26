@@ -40,3 +40,10 @@
 ## Transparent edge conversation — 2026-11-26
 - Replaced enclosed HomeDemoAnimation panel with transparent responsive grid surrounding the same shared 3D invitation; added three natural scenes and scroll/visibility pause logic. Docs updated; no changes to backend or other components.
 - Source-level review only. Full lint/typecheck/Vitest/build and viewport/browser verification pending authenticated local checkout and dependencies. No deployment.
+
+## Platform feature polish — 2026-11-26
+- Homepage: Apple iMessage-style vertical chat demo (add person → send invite link with 3D card), removed “20+ Themes” marketing, added under-3-minutes create cue, theme cards use cover images.
+- Event builder: regrouped details/guide fields, visual font + animated effect pickers, custom cover drives live 3D preview; removed duplicate Theme Studio block.
+- Host tools: edit guest details from contacts, co-host invite-via-link, multi-channel reminders (email + web notification + push) with Google Calendar quick-add, guest comments on host Space tab, cross-platform share actions.
+- Invite cards: motion-safe moving aurora/orbs/starfield/shimmer effects.
+- Verification: `tsc --noEmit`, `npm run lint` (pre-existing warnings only), Vitest 18/18, `npm run build`.

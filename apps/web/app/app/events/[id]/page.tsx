@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } from '@inviteo/domain';
-import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
+import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl, buildGoogleCalendarUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
 import {
   Calendar,
@@ -35,6 +35,8 @@ import {
   Contact,
   CreditCard,
   Video,
+  Pencil,
+  Link2,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { PhotoDoc } from '@/app/api/events/[eventId]/photos/route';
@@ -95,8 +97,23 @@ export default function ManageEventPage() {
   const [uploading, setUploading] = useState(false);
   const [reminderSubject, setReminderSubject] = useState('');
   const [reminderMessage, setReminderMessage] = useState('');
-  const [reminderChannel, setReminderChannel] = useState<'email' | 'in_app'>('email');
+  const [reminderChannels, setReminderChannels] = useState<{ email: boolean; in_app: boolean; push: boolean }>({
+    email: true,
+    in_app: true,
+    push: false,
+  });
   const [reminderAudience, setReminderAudience] = useState<'all' | 'going' | 'maybe' | 'pending'>('all');
+  const [editingGuestId, setEditingGuestId] = useState<string | null>(null);
+  const [editGuestForm, setEditGuestForm] = useState({
+    displayName: '',
+    email: '',
+    phoneNumber: '',
+    notes: '',
+    dietaryPreferences: '',
+  });
+  const [cohostInviteLink, setCohostInviteLink] = useState('');
+  const [cohostLinkCopied, setCohostLinkCopied] = useState(false);
+  const [hostComments, setHostComments] = useState<any[]>([]);
 
   // Google Drive Album link & on-demand help
   const [driveAlbumUrl, setDriveAlbumUrl] = useState('');
@@ -177,6 +194,24 @@ export default function ManageEventPage() {
       loadData();
     }
   }, [id]);
+
+  useEffect(() => {
+    const token = event?.invitationToken;
+    if (!token) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/invitations/${token}/comments`);
+        const data = await res.json();
+        if (!cancelled && data.success) setHostComments(data.comments || []);
+      } catch {
+        // comments are optional for host overview
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [event?.invitationToken]);
 
   // Auto-draft reminder
   useEffect(() => {
@@ -315,6 +350,11 @@ export default function ManageEventPage() {
   const handleCreateReminder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reminderSubject || !reminderMessage) return;
+    const channels = (['email', 'in_app', 'push'] as const).filter((c) => reminderChannels[c]);
+    if (channels.length === 0) {
+      alert('Pick at least one reminder channel (email, web notification, or push).');
+      return;
+    }
     try {
       const res = await authFetch(`/api/events/${id}/reminders`, {
         method: 'POST',
@@ -322,19 +362,76 @@ export default function ManageEventPage() {
         body: JSON.stringify({
           subject: reminderSubject,
           message: reminderMessage,
-          channel: reminderChannel,
+          channel: channels[0],
+          channels,
           audience: reminderAudience,
+          scheduledAt: new Date().toISOString(),
           scheduledFor: new Date().toISOString(),
         }),
       });
       const data = await res.json();
       if (data.success) {
-        setReminders([data.reminder, ...reminders]);
+        const created = Array.isArray(data.reminders) ? data.reminders : [data.reminder];
+        setReminders([...created, ...reminders]);
         setReminderSubject('');
         setReminderMessage('');
       }
     } catch (e) {
       console.error('Failed to create reminder:', e);
+    }
+  };
+
+  const beginEditGuest = (guest: GuestRecord) => {
+    setEditingGuestId(guest.id);
+    setEditGuestForm({
+      displayName: guest.displayName || '',
+      email: guest.email || '',
+      phoneNumber: guest.phoneNumber || '',
+      notes: guest.notes || '',
+      dietaryPreferences: guest.dietaryPreferences || '',
+    });
+  };
+
+  const handleSaveGuestEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingGuestId || !editGuestForm.displayName.trim()) return;
+    try {
+      const res = await authFetch(`/api/events/${id}/guests`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guestId: editingGuestId, ...editGuestForm }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setGuests(guests.map((g) => (g.id === editingGuestId ? (data.guest as GuestRecord) : g)));
+        setEditingGuestId(null);
+      } else {
+        alert(data.error || 'Could not update guest');
+      }
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleCreateCohostInviteLink = async () => {
+    try {
+      const res = await authFetch(`/api/events/${id}/members`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create_invite_link' }),
+      });
+      const data = await res.json();
+      if (data.success && data.invite?.token) {
+        const link = `${window.location.origin}/app/events/${id}?tab=overview&cohostInvite=${data.invite.token}`;
+        setCohostInviteLink(link);
+        await navigator.clipboard.writeText(link);
+        setCohostLinkCopied(true);
+        setTimeout(() => setCohostLinkCopied(false), 1800);
+      } else {
+        alert(data.error || 'Could not create co-host link');
+      }
+    } catch (err: any) {
+      alert(err.message);
     }
   };
 
@@ -1128,12 +1225,23 @@ export default function ManageEventPage() {
                 <Users className="w-4 h-4 text-primary" />
                 {dict.space.cohostTitle}
               </h2>
-              <Button variant="outline" size="sm" type="button" onClick={handlePickCohostFromDevice}>
-                <Contact className="w-3.5 h-3.5 text-primary" />
-                {dict.space.cohostPickBtn}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" type="button" onClick={handleCreateCohostInviteLink}>
+                  <Link2 className="w-3.5 h-3.5 text-primary" />
+                  {cohostLinkCopied ? 'Link copied' : 'Invite via link'}
+                </Button>
+                <Button variant="outline" size="sm" type="button" onClick={handlePickCohostFromDevice}>
+                  <Contact className="w-3.5 h-3.5 text-primary" />
+                  {dict.space.cohostPickBtn}
+                </Button>
+              </div>
             </div>
             <p className="text-xs text-muted mb-4">{dict.space.cohostNote}</p>
+            {cohostInviteLink && (
+              <p className="text-[11px] text-muted mb-4 break-all rounded-xl bg-black/5 dark:bg-white/5 p-2">
+                Co-host link: {cohostInviteLink}
+              </p>
+            )}
 
             <form onSubmit={handleAddCohost} className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
               <Input
@@ -1146,7 +1254,6 @@ export default function ManageEventPage() {
                 placeholder={dict.space.cohostPhonePh}
                 value={cohostPhone}
                 onChange={(e) => setCohostPhone(e.target.value)}
-                required
               />
               <Input
                 placeholder={dict.space.cohostEmailPh}
@@ -1311,19 +1418,77 @@ export default function ManageEventPage() {
                         {g.respondedAt ? new Date(g.respondedAt).toLocaleDateString() : '—'}
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <button
-                          onClick={() => handleRemoveGuest(g.id)}
-                          title="Remove guest"
-                          className="p-1.5 rounded-lg text-muted hover:text-declined hover:bg-declined/10 transition-colors"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            onClick={() => beginEditGuest(g)}
+                            title="Edit guest details"
+                            className="p-1.5 rounded-lg text-muted hover:text-primary hover:bg-primary/10 transition-colors"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleRemoveGuest(g.id)}
+                            title="Remove guest"
+                            className="p-1.5 rounded-lg text-muted hover:text-declined hover:bg-declined/10 transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+          )}
+
+          {editingGuestId && (
+            <form
+              onSubmit={handleSaveGuestEdit}
+              className="mt-4 rounded-2xl border border-border bg-black/5 dark:bg-white/5 p-4 space-y-3"
+            >
+              <h3 className="text-sm font-semibold text-foreground">Edit guest details</h3>
+              <p className="text-xs text-muted">
+                Prefill from contacts when inviting, then correct name, phone, email, or notes anytime.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input
+                  label="Name"
+                  value={editGuestForm.displayName}
+                  onChange={(e) => setEditGuestForm({ ...editGuestForm, displayName: e.target.value })}
+                  required
+                />
+                <Input
+                  label="Phone"
+                  value={editGuestForm.phoneNumber}
+                  onChange={(e) => setEditGuestForm({ ...editGuestForm, phoneNumber: e.target.value })}
+                />
+                <Input
+                  label="Email"
+                  type="email"
+                  value={editGuestForm.email}
+                  onChange={(e) => setEditGuestForm({ ...editGuestForm, email: e.target.value })}
+                />
+                <Input
+                  label="Dietary preferences"
+                  value={editGuestForm.dietaryPreferences}
+                  onChange={(e) => setEditGuestForm({ ...editGuestForm, dietaryPreferences: e.target.value })}
+                />
+              </div>
+              <Input
+                label="Notes"
+                value={editGuestForm.notes}
+                onChange={(e) => setEditGuestForm({ ...editGuestForm, notes: e.target.value })}
+              />
+              <div className="flex gap-2">
+                <Button variant="primary" size="sm" type="submit">
+                  Save guest
+                </Button>
+                <Button variant="secondary" size="sm" type="button" onClick={() => setEditingGuestId(null)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
           )}
         </Card>
       )}
@@ -1356,9 +1521,43 @@ export default function ManageEventPage() {
               <Link href={`/i/${event.invitationToken}`} target="_blank">
                 <Button variant="outline" size="sm">
                   <ExternalLink className="w-3.5 h-3.5" />
-                  View Live Invite
+                  Preview &amp; RSVP
                 </Button>
               </Link>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(`You're invited to ${event.title}! RSVP here: ${inviteUrl}`)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Button variant="outline" size="sm" type="button">
+                  WhatsApp
+                </Button>
+              </a>
+              <a
+                href={`mailto:?subject=${encodeURIComponent(`Invitation: ${event.title}`)}&body=${encodeURIComponent(`You're invited!\n\n${inviteUrl}`)}`}
+              >
+                <Button variant="outline" size="sm" type="button">
+                  Email
+                </Button>
+              </a>
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                onClick={async () => {
+                  if (navigator.share) {
+                    await navigator.share({
+                      title: event.title,
+                      text: `You're invited to ${event.title}`,
+                      url: inviteUrl,
+                    });
+                    return;
+                  }
+                  await copyInviteLink();
+                }}
+              >
+                Share…
+              </Button>
             </div>
             <p className="text-[11px] text-muted mb-4 break-all bg-black/5 dark:bg-white/5 p-2 rounded-xl">
               {inviteUrl}
@@ -1520,6 +1719,33 @@ export default function ManageEventPage() {
       {/* TAB 3: COLLABORATIVE EVENT SPACE */}
       {activeTab === 'space' && (
         <>
+          <Card className="mb-6">
+            <h2 className="text-base font-serif font-bold text-foreground mb-2 flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-primary" />
+              Guest comments on your invite
+            </h2>
+            <p className="text-xs text-muted mb-4">
+              Guests can leave notes on the public RSVP page. Recent comments appear here for the host.
+            </p>
+            {hostComments.length === 0 ? (
+              <p className="text-xs text-muted text-center py-4">No comments yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {hostComments.slice(0, 8).map((c) => (
+                  <div key={c.id} className="rounded-xl border border-border px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-foreground">{c.authorName}</p>
+                      <span className="text-[10px] text-muted">
+                        {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : ''}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted mt-1">{c.message}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Announcements */}
             <div className="space-y-4">
@@ -1904,7 +2130,26 @@ export default function ManageEventPage() {
               <Bell className="w-4 h-4 text-primary" />
               Schedule Event Reminder
             </h2>
-            <p className="text-xs text-muted mb-3">{dict.space.reminderAuto}</p>
+            <p className="text-xs text-muted mb-3">
+              Trigger email and web notifications together, then offer Google Calendar for guests who want the date locked in.
+            </p>
+            {event && (
+              <a
+                href={buildGoogleCalendarUrl({
+                  title: event.title,
+                  startAt: event.startAt,
+                  endAt: event.endAt,
+                  details: reminderMessage || event.description || '',
+                  location: event.location?.name || event.location?.address || '',
+                })}
+                target="_blank"
+                rel="noreferrer"
+                className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                Add this event to Google Calendar
+              </a>
+            )}
             <form onSubmit={handleCreateReminder} className="space-y-3">
               <Input
                 label="Subject"
@@ -1934,20 +2179,33 @@ export default function ManageEventPage() {
                 onChange={(e) => setReminderMessage(e.target.value)}
                 required
               />
-              <div className="flex flex-col gap-1.5 text-left">
-                <label htmlFor="reminder-channel" className="text-xs font-semibold text-muted uppercase">
-                  {dict.space.channelLabel}
-                </label>
-                <select
-                  id="reminder-channel"
-                  value={reminderChannel}
-                  onChange={(e) => setReminderChannel(e.target.value as any)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-                >
-                  <option value="email">{dict.space.channelEmail}</option>
-                  <option value="in_app">{dict.space.channelInApp}</option>
-                </select>
-              </div>
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-semibold text-muted uppercase">{dict.space.channelLabel}</legend>
+                <div className="flex flex-wrap gap-3">
+                  {(
+                    [
+                      { key: 'email', label: 'Email' },
+                      { key: 'in_app', label: 'Web notification' },
+                      { key: 'push', label: 'Push (when enabled)' },
+                    ] as const
+                  ).map((opt) => (
+                    <label
+                      key={opt.key}
+                      className="inline-flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={reminderChannels[opt.key]}
+                        onChange={(e) =>
+                          setReminderChannels({ ...reminderChannels, [opt.key]: e.target.checked })
+                        }
+                        className="rounded border-border text-primary focus:ring-primary"
+                      />
+                      {opt.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <Button variant="primary" size="sm" type="submit">
                 Queue Reminder
               </Button>

@@ -16,6 +16,8 @@ interface EventPreview3DProps {
   textColor?: string;
   hostName?: string;
   metaText?: string;
+  /** Optional cover image used as the 3D card surface texture. */
+  coverImage?: string;
   /** Marketing feature variant: use a numbered step badge instead of an event date. */
   featureStep?: number;
   /** Optional custom 2-line corner badge (e.g. "THEME" / "01"). */
@@ -36,6 +38,7 @@ export function EventPreview3D({
   textColor = '#ffffff',
   hostName,
   metaText,
+  coverImage,
   featureStep,
   badgeTop,
   badgeBottom,
@@ -64,7 +67,22 @@ export function EventPreview3D({
         } as React.CSSProperties
       }
     >
-      <div className={isFeature ? `${styles.previewCard} ${styles.featureCard}` : styles.previewCard}>
+      <div
+        className={isFeature ? `${styles.previewCard} ${styles.featureCard}` : styles.previewCard}
+        data-has-cover={coverImage ? 'true' : undefined}
+        style={
+          coverImage
+            ? ({
+                '--event-card-cover': `url(${coverImage})`,
+              } as React.CSSProperties)
+            : undefined
+        }
+      >
+        {coverImage && (
+          <div className={styles.coverPlane} aria-hidden="true">
+            <img src={coverImage} alt="" />
+          </div>
+        )}
         <div className={styles.previewDate} aria-hidden="true">
           <span className={styles.month}>{cornerTop}</span>
           <span className={styles.day}>{cornerBottom}</span>

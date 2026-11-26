@@ -24,7 +24,6 @@ import {
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
 import { ImageCropperModal } from '@/components/ImageCropperModal';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
-import { ThemeStudioSection } from '@/components/themes/ThemeStudioSection';
 
 const TEMPLATES: Array<{ id: string; category: EventCategory; title: string; cover: string }> = [
   { id: 'birthday', category: 'birthday', title: 'Birthday Celebration', cover: '/assets/covers/birthday.svg' },
@@ -432,12 +431,17 @@ export default function NewEventPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Editor (7 columns) */}
         <div className="lg:col-span-7 space-y-6">
-          {/* Theme Studio (20 Themes, Fonts, Effects, Randomizer, Custom Crop) */}
+          {/* Theme Studio — cover drives the live 3D preview */}
           <Card className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-                1. Theme Studio (20 Themes)
-              </h2>
+              <div>
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+                  1. Theme, Cover &amp; Style
+                </h2>
+                <p className="text-xs text-muted mt-1">
+                  Upload a cover for the 3D preview, pick a font, then choose a moving effect that guests will notice.
+                </p>
+              </div>
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
@@ -447,7 +451,7 @@ export default function NewEventPage() {
                   className="min-h-[38px]"
                 >
                   <Crop className="w-3.5 h-3.5 mr-1.5" />
-                  Upload &amp; Crop Cover
+                  Upload Cover
                 </Button>
                 <Button
                   type="button"
@@ -475,7 +479,24 @@ export default function NewEventPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-72 overflow-y-auto pr-1">
+            {customCoverUrl && (
+              <div className="flex items-center gap-3 rounded-2xl border border-border bg-black/5 dark:bg-white/5 p-2.5">
+                <img src={customCoverUrl} alt="Custom cover" className="w-16 h-16 rounded-xl object-cover" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-foreground">Custom cover attached</p>
+                  <p className="text-[11px] text-muted">This image drives the live 3D preview on the right.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCustomCoverUrl('')}
+                  className="text-xs text-declined hover:underline shrink-0"
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-64 overflow-y-auto pr-1">
               {INVITE_THEMES.map((t) => (
                 <button
                   key={t.id}
@@ -514,40 +535,74 @@ export default function NewEventPage() {
               ))}
             </div>
 
-            {/* Font Selector & Background Effect Selector */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/60">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted uppercase tracking-wider">
-                  Typography / Font
-                </label>
-                <select
-                  value={fontId}
-                  onChange={(e) => setFontId(e.target.value as FontOptionId)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-border bg-surface text-foreground text-sm"
-                >
-                  {FONT_OPTIONS.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.label} — {f.sample}
-                    </option>
-                  ))}
-                </select>
+            <div className="space-y-2 pt-2 border-t border-border/60">
+              <label className="text-xs font-semibold text-muted uppercase tracking-wider">
+                Typography — pick a font guests will see
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {FONT_OPTIONS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFontId(f.id)}
+                    className={`rounded-2xl border px-3 py-3 text-left transition-all min-h-[64px] ${
+                      fontId === f.id
+                        ? 'border-primary ring-2 ring-primary/25 bg-primary/5'
+                        : 'border-border hover:border-primary/40 bg-surface/40'
+                    }`}
+                  >
+                    <span className="block text-base font-semibold text-foreground" style={{ fontFamily: f.displayFont }}>
+                      {f.sample}
+                    </span>
+                    <span className="block text-[11px] text-muted mt-1">{f.label}</span>
+                  </button>
+                ))}
               </div>
+            </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted uppercase tracking-wider">
-                  Background Effect
-                </label>
-                <select
-                  value={effectId}
-                  onChange={(e) => setEffectId(e.target.value as BackgroundEffectId)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-border bg-surface text-foreground text-sm"
-                >
-                  {BACKGROUND_EFFECTS.map((ef) => (
-                    <option key={ef.id} value={ef.id}>
-                      {ef.label} — {ef.description}
-                    </option>
-                  ))}
-                </select>
+            <div className="space-y-2 pt-2 border-t border-border/60">
+              <label className="text-xs font-semibold text-muted uppercase tracking-wider">
+                Moving effects — choose one, preview it live, then save
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {BACKGROUND_EFFECTS.map((ef) => (
+                  <button
+                    key={ef.id}
+                    type="button"
+                    onClick={() => setEffectId(ef.id)}
+                    className={`relative overflow-hidden rounded-2xl border px-3 py-3 text-left min-h-[78px] transition-all ${
+                      effectId === ef.id
+                        ? 'border-primary ring-2 ring-primary/25'
+                        : 'border-border hover:border-primary/40'
+                    }`}
+                    style={{ backgroundColor: getThemeById(themeId).colors.canvas }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 opacity-50 motion-reduce:hidden"
+                      style={
+                        ef.id === 'aurora' || ef.id === 'orbs' || ef.id === 'shimmer'
+                          ? {
+                              background: `radial-gradient(circle at 20% 20%, ${accentColor || getThemeById(themeId).colors.primary}66, transparent 55%), radial-gradient(circle at 80% 80%, ${accentColor || getThemeById(themeId).colors.primary}33, transparent 50%)`,
+                              animation: 'pulse 2.8s ease-in-out infinite',
+                            }
+                          : ef.id === 'starfield'
+                            ? {
+                                backgroundImage: `radial-gradient(${getThemeById(themeId).colors.text} 1px, transparent 1px)`,
+                                backgroundSize: '14px 14px',
+                              }
+                            : ef.id === 'grain'
+                              ? {
+                                  backgroundImage: `radial-gradient(${getThemeById(themeId).colors.muted} 0.7px, transparent 0.7px)`,
+                                  backgroundSize: '8px 8px',
+                                }
+                              : undefined
+                      }
+                    />
+                    <span className="relative text-xs font-bold text-foreground">{ef.label}</span>
+                    <span className="relative block text-[11px] text-muted mt-1">{ef.description}</span>
+                  </button>
+                ))}
               </div>
             </div>
           </Card>
@@ -750,16 +805,45 @@ export default function NewEventPage() {
             )}
           </Card>
 
-          {/* Media, Performers & Financial Details */}
+          {/* Guest logistics + optional extras, grouped */}
           <Card className="space-y-4">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              3. Music, Performers & Cost
+              3. Guest Guide &amp; Extras
             </h2>
-
+            <p className="text-xs text-muted -mt-2">
+              Fill the essentials guests need. Music, cost, and stay details stay optional.
+            </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Dress Code"
+                placeholder="e.g. Smart Casual / Traditional Festive"
+                value={dressCode}
+                onChange={(e) => setDressCode(e.target.value)}
+              />
+              <Input
+                label="Food & Drinks"
+                placeholder="e.g. Full Buffet (Veg & Non-Veg), Open Bar"
+                value={foodInfo}
+                onChange={(e) => setFoodInfo(e.target.value)}
+              />
+              <Input
+                label="Parking"
+                placeholder="e.g. Valet available at Main Gate"
+                value={parkingInfo}
+                onChange={(e) => setParkingInfo(e.target.value)}
+              />
+              <Input
+                label="Accommodation"
+                placeholder="e.g. Room block at Taj / Nearby hotels"
+                value={accommodationInfo}
+                onChange={(e) => setAccommodationInfo(e.target.value)}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/60">
               <div>
                 <Input
-                  label="Music / Spotify Playlist Link"
+                  label="Music / Spotify Playlist"
                   placeholder="https://open.spotify.com/playlist/..."
                   value={musicUrl}
                   onChange={(e) => setMusicUrl(e.target.value)}
@@ -772,20 +856,16 @@ export default function NewEventPage() {
                     className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
                   >
                     <Music className="w-3 h-3" />
-                    Test Music / Spotify Link ↗
+                    Test playlist ↗
                   </a>
                 )}
               </div>
-
               <Input
-                label="Performers / Key Activities"
-                placeholder="e.g. DJ Spark, Live Acoustic, Maya"
+                label="Performers / Activities"
+                placeholder="e.g. DJ Spark, Live Acoustic"
                 value={performers}
                 onChange={(e) => setPerformers(e.target.value)}
               />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
                 label="Cost Per Person (optional)"
                 type="number"
@@ -794,45 +874,11 @@ export default function NewEventPage() {
                 value={costPerPerson}
                 onChange={(e) => setCostPerPerson(e.target.value === '' ? '' : Number(e.target.value))}
               />
-
               <Input
-                label="Host UPI / Payment ID (for attendees)"
+                label="Host UPI / Payment ID"
                 placeholder="username@okhdfcbank"
                 value={paymentHandle}
                 onChange={(e) => setPaymentHandle(e.target.value)}
-              />
-            </div>
-          </Card>
-
-          {/* Guest Guide: Dress Code, Food, Parking & Accommodation */}
-          <Card className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              4. Guest Guide (Dress Code, Food, Parking & Stay)
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Dress Code (optional)"
-                placeholder="e.g. Smart Casual / Traditional Festive"
-                value={dressCode}
-                onChange={(e) => setDressCode(e.target.value)}
-              />
-              <Input
-                label="Food & Drinks Situation (optional)"
-                placeholder="e.g. Full Buffet (Veg & Non-Veg), Open Bar"
-                value={foodInfo}
-                onChange={(e) => setFoodInfo(e.target.value)}
-              />
-              <Input
-                label="Parking Info (optional)"
-                placeholder="e.g. Valet available at Main Gate"
-                value={parkingInfo}
-                onChange={(e) => setParkingInfo(e.target.value)}
-              />
-              <Input
-                label="Accommodation (optional)"
-                placeholder="e.g. Room block at Taj / Nearby hotels"
-                value={accommodationInfo}
-                onChange={(e) => setAccommodationInfo(e.target.value)}
               />
             </div>
           </Card>
@@ -1196,7 +1242,7 @@ export default function NewEventPage() {
               </span>
             </div>
 
-            {/* Compact 3D Mini Preview */}
+            {/* Compact 3D Mini Preview — cover image feeds this surface */}
             <div className="mb-4 flex justify-center">
               <EventPreview3D
                 title={title || 'Your Event Title'}
@@ -1206,6 +1252,7 @@ export default function NewEventPage() {
                 actionLabel="3D Card Preview"
                 accentColor={accentColor || getThemeById(themeId).colors.primary}
                 textColor={getThemeById(themeId).colors.onPrimary}
+                coverImage={customCoverUrl || getThemeById(themeId).coverPath}
               />
             </div>
 
@@ -1244,19 +1291,6 @@ export default function NewEventPage() {
             </InviteCardRenderer>
           </div>
         </div>
-      </div>
-
-      {/* Inviteo Theme Studio — 20 Curated 3D Themes inside Create */}
-      <div className="pt-8 border-t border-border/60">
-        <ThemeStudioSection
-          selectedThemeId={themeId}
-          onSelectTheme={(tmpl) => {
-            setThemeId(tmpl.id);
-            setFontId(tmpl.defaultFont);
-            setEffectId(tmpl.defaultEffect);
-            setAccentColor(tmpl.colors.primary);
-          }}
-        />
       </div>
 
       <ImageCropperModal

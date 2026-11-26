@@ -40,7 +40,7 @@ export function ThemeStudioSection({
       <div className="text-center space-y-2">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold">
           <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-          20 Curated Themes
+          Curated Themes
         </div>
         <HeadingTag className="text-3xl font-serif font-bold text-foreground">
           Inviteo Theme Studio

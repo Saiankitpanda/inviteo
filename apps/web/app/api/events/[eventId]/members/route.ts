@@ -49,12 +49,48 @@ export async function POST(
     const authCheck = await requireEventRole(req, eventId, 'owner');
     if (authCheck instanceof NextResponse) return authCheck;
     const body = await req.json();
+
+    // Shareable co-host invite link (no name required to mint).
+    if (body.action === 'create_invite_link') {
+      const inviteRef = adminDb.collection('events').doc(eventId).collection('cohostInvites').doc();
+      const now = new Date().toISOString();
+      const invite = {
+        id: inviteRef.id,
+        eventId,
+        token: inviteRef.id,
+        createdAt: now,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        status: 'pending',
+      };
+      await inviteRef.set(invite);
+      return NextResponse.json({ success: true, invite }, { status: 201 });
+    }
+
     const displayName = String(body.displayName || '').trim();
     const phoneNumber = String(body.phoneNumber || '').trim();
     const email = String(body.email || '').trim();
 
     if (!displayName) {
       return NextResponse.json({ success: false, error: 'Co-host name is required' }, { status: 400 });
+    }
+
+    if (body.action === 'accept_invite' && body.inviteToken) {
+      const inviteRef = adminDb
+        .collection('events')
+        .doc(eventId)
+        .collection('cohostInvites')
+        .doc(String(body.inviteToken));
+      const inviteSnap = await inviteRef.get();
+      if (!inviteSnap.exists) {
+        return NextResponse.json({ success: false, error: 'Invite link not found' }, { status: 404 });
+      }
+      const invite = inviteSnap.data() as { expiresAt?: string; status?: string };
+      if (invite.status !== 'pending') {
+        return NextResponse.json({ success: false, error: 'Invite already used' }, { status: 400 });
+      }
+      if (invite.expiresAt && new Date(invite.expiresAt).getTime() < Date.now()) {
+        return NextResponse.json({ success: false, error: 'Invite link expired' }, { status: 400 });
+      }
     }
 
     const id = memberDocId(email, phoneNumber);
@@ -78,6 +114,16 @@ export async function POST(
     };
 
     await adminDb.collection('events').doc(eventId).collection('members').doc(id).set(member);
+
+    if (body.action === 'accept_invite' && body.inviteToken) {
+      await adminDb
+        .collection('events')
+        .doc(eventId)
+        .collection('cohostInvites')
+        .doc(String(body.inviteToken))
+        .update({ status: 'accepted', acceptedAt: now, memberId: id });
+    }
+
     return NextResponse.json({ success: true, member }, { status: 201 });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
