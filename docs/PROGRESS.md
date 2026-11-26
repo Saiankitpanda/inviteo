@@ -99,3 +99,6 @@ The other agent session has been editing this same tree in parallel (AGENTS.md f
 
 ## Owner-directed homepage 3D feature-card refinement (2026-11-26)
 Scope: apps/web/app/page.tsx, EventPreview3D.tsx and scoped CSS; preserve upper curated theme previews and all other routes. Risks: long marketing copy and 3D projected card edges on narrow viewports; address with full-copy feature variant and single-column mobile layout. Test plan: inspect three feature links and step badges, run lint/typecheck/unit/build, and check 320/390/768/1440px hover/focus/reduced motion on a local server. Full execution blocked by unavailable authenticated clone/dependencies; source review only. No deployment.
+
+## Owner-directed natural conversation redesign (2026-11-26)
+Scope: homepage HomeDemoAnimation, scoped CSS module, design and status docs. Replace artificial product-speak with a fictional friend-group conversation. Use the existing compact EventPreview3D for one shared invite. Risks: narrow viewports, auto-scroll, animation while interacting; contain scrolling, pause on hover/focus/offscreen and respect reduced motion. Verify source and known /sample route; run lint/typecheck/unit/build and viewport screenshots in authenticated checkout before merging/deploying. No backend changes.

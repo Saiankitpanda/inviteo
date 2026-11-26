@@ -32,3 +32,7 @@
 - Scope: the lower three homepage feature cards now reuse EventPreview3D via an optional featureStep variant. The four curated previews and other component behavior are unchanged.
 - Full marketing descriptions, step badges, existing real routes, responsive layout and 44px feature CTA targets; no asset or backend changes.
 - Verification: source-level checks and route inspection performed. Full lint/typecheck/Vitest/build and browser viewport screenshots remain unverified: authenticated Git clone was unavailable in this environment, so project dependencies could not be installed or run. Do not treat earlier V4 results as verification of this change. No deployment requested.
+
+## Homepage natural conversation and 3D invitation attachment — 2026-11-26
+- Refined HomeDemoAnimation and added scoped CSS module. Reuses EventPreview3D; existing lower 3D feature-card change preserved. Demo copy and activity clearly illustrative, links to known sample route only. No API/auth/asset changes.
+- Source-level verification of rendering paths, timers and route; full lint/typecheck/Vitest/build and actual browser screenshots remain pending (no authenticated local checkout or installed project dependencies). No deployment.
