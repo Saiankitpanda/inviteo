@@ -36,3 +36,7 @@
 ## Homepage natural conversation and 3D invitation attachment — 2026-11-26
 - Refined HomeDemoAnimation and added scoped CSS module. Reuses EventPreview3D; existing lower 3D feature-card change preserved. Demo copy and activity clearly illustrative, links to known sample route only. No API/auth/asset changes.
 - Source-level verification of rendering paths, timers and route; full lint/typecheck/Vitest/build and actual browser screenshots remain pending (no authenticated local checkout or installed project dependencies). No deployment.
+
+## Transparent edge conversation — 2026-11-26
+- Replaced enclosed HomeDemoAnimation panel with transparent responsive grid surrounding the same shared 3D invitation; added three natural scenes and scroll/visibility pause logic. Docs updated; no changes to backend or other components.
+- Source-level review only. Full lint/typecheck/Vitest/build and viewport/browser verification pending authenticated local checkout and dependencies. No deployment.

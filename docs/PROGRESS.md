@@ -102,3 +102,6 @@ Scope: apps/web/app/page.tsx, EventPreview3D.tsx and scoped CSS; preserve upper 
 
 ## Owner-directed natural conversation redesign (2026-11-26)
 Scope: homepage HomeDemoAnimation, scoped CSS module, design and status docs. Replace artificial product-speak with a fictional friend-group conversation. Use the existing compact EventPreview3D for one shared invite. Risks: narrow viewports, auto-scroll, animation while interacting; contain scrolling, pause on hover/focus/offscreen and respect reduced motion. Verify source and known /sample route; run lint/typecheck/unit/build and viewport screenshots in authenticated checkout before merging/deploying. No backend changes.
+
+## Owner-directed transparent homepage scene
+Scope: HomeDemoAnimation.tsx and CSS, documentation; no enclosing panel, no fixed overlay or scroll hijack. Keep a persistent centered 3D invite and edge-aligned messages; pause auto advancement while scrolling and out of view. Test 320/390/768/1440 widths, reduced motion, keyboard controls, card interaction and scroll stopping. Source-level review only; local build remains blocked by authenticated checkout/dependencies.
