@@ -30,12 +30,30 @@ PR context: https://github.com/Saiankitpanda/inviteo/pull/1 (CI quality ✅)
 
 | Severity | Location | Issue |
 |---|---|---|
-| **High** | Manage → Reminders `handleExecuteReminderWorker` | UI sends `PATCH` with `{ reminderId }`, but API only handles `POST` + `action: 'deliver_now'` + `jobId`. **Execute Delivery Worker does not work.** |
-| **High** | Co-host invite link | Minting link works (`create_invite_link`), but opening `?cohostInvite=` does **not** run accept flow / join UI. Link is copy-only today. |
-| **Medium** | Reminder “push” channel | Host can check Push, but there is no web-push subscription / FCM wiring — queues a job that cannot truly push. |
-| **Medium** | Duplicate app trees | `apps/web/app/**` (active) vs `apps/web/src/app/**` (legacy/excluded). Risk of editing the wrong file or confusing future agents. |
-| **Medium** | Dashboard “upcoming” filter | Past published events can still appear under Upcoming if `status` isn’t draft/archived and date logic isn’t exclusive enough (past tab vs upcoming overlap edge cases). |
-| **Low** | Many `alert()` / `confirm()` calls (~39 in app routes) | Blocks UI, inaccessible on some mobile browsers, inconsistent with the rest of the design system. |
+| **Critical** | Manage → Reminders deliver | UI sends `PATCH` + `{ reminderId }`; API only has `POST` `{ action: 'deliver_now', jobId }`. Response also mismatches (`dispatchedTo` vs `deliveryCount`). **Execute Delivery Worker is a dead button.** |
+| **Critical** | Co-host invite link | Mint works, but invitee cannot accept: no UI reads `cohostInvite`, accept `POST` is owner-gated, invitee can’t load manage page, accept leaves `userId: null`. |
+| **Medium** | Reminder “push” / delivery | No web-push/FCM wiring; `deliver_now` only flips status — no real email/push send. |
+| **Medium** | Duplicate app trees | `apps/web/app/**` (active) vs `apps/web/src/**` (legacy; `/api/invites` vs `/api/invitations`). Footgun for wrong imports. |
+| **Medium** | Dashboard “upcoming” filter | Past published events can still appear under Upcoming (past vs upcoming overlap). |
+| **Medium** | Guest `PATCH` gaps | Contact/notes/paid only — no host status/plusOnes correction; email change doesn’t migrate doc id → duplicate risk. |
+| **Low** | Many `alert()` / `confirm()` calls (~39 in app routes) | Blocks UI; inconsistent with the design system. |
+
+---
+
+## Security / auth gaps (from API audit)
+
+> Source: [Audit API and tech debt](bc-b44c01dc-0cb8-5258-af81-97da6bb3c57a). Decide if these are P0 before layout polish / any public pilot.
+
+| Severity | Location | Issue |
+|---|---|---|
+| **High** | `/api/notifications` + Navbar | No `verifyCaller`; any client can pass `?userId=` and read that host’s activity feed. |
+| **High** | announcements / polls / links APIs | Missing `requireEventRole` on several paths — unauthenticated Space read/write by `eventId`. |
+| **High** | `/api/users/upsert` | Accepts arbitrary `uid` via Admin SDK — spoof/overwrite profiles. |
+| **High** | Invite RSVP `DELETE` | Token + any `guestId` can delete that guest with no guest-session proof. |
+| **High** | Invitation tokens | Stored/returned in plaintext; master spec prefers hashed tokens. |
+| **Medium** | Reminder DELETE / deliver | `jobId` not verified against `eventId`. |
+| **Medium** | Public invite projection | May expose `hostEmail` / `hostPhone` to anyone with the link. |
+| **Medium** | Demo auth fallback | Missing Bearer can resolve to `demo-host-1` when demo flags are on — dangerous if flags leak to deploy. |
 
 ---
 
@@ -97,8 +115,9 @@ PR context: https://github.com/Saiankitpanda/inviteo/pull/1 (CI quality ✅)
 2. **Create flow shape:** wizard steps vs single scroll with progressive disclosure?
 3. **Manage IA:** keep tabs but slim each; or split routes (`/guests`, `/space`, `/reminders`)?
 4. **Guest page:** what belongs above the fold (brand, date, RSVP only)?
-5. **Ship blockers to fix before layout work:** reminder PATCH bug, co-host accept flow.
-6. **Visual system:** keep current Amethyst product chrome, or align `/app` closer to homepage/marketing?
+5. **Ship blockers before layout work:** reminder deliver contract; co-host accept end-to-end.
+6. **Security P0 before any public pilot?** notifications auth, Space route auth, users/upsert, RSVP DELETE.
+7. **Visual system:** keep current Amethyst product chrome, or align `/app` closer to homepage/marketing?
 
 ---
 
@@ -106,12 +125,13 @@ PR context: https://github.com/Saiankitpanda/inviteo/pull/1 (CI quality ✅)
 
 | Bucket | Scope | Depends on discussion |
 |---|---|---|
-| P0 bugs | Reminder deliver API mismatch; co-host invite accept UI | No |
+| P0 bugs | Reminder deliver API/UI contract; co-host invite accept | No |
+| P0 security | Auth on notifications / Space writes / upsert; RSVP DELETE proof; demo-auth guard | Pilot readiness |
 | P1 create IA | Stepper or collapsible sections; essentials first | Topic A |
 | P1 guest first viewport | RSVP clarity; comments/album below fold | Topic C |
 | P2 manage IA | Slim tabs / routes; replace alerts with toasts | Topic B |
 | P2 feedback system | Shared toast/inline error component | Cross-cutting |
-| P3 cleanup | Remove or quarantine `apps/web/src` dead tree | Tech debt |
+| P3 cleanup | Remove or quarantine `apps/web/src` dead tree; token hashing | Tech debt |
 
 ---
 
