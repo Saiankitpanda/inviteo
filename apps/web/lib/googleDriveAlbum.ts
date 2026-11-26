@@ -3,38 +3,34 @@
  * Uses the user's Google OAuth access token (drive.file scope) from Firebase Auth.
  */
 
-import { GoogleAuthProvider, signInWithPopup, type User } from 'firebase/auth';
+import {
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  type User,
+  type UserCredential,
+} from 'firebase/auth';
 import { auth } from '@/lib/firebase/client';
 
-const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 
 export function buildDriveFolderUrl(folderId: string): string {
   return `https://drive.google.com/drive/folders/${folderId}?usp=sharing`;
 }
 
-async function getGoogleAccessTokenWithDriveScope(user: User | null): Promise<string> {
+export function buildGoogleAuthProviderForDrive(): GoogleAuthProvider {
   const provider = new GoogleAuthProvider();
   provider.addScope(DRIVE_SCOPE);
-  provider.setCustomParameters({ prompt: 'consent', include_granted_scopes: 'true' });
+  provider.addScope('email');
+  provider.addScope('profile');
+  provider.setCustomParameters({ prompt: 'select_account', include_granted_scopes: 'true' });
+  return provider;
+}
 
-  // Always re-consent so we receive a fresh Google access token with drive.file.
-  // Works for Google-signed-in hosts; email-only hosts get a Google link popup.
-  if (user && user.providerData.some((p) => p.providerId === 'google.com')) {
-    const result = await signInWithPopup(auth, provider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (!credential?.accessToken) {
-      throw new Error('Google did not return a Drive access token. Try again.');
-    }
-    return credential.accessToken;
-  }
-
-  const result = await signInWithPopup(auth, provider);
-  const credential = GoogleAuthProvider.credentialFromResult(result);
-  if (!credential?.accessToken) {
-    throw new Error('Google did not return a Drive access token. Try again.');
-  }
-  return credential.accessToken;
+export function accessTokenFromCredential(result: UserCredential): string | null {
+  return GoogleAuthProvider.credentialFromResult(result)?.accessToken || null;
 }
 
 async function driveFetch(path: string, accessToken: string, init?: RequestInit) {
@@ -56,21 +52,17 @@ async function driveFetch(path: string, accessToken: string, init?: RequestInit)
   return data;
 }
 
-/**
- * Creates "{eventTitle} — Photos" in the host's Drive, shares it so anyone
- * with the link can upload, and returns the share URL.
- */
-export async function createSharedPhotoAlbumFolder(
-  eventTitle: string,
-  user: User | null
+/** Create a shared upload folder using an existing Google access token (no extra popup). */
+export async function createSharedPhotoAlbumFolderWithToken(
+  accessToken: string,
+  folderName: string
 ): Promise<{ folderId: string; url: string }> {
-  const accessToken = await getGoogleAccessTokenWithDriveScope(user);
-  const safeTitle = (eventTitle || 'Event').trim().slice(0, 80) || 'Event';
+  const safeTitle = (folderName || 'inviteo Photos').trim().slice(0, 80) || 'inviteo Photos';
 
   const folder = await driveFetch('/files?fields=id,name,webViewLink', accessToken, {
     method: 'POST',
     body: JSON.stringify({
-      name: `${safeTitle} — Photos`,
+      name: safeTitle,
       mimeType: 'application/vnd.google-apps.folder',
     }),
   });
@@ -78,7 +70,6 @@ export async function createSharedPhotoAlbumFolder(
   const folderId = folder.id as string;
   if (!folderId) throw new Error('Drive did not return a folder id.');
 
-  // Anyone with the link can add photos (writer). Host remains owner.
   await driveFetch(`/files/${folderId}/permissions?fields=id`, accessToken, {
     method: 'POST',
     body: JSON.stringify({
@@ -93,4 +84,62 @@ export async function createSharedPhotoAlbumFolder(
     buildDriveFolderUrl(folderId);
 
   return { folderId, url };
+}
+
+async function getGoogleAccessTokenWithDriveScope(user: User | null): Promise<string> {
+  const provider = buildGoogleAuthProviderForDrive();
+  provider.setCustomParameters({ prompt: 'consent', include_granted_scopes: 'true' });
+
+  const result = await signInWithPopup(auth, provider);
+  const accessToken = accessTokenFromCredential(result);
+  if (!accessToken) {
+    throw new Error('Google did not return a Drive access token. Try again.');
+  }
+  // Keep lint happy if caller passes user for future reauth checks
+  void user;
+  return accessToken;
+}
+
+/**
+ * Creates "{eventTitle} — Photos" in the host's Drive, shares it so anyone
+ * with the link can upload, and returns the share URL.
+ */
+export async function createSharedPhotoAlbumFolder(
+  eventTitle: string,
+  user: User | null
+): Promise<{ folderId: string; url: string }> {
+  const accessToken = await getGoogleAccessTokenWithDriveScope(user);
+  const safeTitle = (eventTitle || 'Event').trim().slice(0, 80) || 'Event';
+  return createSharedPhotoAlbumFolderWithToken(accessToken, `${safeTitle} — Photos`);
+}
+
+export async function signInWithGooglePopupOrRedirect(): Promise<{
+  result: UserCredential | null;
+  redirected: boolean;
+}> {
+  const provider = buildGoogleAuthProviderForDrive();
+  try {
+    const result = await signInWithPopup(auth, provider);
+    return { result, redirected: false };
+  } catch (err: any) {
+    const code = err?.code || '';
+    // Popup blocked / closed → fall back to full-page redirect
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/popup-closed-by-user' ||
+      code === 'auth/cancelled-popup-request'
+    ) {
+      await signInWithRedirect(auth, provider);
+      return { result: null, redirected: true };
+    }
+    throw err;
+  }
+}
+
+export async function consumeGoogleRedirectResult(): Promise<UserCredential | null> {
+  try {
+    return await getRedirectResult(auth);
+  } catch {
+    return null;
+  }
 }

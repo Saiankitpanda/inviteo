@@ -64,3 +64,8 @@
 - Stop writing `.inviteo-local` under `/var/task` (read-only on Vercel); memory-only if ever needed; local store **off** on Vercel.
 - Admin SDK never uses Firestore emulator on serverless; invitation create/get use real Firestore with longer cold-start timeout.
 - Drive: **Generate upload link** creates a shared Drive folder guests can upload into.
+
+## Signup + auto Drive — 2026-11-26
+- Login: Google signup primary; clearer auth errors; popup→redirect fallback.
+- Google signup requests Drive scope and auto-creates a shared photo folder (`defaultDriveAlbumUrl` on user profile).
+- Create event prefills Drive album from that profile default.

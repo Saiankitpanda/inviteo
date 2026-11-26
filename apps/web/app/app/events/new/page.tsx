@@ -39,7 +39,7 @@ const TEMPLATES: Array<{ id: string; category: EventCategory; title: string; cov
 
 export default function NewEventPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { dict } = useAppTheme();
 
   const [title, setTitle] = useState('');
@@ -187,12 +187,14 @@ export default function NewEventPage() {
     );
   };
 
-  // Pre-fill the Google Drive album link from the owner's env config, if set
+  // Prefill Drive album: profile default (from Google signup) → env fallback
   useEffect(() => {
+    const fromProfile = (profile as any)?.defaultDriveAlbumUrl as string | undefined;
     const envDrive = process.env.NEXT_PUBLIC_GOOGLE_DRIVE_FOLDER_URL;
-    if (envDrive) setDriveAlbumUrl(envDrive);
+    if (fromProfile) setDriveAlbumUrl(fromProfile);
+    else if (envDrive) setDriveAlbumUrl(envDrive);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [(profile as any)?.defaultDriveAlbumUrl]);
 
   const handleOpenDriveToCreateFolder = () => {
     window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener,noreferrer');

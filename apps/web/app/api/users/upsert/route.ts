@@ -44,10 +44,24 @@ export async function POST(req: NextRequest) {
     if (raw.appearance === 'system' || raw.appearance === 'light' || raw.appearance === 'dark') {
       profile.appearance = raw.appearance;
     }
+    if (typeof raw.defaultDriveAlbumUrl === 'string') {
+      profile.defaultDriveAlbumUrl = String(raw.defaultDriveAlbumUrl).trim().slice(0, 500);
+    }
+    if (typeof raw.defaultDriveFolderId === 'string') {
+      profile.defaultDriveFolderId = String(raw.defaultDriveFolderId).trim().slice(0, 128);
+    }
+
+    // Ensure identity fields exist on first create
+    const existing = await adminDb.collection('users').doc(uid).get();
+    if (!existing.exists) {
+      profile.id = uid;
+      profile.createdAt = new Date().toISOString();
+    }
 
     await adminDb.collection('users').doc(uid).set(profile, { merge: true });
+    const after = await adminDb.collection('users').doc(uid).get();
 
-    return NextResponse.json({ success: true, uid });
+    return NextResponse.json({ success: true, uid, profile: after.data() || profile });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }

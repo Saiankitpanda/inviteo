@@ -5,13 +5,19 @@ import {
   User,
   onAuthStateChanged,
   signOut as fbSignOut,
-  signInWithPopup,
-  GoogleAuthProvider,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  updateProfile,
+  type UserCredential,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase/client';
 import { UserProfile } from '@inviteo/domain';
+import {
+  accessTokenFromCredential,
+  consumeGoogleRedirectResult,
+  createSharedPhotoAlbumFolderWithToken,
+  signInWithGooglePopupOrRedirect,
+} from '@/lib/googleDriveAlbum';
 
 interface AuthContextType {
   user: User | null;
@@ -24,6 +30,7 @@ interface AuthContextType {
   signInAsDemoUser: (asHost?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
   updateProfileData: (data: Partial<UserProfile>) => Promise<void>;
+  finishGoogleRedirectIfAny: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -53,13 +60,50 @@ function buildMockUser(uid: string, name: string, email: string, phone: string |
 // so client Firestore writes are denied by rules. The API uses the Admin SDK.
 async function upsertProfile(uid: string, data: Record<string, unknown>) {
   try {
-    await fetch('/api/users/upsert', {
+    const res = await fetch('/api/users/upsert', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ uid, profile: data }),
     });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json?.success === false) {
+      console.error('Failed to upsert profile:', json?.error || res.statusText);
+      return null;
+    }
+    return (json?.profile as UserProfile) || null;
   } catch (e) {
     console.error('Failed to upsert profile:', e);
+    return null;
+  }
+}
+
+async function ensureDefaultDriveAlbum(
+  credential: UserCredential,
+  existingProfile?: UserProfile | null
+): Promise<{ url?: string; folderId?: string }> {
+  if (existingProfile?.defaultDriveAlbumUrl) {
+    return {
+      url: String(existingProfile.defaultDriveAlbumUrl),
+      folderId: existingProfile.defaultDriveFolderId
+        ? String(existingProfile.defaultDriveFolderId)
+        : undefined,
+    };
+  }
+  const accessToken = accessTokenFromCredential(credential);
+  if (!accessToken) return {};
+  try {
+    const display =
+      credential.user.displayName ||
+      credential.user.email?.split('@')[0] ||
+      'inviteo';
+    const { url, folderId } = await createSharedPhotoAlbumFolderWithToken(
+      accessToken,
+      `${display} — inviteo Photos`
+    );
+    return { url, folderId };
+  } catch (err) {
+    console.warn('[auth] Could not auto-create Drive album on signup:', err);
+    return {};
   }
 }
 
@@ -127,15 +171,86 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => unsubscribe();
   }, []);
 
+  const hydrateProfileAfterGoogle = async (credential: UserCredential) => {
+    const currentUser = credential.user;
+    let existing: UserProfile | null = null;
+    try {
+      const res = await fetch(`/api/users/upsert?uid=${encodeURIComponent(currentUser.uid)}`);
+      const data = await res.json();
+      if (data.success && data.profile) existing = data.profile;
+    } catch {
+      // ignore — we'll create
+    }
+
+    const drive = await ensureDefaultDriveAlbum(credential, existing);
+    const initialProfile: UserProfile = {
+      id: currentUser.uid,
+      displayName: currentUser.displayName || existing?.displayName || 'inviteo Host',
+      email: currentUser.email || existing?.email || null,
+      phoneNumber: currentUser.phoneNumber || existing?.phoneNumber || null,
+      photoURL: currentUser.photoURL || existing?.photoURL || null,
+      locale: existing?.locale || 'en',
+      theme: (existing as any)?.theme || 'amethyst',
+      appearance: existing?.appearance || 'system',
+      createdAt: existing?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      ...(drive.url
+        ? { defaultDriveAlbumUrl: drive.url, defaultDriveFolderId: drive.folderId }
+        : existing?.defaultDriveAlbumUrl
+          ? {
+              defaultDriveAlbumUrl: existing.defaultDriveAlbumUrl,
+              defaultDriveFolderId: existing.defaultDriveFolderId,
+            }
+          : {}),
+    };
+
+    const saved = await upsertProfile(currentUser.uid, initialProfile);
+    setProfile(saved || initialProfile);
+    setUser(currentUser);
+  };
+
   const signInWithGoogle = async () => {
-    const provider = new GoogleAuthProvider();
-    await signInWithPopup(auth, provider);
+    const { result, redirected } = await signInWithGooglePopupOrRedirect();
+    if (redirected) {
+      // Browser navigates away; login page will finish via finishGoogleRedirectIfAny.
+      return;
+    }
+    if (result) {
+      await hydrateProfileAfterGoogle(result);
+    }
+  };
+
+  const finishGoogleRedirectIfAny = async () => {
+    const result = await consumeGoogleRedirectResult();
+    if (!result) return false;
+    await hydrateProfileAfterGoogle(result);
+    return true;
   };
 
   // Email/password authentication against the configured Firebase project.
   // After sign-in, onAuthStateChanged loads/creates the profile server-side.
   const signUpWithEmail = async (email: string, password: string) => {
-    await createUserWithEmailAndPassword(auth, email.trim(), password);
+    const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+    const name = email.trim().split('@')[0] || 'inviteo Host';
+    try {
+      await updateProfile(cred.user, { displayName: name });
+    } catch {
+      // non-fatal
+    }
+    const initialProfile: UserProfile = {
+      id: cred.user.uid,
+      displayName: name,
+      email: cred.user.email,
+      phoneNumber: null,
+      photoURL: null,
+      locale: 'en',
+      theme: 'amethyst',
+      appearance: 'system',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const saved = await upsertProfile(cred.user.uid, initialProfile);
+    setProfile(saved || initialProfile);
   };
 
   const signInWithEmail = async (email: string, password: string) => {
@@ -249,6 +364,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signInAsDemoUser,
         signOut,
         updateProfileData,
+        finishGoogleRedirectIfAny,
       }}
     >
       {children}
