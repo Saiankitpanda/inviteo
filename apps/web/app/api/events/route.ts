@@ -5,6 +5,7 @@ import { adminDb } from '@/lib/firebase/admin';
 import { normalizeExternalUrl } from '@/lib/url';
 import { verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
 import { hashEventPassword } from '@/lib/server/password';
+import { localListEvents } from '@/lib/server/localEventStore';
 
 export async function GET(req: NextRequest) {
   try {
@@ -14,11 +15,24 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const requestedUid = caller.isDemo ? (searchParams.get('userId') || caller.uid) : caller.uid;
 
-    // 1. Events owned by the user
-    const ownedSnap = await adminDb.collection('events').where('ownerId', '==', requestedUid).get();
     const eventMap = new Map<string, any>();
-    for (const doc of ownedSnap.docs) {
-      eventMap.set(doc.id, { ...doc.data(), myRole: 'owner' });
+
+    // Local-store fallback events (when Firestore emulator is offline)
+    for (const local of localListEvents(requestedUid)) {
+      eventMap.set(local.id, { ...local, myRole: 'owner' });
+    }
+
+    // 1. Events owned by the user
+    try {
+      const ownedSnap = await Promise.race([
+        adminDb.collection('events').where('ownerId', '==', requestedUid).get(),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 2500)),
+      ]);
+      for (const doc of ownedSnap.docs) {
+        eventMap.set(doc.id, { ...doc.data(), myRole: 'owner' });
+      }
+    } catch (err) {
+      console.warn('[GET /api/events] owned lookup skipped:', (err as Error).message);
     }
 
     // 2. Events where the user is a co-host (linked by uid, phone number, or email)
@@ -120,12 +134,18 @@ export async function POST(req: NextRequest) {
     };
 
     const event = await EventService.createEvent(ownerId, { ...validated, ...extras }, publishNow);
+    Object.assign(event, extras);
 
-    // The event service is being refactored concurrently; persist owner-directed
-    // extras explicitly so they survive whichever createEvent variant runs.
-    if (Object.keys(extras).length) {
-      await adminDb.collection('events').doc(event.id).set(extras, { merge: true });
-      Object.assign(event, extras);
+    // Persist extras when Firestore is available; local-store events already include them.
+    if (!event._localStore && Object.keys(extras).length) {
+      try {
+        await Promise.race([
+          adminDb.collection('events').doc(event.id).set(extras, { merge: true }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 2500)),
+        ]);
+      } catch (err) {
+        console.warn('[POST /api/events] extras merge skipped:', (err as Error).message);
+      }
     }
 
     return NextResponse.json({ success: true, event }, { status: 201 });

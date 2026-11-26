@@ -40,41 +40,55 @@ export async function GET(
     }
 
     // Host profile (display name, support email, bio, avatar, hosted count)
-    let hostName = 'Your host';
+    let hostName = event.hostNickname || 'Your host';
     let hostEmail: string | null = null;
     let hostPhone: string | null = null;
     let hostBio = '';
     let hostAvatarEmoji = '🎉';
     let eventsHosted = 0;
-    try {
-      const ownerSnap = await adminDb.collection('users').doc(event.ownerId).get();
-      if (ownerSnap.exists) {
-        const profile = ownerSnap.data() as any;
-        hostName = profile.displayName || hostName;
-        hostEmail = profile.email || null;
-        hostPhone = profile.phoneNumber || null;
-        hostBio = profile.bio || '';
-        hostAvatarEmoji = profile.avatarEmoji || hostAvatarEmoji;
-      }
-      const hostedSnap = await adminDb.collection('events').where('ownerId', '==', event.ownerId).get();
-      eventsHosted = hostedSnap.size;
-    } catch (e) {
-      console.warn('Could not load host profile:', e);
-    }
-
-    // Latest delivered in-app reminder (guest notification banner)
     let latestReminder: { subject: string; message: string } | null = null;
-    try {
-      const remindersSnap = await adminDb.collection('reminderJobs').where('eventId', '==', event.id).get();
-      const inApp = remindersSnap.docs
-        .map((d) => d.data() as any)
-        .filter((r) => r.channel === 'in_app' && r.status === 'delivered')
-        .sort((a, b) => String(b.deliveredAt || b.createdAt || '').localeCompare(String(a.deliveredAt || a.createdAt || '')));
-      if (inApp.length > 0) {
-        latestReminder = { subject: inApp[0].subject, message: inApp[0].message };
+
+    if (!event._localStore) {
+      try {
+        const ownerSnap = await Promise.race([
+          adminDb.collection('users').doc(event.ownerId).get(),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 2000)),
+        ]);
+        if (ownerSnap.exists) {
+          const profile = ownerSnap.data() as any;
+          hostName = profile.displayName || hostName;
+          hostEmail = profile.email || null;
+          hostPhone = profile.phoneNumber || null;
+          hostBio = profile.bio || '';
+          hostAvatarEmoji = profile.avatarEmoji || hostAvatarEmoji;
+        }
+        const hostedSnap = await Promise.race([
+          adminDb.collection('events').where('ownerId', '==', event.ownerId).get(),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 2000)),
+        ]);
+        eventsHosted = hostedSnap.size;
+      } catch (e) {
+        console.warn('Could not load host profile:', e);
       }
-    } catch (e) {
-      console.warn('Could not load reminders:', e);
+
+      // Latest delivered in-app reminder (guest notification banner)
+      try {
+        const remindersSnap = await Promise.race([
+          adminDb.collection('reminderJobs').where('eventId', '==', event.id).get(),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 2000)),
+        ]);
+        const inApp = remindersSnap.docs
+          .map((d) => d.data() as any)
+          .filter((r) => r.channel === 'in_app' && r.status === 'delivered')
+          .sort((a, b) =>
+            String(b.deliveredAt || b.createdAt || '').localeCompare(String(a.deliveredAt || a.createdAt || ''))
+          );
+        if (inApp.length > 0) {
+          latestReminder = { subject: inApp[0].subject, message: inApp[0].message };
+        }
+      } catch (e) {
+        console.warn('Could not load reminders:', e);
+      }
     }
 
     // Google Maps link (host override or derived from the venue)

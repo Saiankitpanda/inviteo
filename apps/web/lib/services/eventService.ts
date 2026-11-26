@@ -1,6 +1,28 @@
 import { adminDb } from '@/lib/firebase/admin';
 import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } from '@inviteo/domain';
 import crypto from 'crypto';
+import {
+  isLocalStoreEnabled,
+  localCreateEvent,
+  localGetEvent,
+  localGetInvitation,
+  localListGuests,
+  localUpdateEvent,
+} from '@/lib/server/localEventStore';
+
+async function withTimeout<T>(promise: Promise<T>, ms = 2500): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Firestore timeout')), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 export class EventService {
   /**
@@ -18,106 +40,125 @@ export class EventService {
     eventData: any,
     publishNow = false
   ): Promise<any> {
-    const eventRef = adminDb.collection('events').doc();
-    const token = this.generateToken();
-    const now = new Date().toISOString();
+    try {
+      const eventRef = adminDb.collection('events').doc();
+      const token = this.generateToken();
+      const now = new Date().toISOString();
 
-    const newEvent: any = {
-      id: eventRef.id,
-      ownerId,
-      title: eventData.title || 'Untitled Event',
-      description: eventData.description || '',
-      category: eventData.category || 'birthday',
-      templateId: eventData.templateId || 'birthday',
-      coverPath: eventData.coverPath || `/assets/covers/${eventData.category || 'birthday'}.svg`,
-      startAt: eventData.startAt || now,
-      endAt: eventData.endAt || null,
-      timeZone: eventData.timeZone || 'UTC',
-      location: {
-        name: eventData.location?.name || 'To Be Announced',
-        address: eventData.location?.address || '',
-        isOnline: Boolean(eventData.location?.isOnline),
-        onlineUrl: eventData.location?.onlineUrl || '',
-        hideUntilRsvp: Boolean(eventData.location?.hideUntilRsvp),
-      },
-      musicUrl: eventData.musicUrl || '',
-      costPerPerson: Number(eventData.costPerPerson || 0),
-      paymentHandle: eventData.paymentHandle || '',
-      performers: eventData.performers || [],
-      photos: eventData.photos || [],
-      visibility: eventData.visibility || 'unlisted',
-      status: publishNow ? 'published' : 'draft',
-      rsvpSettings: {
-        allowPlusOnes: eventData.rsvpSettings?.allowPlusOnes ?? true,
-        maxPlusOnesPerGuest: eventData.rsvpSettings?.maxPlusOnesPerGuest ?? 1,
-        capacity: eventData.rsvpSettings?.capacity ?? null,
-        rsvpDeadline: eventData.rsvpSettings?.rsvpDeadline ?? null,
-        requireApproval: eventData.rsvpSettings?.requireApproval ?? false,
-      },
-      invitationToken: token,
-      stats: {
-        views: 0,
-        goingCount: 0,
-        maybeCount: 0,
-        declinedCount: 0,
-        pendingCount: 0,
-        totalHeadcount: 0,
-      },
-      version: 1,
-      createdAt: now,
-      updatedAt: now,
-      publishedAt: publishNow ? now : null,
-      archivedAt: null,
-    };
+      const newEvent: any = {
+        id: eventRef.id,
+        ownerId,
+        title: eventData.title || 'Untitled Event',
+        description: eventData.description || '',
+        hostNickname: eventData.hostNickname || '',
+        category: eventData.category || 'birthday',
+        templateId: eventData.templateId || 'birthday',
+        coverPath: eventData.coverPath || `/assets/covers/${eventData.category || 'birthday'}.svg`,
+        themeConfig: eventData.themeConfig || null,
+        startAt: eventData.startAt || now,
+        endAt: eventData.endAt || null,
+        timeZone: eventData.timeZone || 'UTC',
+        location: {
+          name: eventData.location?.name || 'To Be Announced',
+          address: eventData.location?.address || '',
+          isOnline: Boolean(eventData.location?.isOnline),
+          onlineUrl: eventData.location?.onlineUrl || '',
+          hideUntilRsvp: Boolean(eventData.location?.hideUntilRsvp),
+        },
+        musicUrl: eventData.musicUrl || '',
+        costPerPerson: Number(eventData.costPerPerson || 0),
+        paymentHandle: eventData.paymentHandle || '',
+        performers: eventData.performers || [],
+        photos: eventData.photos || [],
+        visibility: eventData.visibility || 'unlisted',
+        status: publishNow ? 'published' : 'draft',
+        rsvpSettings: {
+          allowPlusOnes: eventData.rsvpSettings?.allowPlusOnes ?? true,
+          maxPlusOnesPerGuest: eventData.rsvpSettings?.maxPlusOnesPerGuest ?? 1,
+          capacity: eventData.rsvpSettings?.capacity ?? null,
+          rsvpDeadline: eventData.rsvpSettings?.rsvpDeadline ?? null,
+          requireApproval: eventData.rsvpSettings?.requireApproval ?? false,
+        },
+        invitationToken: token,
+        stats: {
+          views: 0,
+          goingCount: 0,
+          maybeCount: 0,
+          declinedCount: 0,
+          pendingCount: 0,
+          totalHeadcount: 0,
+        },
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        publishedAt: publishNow ? now : null,
+        archivedAt: null,
+      };
 
-    const batch = adminDb.batch();
-    batch.set(eventRef, newEvent);
+      const batch = adminDb.batch();
+      batch.set(eventRef, newEvent);
 
-    // Save invitation mapping
-    const tokenRef = adminDb.collection('invitations').doc(token);
-    batch.set(tokenRef, {
-      token,
-      eventId: eventRef.id,
-      createdAt: now,
-    });
+      // Save invitation mapping
+      const tokenRef = adminDb.collection('invitations').doc(token);
+      batch.set(tokenRef, {
+        token,
+        eventId: eventRef.id,
+        createdAt: now,
+      });
 
-    // Add owner as primary member
-    const memberRef = eventRef.collection('members').doc(ownerId);
-    batch.set(memberRef, {
-      id: ownerId,
-      eventId: eventRef.id,
-      userId: ownerId,
-      role: 'owner',
-      permissions: {
-        canEditDetails: true,
-        canManageGuests: true,
-        canPostAnnouncements: true,
-        canModerateContent: true,
-      },
-      addedAt: now,
-    });
+      // Add owner as primary member
+      const memberRef = eventRef.collection('members').doc(ownerId);
+      batch.set(memberRef, {
+        id: ownerId,
+        eventId: eventRef.id,
+        userId: ownerId,
+        role: 'owner',
+        permissions: {
+          canEditDetails: true,
+          canManageGuests: true,
+          canPostAnnouncements: true,
+          canModerateContent: true,
+        },
+        addedAt: now,
+      });
 
-    await batch.commit();
-    return newEvent;
+      await withTimeout(batch.commit());
+      return newEvent;
+    } catch (err) {
+      if (!isLocalStoreEnabled()) throw err;
+      console.warn('[EventService] Firestore unavailable — using local store fallback:', (err as Error).message);
+      return localCreateEvent(ownerId, eventData, publishNow);
+    }
   }
 
   /**
    * Retrieves an event by ID
    */
   static async getEvent(eventId: string): Promise<any | null> {
-    const snap = await adminDb.collection('events').doc(eventId).get();
-    if (!snap.exists) return null;
-    return snap.data();
+    try {
+      const snap = await withTimeout(adminDb.collection('events').doc(eventId).get());
+      if (snap.exists) return snap.data();
+    } catch (err) {
+      console.warn('[EventService] getEvent Firestore miss:', (err as Error).message);
+    }
+    return localGetEvent(eventId);
   }
 
   /**
    * Finds an event by public invitation token
    */
   static async getEventByToken(token: string): Promise<any | null> {
-    const inviteSnap = await adminDb.collection('invitations').doc(token).get();
-    if (!inviteSnap.exists) return null;
-    const { eventId } = inviteSnap.data() as { eventId: string };
-    return this.getEvent(eventId);
+    try {
+      const inviteSnap = await withTimeout(adminDb.collection('invitations').doc(token).get());
+      if (inviteSnap.exists) {
+        const { eventId } = inviteSnap.data() as { eventId: string };
+        return this.getEvent(eventId);
+      }
+    } catch (err) {
+      console.warn('[EventService] getEventByToken Firestore miss:', (err as Error).message);
+    }
+    const local = localGetInvitation(token);
+    return local?.event || null;
   }
 
   /**
@@ -127,22 +168,37 @@ export class EventService {
     eventId: string,
     updates: any
   ): Promise<any> {
-    const eventRef = adminDb.collection('events').doc(eventId);
-    const snap = await eventRef.get();
-    if (!snap.exists) {
-      throw new Error('Event not found');
+    try {
+      const eventRef = adminDb.collection('events').doc(eventId);
+      const snap = await withTimeout(eventRef.get());
+      if (!snap.exists) {
+        const local = localGetEvent(eventId);
+        if (!local) throw new Error('Event not found');
+        return localUpdateEvent(eventId, {
+          ...updates,
+          version: (local.version || 1) + 1,
+        });
+      }
+
+      const current = snap.data();
+      const updated = {
+        ...current,
+        ...updates,
+        version: (current?.version || 1) + 1,
+        updatedAt: new Date().toISOString(),
+      };
+
+      await withTimeout(eventRef.set(updated, { merge: true }));
+      return updated;
+    } catch (err) {
+      const local = localGetEvent(eventId);
+      if (!local) throw err;
+      console.warn('[EventService] updateEvent Firestore miss — local fallback:', (err as Error).message);
+      return localUpdateEvent(eventId, {
+        ...updates,
+        version: (local.version || 1) + 1,
+      });
     }
-
-    const current = snap.data();
-    const updated = {
-      ...current,
-      ...updates,
-      version: (current?.version || 1) + 1,
-      updatedAt: new Date().toISOString(),
-    };
-
-    await eventRef.set(updated, { merge: true });
-    return updated;
   }
 
   /**
@@ -284,13 +340,14 @@ export class EventService {
    * Retrieves all guests for an event
    */
   static async getGuests(eventId: string): Promise<any[]> {
-    const snap = await adminDb
-      .collection('events')
-      .doc(eventId)
-      .collection('guests')
-      .orderBy('updatedAt', 'desc')
-      .get();
-
-    return snap.docs.map((d) => d.data());
+    try {
+      const snap = await withTimeout(
+        adminDb.collection('events').doc(eventId).collection('guests').orderBy('updatedAt', 'desc').get()
+      );
+      return snap.docs.map((d) => d.data());
+    } catch (err) {
+      console.warn('[EventService] getGuests Firestore miss:', (err as Error).message);
+      return localListGuests(eventId);
+    }
   }
 }

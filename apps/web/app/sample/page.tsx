@@ -267,7 +267,7 @@ export default function SampleInvitationPage() {
             </div>
           </div>
 
-          <div className={showFullInline ? 'space-y-6' : 'grid grid-cols-1 md:grid-cols-2 gap-5 items-start'}>
+          <div className={showFullInline ? 'space-y-6' : 'grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch'}>
             <div
               role="button"
               tabIndex={0}
@@ -279,38 +279,40 @@ export default function SampleInvitationPage() {
                 }
               }}
               aria-label={`Open full details for ${title}`}
-              className="cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-3xl"
+              className="cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-3xl flex items-center"
             >
-              <InviteCardRenderer
-                data={{
-                  title,
-                  description,
-                  themeId: activeTheme.id,
-                  fontId,
-                  effectId,
-                  accentColor: activeTheme.colors.primary,
-                  coverPath,
-                  startAt: '2026-12-12T19:30:00.000Z',
-                  timeZone: 'Asia/Kolkata',
-                  locationName: activePreset.locationName,
-                  address: activePreset.address,
-                  dressCode: activePreset.dressCode,
-                  foodSituation: activePreset.foodSituation,
-                  parkingInfo: activePreset.parkingInfo,
-                  accommodationInfo: activePreset.accommodationInfo,
-                  emojiDecorations: activePreset.emojis,
-                  hostName,
-                  compact: !showFullInline,
-                }}
-              >
-                <div className="pt-2 border-t border-current/10 flex items-center justify-between text-xs opacity-80">
-                  <span>Click card for all details</span>
-                  <span className="font-semibold underline">View all →</span>
-                </div>
-              </InviteCardRenderer>
+              <div className="w-full">
+                <InviteCardRenderer
+                  data={{
+                    title,
+                    description,
+                    themeId: activeTheme.id,
+                    fontId,
+                    effectId,
+                    accentColor: activeTheme.colors.primary,
+                    coverPath,
+                    startAt: '2026-12-12T19:30:00.000Z',
+                    timeZone: 'Asia/Kolkata',
+                    locationName: activePreset.locationName,
+                    address: activePreset.address,
+                    dressCode: activePreset.dressCode,
+                    foodSituation: activePreset.foodSituation,
+                    parkingInfo: activePreset.parkingInfo,
+                    accommodationInfo: activePreset.accommodationInfo,
+                    emojiDecorations: activePreset.emojis,
+                    hostName,
+                    compact: !showFullInline,
+                  }}
+                >
+                  <div className="pt-2 border-t border-current/10 flex items-center justify-between text-xs opacity-80">
+                    <span>Click card for all details</span>
+                    <span className="font-semibold underline">View all →</span>
+                  </div>
+                </InviteCardRenderer>
+              </div>
             </div>
 
-            <Card id="sample-rsvp" className="p-5 space-y-4 text-center">
+            <Card id="sample-rsvp" className="p-6 space-y-4 text-center h-full flex flex-col justify-center">
               <h2 className="text-lg font-serif font-bold text-foreground">
                 Directional RSVP Controller V3
               </h2>

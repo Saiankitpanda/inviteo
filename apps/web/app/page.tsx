@@ -37,12 +37,8 @@ export default function HomePage() {
               Open Sample Event
             </Button>
           </Link>
-          <Link href="/app/templates" className="w-full sm:w-auto">
-            <Button variant="secondary" size="lg" className="w-full sm:w-auto min-h-[44px]">
-              Explore 20+ Themes
-            </Button>
-          </Link>
         </div>
+        <p className="text-xs sm:text-sm text-muted pt-1">Takes about 30 seconds · Preview, then share anywhere</p>
       </section>
 
       {/* Looping Illustrative Demonstration */}
@@ -82,24 +78,24 @@ export default function HomePage() {
         {[
           {
             step: 1,
-            title: 'Design & Publish',
-            description: 'Choose from 20 themes, customize fonts and covers, and generate an opaque, shareable invitation link.',
+            title: 'Create in ~30 seconds',
+            description: 'Pick a cover, font and moving effect, fill the essentials, then preview your invite.',
             accentColor: '#6d28d9',
             href: '/app/events/new',
-            actionLabel: 'Create an invite',
+            actionLabel: 'Create for free',
           },
           {
             step: 2,
-            title: 'Frictionless RSVP',
-            description: 'Guests respond in seconds using the tactile Directional RSVP dial — no app install required.',
+            title: 'Guests RSVP & comment',
+            description: 'Friends respond from the link, leave activity notes, and stay aligned without installing an app.',
             accentColor: '#9a3412',
             href: '/sample#sample-rsvp',
             actionLabel: 'Try RSVP',
           },
           {
             step: 3,
-            title: 'Live Event Space',
-            description: 'Share Spotify playlists, run polls, reveal directions after RSVP, and collect memories in Google Drive.',
+            title: 'Remind & share',
+            description: 'Send email or web reminders, add Google Calendar, then share across WhatsApp, mail and more.',
             accentColor: '#3730a3',
             href: '/app',
             actionLabel: 'Open workspace',

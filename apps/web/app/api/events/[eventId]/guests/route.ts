@@ -2,6 +2,27 @@ import { NextRequest, NextResponse } from 'next/server';
 import { EventService } from '@/lib/services/eventService';
 import { adminDb } from '@/lib/firebase/admin';
 import { requireEventRole } from '@/lib/server/auth';
+import {
+  localAddGuest,
+  localGetEvent,
+  localListGuests,
+  localRemoveGuest,
+  localUpdateGuest,
+} from '@/lib/server/localEventStore';
+
+async function withTimeout<T>(promise: Promise<T>, ms = 2500): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Firestore timeout')), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 export async function GET(
   req: NextRequest,
@@ -12,8 +33,16 @@ export async function GET(
     const authCheck = await requireEventRole(req, eventId, 'co-host');
     if (authCheck instanceof NextResponse) return authCheck;
 
-    const guests = await EventService.getGuests(eventId);
-    return NextResponse.json({ success: true, guests });
+    try {
+      const guests = await withTimeout(EventService.getGuests(eventId));
+      if (guests.length > 0 || !localGetEvent(eventId)) {
+        return NextResponse.json({ success: true, guests });
+      }
+    } catch (err) {
+      console.warn('[GET guests] Firestore miss:', (err as Error).message);
+    }
+
+    return NextResponse.json({ success: true, guests: localListGuests(eventId) });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
@@ -38,40 +67,54 @@ export async function POST(
     const phoneNumber = String(body.phoneNumber || body.phone || '').trim();
     const notes = String(body.notes || '').trim();
 
-    const guestsRef = adminDb.collection('events').doc(eventId).collection('guests');
-    const docId = email
-      ? `guest_${email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`
-      : `guest_${displayName.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
-    const guestRef = guestsRef.doc(docId);
-    const existing = await guestRef.get();
-    if (existing.exists) {
-      return NextResponse.json({ success: true, guest: existing.data() }, { status: 200 });
+    if (localGetEvent(eventId)?._localStore) {
+      const guest = localAddGuest(eventId, { displayName, email, phoneNumber, notes });
+      return NextResponse.json({ success: true, guest }, { status: 201 });
     }
 
-    const now = new Date().toISOString();
-    const guest = {
-      id: docId,
-      eventId,
-      userId: null,
-      displayName,
-      email: email || null,
-      phoneNumber: phoneNumber || null,
-      status: 'pending',
-      plusOnes: 0,
-      plusOneNames: [],
-      notes: notes || '',
-      invitationToken: '',
-      dietaryPreferences: '',
-      avatarEmoji: '💌',
-      upiId: '',
-      paid: false,
-      createdAt: now,
-      updatedAt: now,
-      respondedAt: null,
-    };
+    try {
+      const guestsRef = adminDb.collection('events').doc(eventId).collection('guests');
+      const docId = email
+        ? `guest_${email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`
+        : `guest_${displayName.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+      const guestRef = guestsRef.doc(docId);
+      const existing = await withTimeout(guestRef.get());
+      if (existing.exists) {
+        return NextResponse.json({ success: true, guest: existing.data() }, { status: 200 });
+      }
 
-    await guestRef.set(guest);
-    return NextResponse.json({ success: true, guest }, { status: 201 });
+      const now = new Date().toISOString();
+      const guest = {
+        id: docId,
+        eventId,
+        userId: null,
+        displayName,
+        email: email || null,
+        phoneNumber: phoneNumber || null,
+        status: 'pending',
+        plusOnes: 0,
+        plusOneNames: [],
+        notes: notes || '',
+        invitationToken: '',
+        dietaryPreferences: '',
+        avatarEmoji: '💌',
+        upiId: '',
+        paid: false,
+        createdAt: now,
+        updatedAt: now,
+        respondedAt: null,
+      };
+
+      await withTimeout(guestRef.set(guest));
+      return NextResponse.json({ success: true, guest }, { status: 201 });
+    } catch (err) {
+      console.warn('[POST guests] Firestore miss — local fallback:', (err as Error).message);
+      const guest = localAddGuest(eventId, { displayName, email, phoneNumber, notes });
+      if (!guest) {
+        return NextResponse.json({ success: false, error: 'Event not found' }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, guest }, { status: 201 });
+    }
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }
@@ -92,26 +135,38 @@ export async function DELETE(
       return NextResponse.json({ success: false, error: 'guestId is required' }, { status: 400 });
     }
 
-    const eventRef = adminDb.collection('events').doc(eventId);
-    await adminDb.runTransaction(async (t) => {
-      const guestRef = eventRef.collection('guests').doc(guestId);
-      const guestSnap = await t.get(guestRef);
-      if (!guestSnap.exists) return;
+    if (localGetEvent(eventId)?._localStore) {
+      localRemoveGuest(eventId, guestId);
+      return NextResponse.json({ success: true, removed: guestId });
+    }
 
-      const guest = guestSnap.data() as any;
-      const eventSnap = await t.get(eventRef);
-      if (!eventSnap.exists) return;
+    try {
+      const eventRef = adminDb.collection('events').doc(eventId);
+      await withTimeout(
+        adminDb.runTransaction(async (t) => {
+          const guestRef = eventRef.collection('guests').doc(guestId);
+          const guestSnap = await t.get(guestRef);
+          if (!guestSnap.exists) return;
 
-      const stats = { ...((eventSnap.data() as any).stats || {}) };
-      if (guest.status === 'going') stats.goingCount = Math.max(0, (stats.goingCount || 0) - 1);
-      if (guest.status === 'maybe') stats.maybeCount = Math.max(0, (stats.maybeCount || 0) - 1);
-      if (guest.status === 'declined') stats.declinedCount = Math.max(0, (stats.declinedCount || 0) - 1);
-      const headcount = guest.status === 'going' ? 1 + (guest.plusOnes || 0) : 0;
-      stats.totalHeadcount = Math.max(0, (stats.totalHeadcount || 0) - headcount);
+          const guest = guestSnap.data() as any;
+          const eventSnap = await t.get(eventRef);
+          if (!eventSnap.exists) return;
 
-      t.delete(guestRef);
-      t.update(eventRef, { stats, updatedAt: new Date().toISOString() });
-    });
+          const stats = { ...((eventSnap.data() as any).stats || {}) };
+          if (guest.status === 'going') stats.goingCount = Math.max(0, (stats.goingCount || 0) - 1);
+          if (guest.status === 'maybe') stats.maybeCount = Math.max(0, (stats.maybeCount || 0) - 1);
+          if (guest.status === 'declined') stats.declinedCount = Math.max(0, (stats.declinedCount || 0) - 1);
+          const headcount = guest.status === 'going' ? 1 + (guest.plusOnes || 0) : 0;
+          stats.totalHeadcount = Math.max(0, (stats.totalHeadcount || 0) - headcount);
+
+          t.delete(guestRef);
+          t.update(eventRef, { stats, updatedAt: new Date().toISOString() });
+        })
+      );
+    } catch (err) {
+      console.warn('[DELETE guests] Firestore miss — local fallback:', (err as Error).message);
+      localRemoveGuest(eventId, guestId);
+    }
 
     return NextResponse.json({ success: true, removed: guestId });
   } catch (err: any) {
@@ -119,7 +174,7 @@ export async function DELETE(
   }
 }
 
-// Host toggles the payment status for a guest (cost-per-person events).
+// Host toggles payment / edits guest details.
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ eventId: string }> }
@@ -134,19 +189,49 @@ export async function PATCH(
       return NextResponse.json({ success: false, error: 'guestId is required' }, { status: 400 });
     }
 
-    const ref = adminDb.collection('events').doc(eventId).collection('guests').doc(guestId);
-    const snap = await ref.get();
-    if (!snap.exists) {
-      return NextResponse.json({ success: false, error: 'Guest not found' }, { status: 404 });
-    }
-
     const update: Record<string, unknown> = { updatedAt: new Date().toISOString() };
     if (typeof body.paid === 'boolean') update.paid = body.paid;
     if (typeof body.upiId === 'string') update.upiId = body.upiId.slice(0, 80);
+    if (typeof body.displayName === 'string' && body.displayName.trim()) {
+      update.displayName = body.displayName.trim().slice(0, 120);
+    }
+    if (typeof body.email === 'string') update.email = body.email.trim().slice(0, 160) || null;
+    if (typeof body.phoneNumber === 'string') {
+      update.phoneNumber = body.phoneNumber.trim().slice(0, 40) || null;
+    }
+    if (typeof body.notes === 'string') update.notes = body.notes.trim().slice(0, 500);
+    if (typeof body.dietaryPreferences === 'string') {
+      update.dietaryPreferences = body.dietaryPreferences.trim().slice(0, 200);
+    }
 
-    await ref.update(update);
-    const after = await ref.get();
-    return NextResponse.json({ success: true, guest: after.data() });
+    if (localGetEvent(eventId)?._localStore) {
+      const guest = localUpdateGuest(eventId, guestId, update);
+      if (!guest) {
+        return NextResponse.json({ success: false, error: 'Guest not found' }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, guest });
+    }
+
+    try {
+      const ref = adminDb.collection('events').doc(eventId).collection('guests').doc(guestId);
+      const snap = await withTimeout(ref.get());
+      if (!snap.exists) {
+        const local = localUpdateGuest(eventId, guestId, update);
+        if (local) return NextResponse.json({ success: true, guest: local });
+        return NextResponse.json({ success: false, error: 'Guest not found' }, { status: 404 });
+      }
+
+      await withTimeout(ref.update(update));
+      const after = await withTimeout(ref.get());
+      return NextResponse.json({ success: true, guest: after.data() });
+    } catch (err) {
+      console.warn('[PATCH guests] Firestore miss — local fallback:', (err as Error).message);
+      const guest = localUpdateGuest(eventId, guestId, update);
+      if (!guest) {
+        return NextResponse.json({ success: false, error: 'Guest not found' }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, guest });
+    }
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }

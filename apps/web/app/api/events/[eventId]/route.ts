@@ -4,6 +4,7 @@ import { adminDb } from '@/lib/firebase/admin';
 import { updateEventSchema } from '@inviteo/domain';
 import { normalizeExternalUrl } from '@/lib/url';
 import { requireEventRole } from '@/lib/server/auth';
+import { localGetEvent, localUpdateEvent } from '@/lib/server/localEventStore';
 
 export async function GET(
   req: NextRequest,
@@ -64,7 +65,15 @@ export async function PATCH(
       };
     }
     if (Object.keys(extras).length) {
-      await adminDb.collection('events').doc(eventId).set(extras, { merge: true });
+      try {
+        if (localGetEvent(eventId)?._localStore) {
+          localUpdateEvent(eventId, extras);
+        } else {
+          await adminDb.collection('events').doc(eventId).set(extras, { merge: true });
+        }
+      } catch {
+        localUpdateEvent(eventId, extras);
+      }
       Object.assign(event, extras);
     }
 

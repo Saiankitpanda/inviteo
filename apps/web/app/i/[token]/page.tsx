@@ -1057,25 +1057,28 @@ export default function PublicInvitationPage() {
         </Card>
       </div>
 
-      {/* Guest Comments & Activity Feed */}
-      <div className="mt-8">
+      {/* Guest Activity + Comments (RSVP companions can leave notes for the host) */}
+      <div className="mt-8" id="activity">
         <Card className="p-6">
-          <h2 className="text-lg font-serif font-bold text-foreground mb-4 flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-primary" />
-            Guestbook & Comments
-          </h2>
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h2 className="text-lg font-serif font-bold text-foreground flex items-center gap-2">
+              <MessageSquare className="w-5 h-5 text-primary" />
+              Activity
+            </h2>
+            <span className="text-[11px] text-muted">RSVP &amp; leave a note</span>
+          </div>
 
           <form onSubmit={handlePostComment} className="space-y-3 mb-6">
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <Input
                 placeholder="Your name"
                 value={commentAuthor}
                 onChange={(e) => setCommentAuthor(e.target.value)}
-                className="w-1/3"
+                className="sm:w-1/3"
                 required
               />
               <Input
-                placeholder="Leave a congratulatory message or note for the host..."
+                placeholder="Add a comment for the host…"
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
                 className="flex-1"
@@ -1083,29 +1086,42 @@ export default function PublicInvitationPage() {
               />
             </div>
             <div className="flex justify-between items-center">
-              <p className="text-[11px] text-muted">Visible to all invited guests and the host</p>
+              <p className="text-[11px] text-muted">Visible to invited guests and the host</p>
               <Button variant="primary" size="sm" type="submit" isLoading={postingComment}>
                 <Send className="w-3.5 h-3.5" />
-                Post Comment
+                Post comment
               </Button>
             </div>
           </form>
 
           {comments.length === 0 ? (
-            <p className="text-xs text-muted text-center py-4">No comments yet. Be the first to leave a note!</p>
+            <p className="text-xs text-muted text-center py-4">No activity yet. RSVP above, then leave the first note!</p>
           ) : (
             <div className="space-y-3">
               {comments.map((c) => (
                 <div key={c.id} className="p-3 rounded-2xl border border-border bg-black/5 dark:bg-white/5 flex gap-3">
-                  <div className="text-2xl leading-none">{c.avatarEmoji || '💬'}</div>
+                  <div className="w-10 h-10 rounded-full bg-primary/15 text-primary flex items-center justify-center text-sm font-bold shrink-0">
+                    {(c.authorName || '?').slice(0, 1).toUpperCase()}
+                  </div>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-bold text-foreground">{c.authorName}</p>
-                      <span className="text-[10px] text-muted">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-bold text-foreground">
+                        {c.authorName}{' '}
+                        <span className="font-medium text-muted">left a note</span>
+                      </p>
+                      <span className="text-[10px] text-muted shrink-0">
                         {new Date(c.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                       </span>
                     </div>
-                    <p className="text-xs text-muted mt-1 leading-relaxed">{c.message}</p>
+                    <p className="text-xs text-foreground mt-1 leading-relaxed">&ldquo;{c.message}&rdquo;</p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 text-[11px]">
+                        🎉 Cheer
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 text-[11px]">
+                        💬 Reply in RSVP
+                      </span>
+                    </div>
                   </div>
                 </div>
               ))}

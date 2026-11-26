@@ -20,6 +20,178 @@
   transform: translate3d(0, 0, 22px);
 }
 
+.effectLayer {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.aurora {
+  opacity: 0.5;
+  background:
+    radial-gradient(circle at 18% 15%, color-mix(in srgb, var(--fx) 55%, transparent), transparent 55%),
+    radial-gradient(circle at 82% 80%, color-mix(in srgb, var(--fx) 33%, transparent), transparent 50%);
+  background-size: 140% 140%;
+  animation: auroraDrift 10s ease-in-out infinite alternate;
+}
+
+.orbs span {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(28px);
+  opacity: 0.35;
+  animation: orbFloat 7s ease-in-out infinite alternate;
+}
+
+.orbs span:nth-child(1) {
+  top: -12%;
+  right: -8%;
+  width: 48%;
+  height: 42%;
+}
+
+.orbs span:nth-child(2) {
+  bottom: -18%;
+  left: -10%;
+  width: 56%;
+  height: 48%;
+  animation-delay: 1.2s;
+  opacity: 0.25;
+}
+
+.orbs span:nth-child(3) {
+  top: 35%;
+  left: 40%;
+  width: 28%;
+  height: 24%;
+  animation-delay: 2.1s;
+  opacity: 0.2;
+}
+
+.starfield {
+  opacity: 0.45;
+  background-image: radial-gradient(var(--fx-text) 1px, transparent 1px);
+  background-size: 26px 26px;
+  animation: starTwinkle 3.5s ease-in-out infinite;
+}
+
+.shimmer {
+  opacity: 0.35;
+  background: linear-gradient(
+    125deg,
+    transparent 20%,
+    color-mix(in srgb, var(--fx) 44%, transparent) 50%,
+    transparent 80%
+  );
+  background-size: 220% 220%;
+  animation: shimmerSweep 4.5s linear infinite;
+}
+
+.grain {
+  opacity: 0.16;
+  background-image: radial-gradient(var(--fx-muted) 0.75px, transparent 0.75px);
+  background-size: 10px 10px;
+}
+
+.confetti span {
+  position: absolute;
+  top: -12%;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  left: calc(6% + (var(--i) * 6.5%));
+  background: hsl(calc(var(--i) * 28), 85%, 58%);
+  animation: confettiFall calc(4s + var(--i) * 0.18s) linear infinite;
+  animation-delay: calc(var(--i) * -0.35s);
+}
+
+.hearts span {
+  position: absolute;
+  bottom: -10%;
+  left: calc(8% + (var(--i) * 11%));
+  font-size: clamp(12px, 2.4vw, 18px);
+  color: #fb7185;
+  opacity: 0.75;
+  animation: floatUp calc(5s + var(--i) * 0.25s) ease-in infinite;
+  animation-delay: calc(var(--i) * -0.45s);
+}
+
+.balloons span {
+  position: absolute;
+  bottom: -16%;
+  left: calc(10% + (var(--i) * 14%));
+  font-size: clamp(16px, 3vw, 22px);
+  animation: floatUp calc(6s + var(--i) * 0.3s) ease-in infinite;
+  animation-delay: calc(var(--i) * -0.6s);
+}
+
+@keyframes auroraDrift {
+  from {
+    transform: translate3d(-2%, -1%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(3%, 2%, 0) scale(1.08);
+  }
+}
+
+@keyframes orbFloat {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(8%, -6%, 0) scale(1.12);
+  }
+}
+
+@keyframes starTwinkle {
+  0%,
+  100% {
+    opacity: 0.28;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes shimmerSweep {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes confettiFall {
+  0% {
+    transform: translate3d(0, -10%, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(12px, 120%, 0) rotate(320deg);
+    opacity: 0.15;
+  }
+}
+
+@keyframes floatUp {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.9);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(10px, -120%, 0) scale(1.05);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card3dInner {
     transform: none;
@@ -32,5 +204,15 @@
 
   .layerLift {
     transform: none;
+  }
+
+  .aurora,
+  .orbs span,
+  .starfield,
+  .shimmer,
+  .confetti span,
+  .hearts span,
+  .balloons span {
+    animation: none !important;
   }
 }

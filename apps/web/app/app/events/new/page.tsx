@@ -8,14 +8,12 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { EventCategory } from '@inviteo/domain';
-import { Sparkles, Calendar, MapPin, Eye, Save, Share2, Music, Video, ExternalLink, Shuffle, Crop } from 'lucide-react';
+import { MapPin, Eye, Save, Share2, Music, Video, ExternalLink, Shuffle, Crown, Users, Tag, Link2, Gift, Shirt, Utensils } from 'lucide-react';
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
 import {
   INVITE_THEMES,
-  FONT_OPTIONS,
-  BACKGROUND_EFFECTS,
   pickRandomThemeSelection,
   FontOptionId,
   BackgroundEffectId,
@@ -25,6 +23,7 @@ import { InviteCardRenderer } from '@/components/InviteCardRenderer';
 import { ImageCropperModal } from '@/components/ImageCropperModal';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { ThemeStudioSection } from '@/components/themes/ThemeStudioSection';
+import { CoverStudio } from '@/components/themes/CoverStudio';
 
 const TEMPLATES: Array<{ id: string; category: EventCategory; title: string; cover: string }> = [
   { id: 'birthday', category: 'birthday', title: 'Birthday Celebration', cover: '/assets/covers/birthday.svg' },
@@ -44,9 +43,18 @@ export default function NewEventPage() {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [hostNickname, setHostNickname] = useState('');
   const [category, setCategory] = useState<EventCategory>('birthday');
   const [selectedTemplate, setSelectedTemplate] = useState(TEMPLATES[0]);
   const [startAt, setStartAt] = useState('');
+  const [showOptional, setShowOptional] = useState({
+    link: false,
+    playlist: false,
+    registry: false,
+    dress: false,
+    food: false,
+    more: false,
+  });
 
   // Location & Online/Offline
   const [isOnline, setIsOnline] = useState(false);
@@ -69,8 +77,8 @@ export default function NewEventPage() {
 
   // Decorations & personalization
   const [themeId, setThemeId] = useState<string>('birthday');
-  const [fontId, setFontId] = useState<FontOptionId>('playful');
-  const [effectId, setEffectId] = useState<BackgroundEffectId>('aurora');
+  const [fontId, setFontId] = useState<FontOptionId>('classic');
+  const [effectId, setEffectId] = useState<BackgroundEffectId>('balloons');
   const [customCoverUrl, setCustomCoverUrl] = useState<string>('');
   const [cropperOpen, setCropperOpen] = useState(false);
   const [emojiDecorations, setEmojiDecorations] = useState<string[]>([]);
@@ -87,7 +95,7 @@ export default function NewEventPage() {
   const [addressSuggestions, setAddressSuggestions] = useState<
     Array<{ name: string; address: string; mapsUrl: string; phone?: string; website?: string }>
   >([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeSuggestionField, setActiveSuggestionField] = useState<'location' | 'address' | null>(null);
   const [showDriveHelp, setShowDriveHelp] = useState(false);
   const [driveGenerated, setDriveGenerated] = useState(false);
 
@@ -133,6 +141,7 @@ export default function NewEventPage() {
         const parsed = JSON.parse(draft);
         if (parsed.title) setTitle(parsed.title);
         if (parsed.description) setDescription(parsed.description);
+        if (parsed.hostNickname) setHostNickname(parsed.hostNickname);
         if (parsed.category) setCategory(parsed.category);
         if (parsed.startAt) setStartAt(parsed.startAt);
         if (parsed.locationName) setLocationName(parsed.locationName);
@@ -158,6 +167,7 @@ export default function NewEventPage() {
       JSON.stringify({
         title,
         description,
+        hostNickname,
         category,
         startAt,
         locationName,
@@ -199,10 +209,17 @@ export default function NewEventPage() {
     );
   };
 
-  // Live debounced address/venue autofill suggestions
+  // Live debounced address/venue autofill suggestions (one field at a time)
   useEffect(() => {
-    const query = (address.trim().length >= 3 ? address : locationName).trim();
-    if (isOnline || query.length < 3 || !showSuggestions) {
+    if (isOnline || !activeSuggestionField) {
+      setAddressSuggestions([]);
+      return;
+    }
+    const query = (
+      activeSuggestionField === 'address' ? address : locationName
+    ).trim();
+    if (query.length < 3) {
+      setAddressSuggestions([]);
       return;
     }
     const timer = setTimeout(async () => {
@@ -210,14 +227,21 @@ export default function NewEventPage() {
         const res = await fetch(`/api/places/autocomplete?q=${encodeURIComponent(query)}`);
         const data = await res.json();
         if (data.success && Array.isArray(data.suggestions)) {
-          setAddressSuggestions(data.suggestions);
+          const seen = new Set<string>();
+          const unique = data.suggestions.filter((item: { address?: string; name?: string }) => {
+            const key = `${item.name || ''}|${item.address || ''}`.toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+          setAddressSuggestions(unique);
         }
       } catch {
         // ignore
       }
-    }, 300);
+    }, 280);
     return () => clearTimeout(timer);
-  }, [address, locationName, isOnline, showSuggestions]);
+  }, [address, locationName, isOnline, activeSuggestionField]);
 
   // Fetches venue details from Google Places (New) when a key is configured;
   // without a key it attaches a Google Maps search link automatically.
@@ -278,7 +302,7 @@ export default function NewEventPage() {
     }
   };
 
-  const handleSubmit = async (publishNow = false) => {
+  const handleSubmit = async (publishNow = false, openPublicInvite = false) => {
     if (!title.trim()) {
       setError('Please provide an event title');
       return;
@@ -286,6 +310,7 @@ export default function NewEventPage() {
 
     setError(null);
     setLoading(true);
+    saveLocalDraft();
 
     try {
       const isoDate = startAt ? new Date(startAt).toISOString() : new Date(Date.now() + 86400000 * 7).toISOString();
@@ -299,6 +324,7 @@ export default function NewEventPage() {
         event: {
           title,
           description,
+          hostNickname: hostNickname.trim() || undefined,
           category,
           templateId: themeId,
           coverPath: customCoverUrl || activeTheme.coverPath || selectedTemplate.cover,
@@ -350,11 +376,14 @@ export default function NewEventPage() {
         publish: publishNow,
       };
 
+      const controller = new AbortController();
+      const abortTimer = window.setTimeout(() => controller.abort(), 12000);
       const res = await authFetch('/api/events', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-      });
+        signal: controller.signal,
+      }).finally(() => window.clearTimeout(abortTimer));
 
       const rawText = await res.text();
       let data: any = null;
@@ -374,9 +403,18 @@ export default function NewEventPage() {
 
       localStorage.removeItem('inviteo_event_draft');
 
-      router.push(`/app/events/${data.event.id}${publishNow ? '?published=1' : ''}`);
+      const token = data.event?.invitationToken;
+      if (openPublicInvite && token) {
+        router.push(`/i/${token}`);
+      } else {
+        router.push(`/app/events/${data.event.id}${publishNow ? '?published=1' : ''}`);
+      }
     } catch (err: any) {
-      setError(err.message || 'Something went wrong');
+      if (err?.name === 'AbortError') {
+        setError('Save timed out — Firestore emulator may be offline. Retrying with local save…');
+      } else {
+        setError(err.message || 'Something went wrong');
+      }
     } finally {
       setLoading(false);
     }
@@ -393,7 +431,7 @@ export default function NewEventPage() {
             Design your invitation, set guest capacity, and prepare to bring people together.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
@@ -403,7 +441,7 @@ export default function NewEventPage() {
               if (title.trim()) {
                 handleSubmit(false);
               } else {
-                alert('Draft saved locally! Add an event title to save it to your account.');
+                setError('Add an event title first, then save your draft.');
               }
             }}
           >
@@ -411,10 +449,19 @@ export default function NewEventPage() {
             {dict.event.saveDraft}
           </Button>
           <Button
+            variant="secondary"
+            size="sm"
+            isLoading={loading}
+            onClick={() => handleSubmit(true, true)}
+          >
+            <Eye className="w-4 h-4" />
+            Preview invite
+          </Button>
+          <Button
             variant="primary"
             size="sm"
             isLoading={loading}
-            onClick={() => handleSubmit(true)}
+            onClick={() => handleSubmit(true, false)}
           >
             <Share2 className="w-4 h-4" />
             {dict.event.publish}
@@ -428,54 +475,55 @@ export default function NewEventPage() {
         </div>
       )}
 
+      {/* Cover-first studio — matches design inspiration */}
+      <div className="mb-8">
+        <CoverStudio
+          title={title}
+          onTitleChange={setTitle}
+          fontId={fontId}
+          onFontChange={setFontId}
+          effectId={effectId}
+          onEffectChange={setEffectId}
+          coverSrc={customCoverUrl || getThemeById(themeId).coverPath}
+          onEditCover={() => setCropperOpen(true)}
+        />
+      </div>
+
       {/* Split-screen Studio */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Editor (7 columns) */}
         <div className="lg:col-span-7 space-y-6">
-          {/* Theme Studio (20 Themes, Fonts, Effects, Randomizer, Custom Crop) */}
           <Card className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-                1. Theme Studio (20 Themes)
+                1. Theme palette
               </h2>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setCropperOpen(true)}
-                  className="min-h-[38px]"
-                >
-                  <Crop className="w-3.5 h-3.5 mr-1.5" />
-                  Upload &amp; Crop Cover
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    const pick = pickRandomThemeSelection();
-                    setThemeId(pick.themeId);
-                    setFontId(pick.fontId);
-                    setEffectId(pick.effectId);
-                    setAccentColor(pick.accentColor);
-                    const t = getThemeById(pick.themeId);
-                    setSelectedTemplate({
-                      id: t.id,
-                      category: t.category,
-                      title: t.name,
-                      cover: t.coverPath,
-                    });
-                  }}
-                  className="min-h-[38px]"
-                >
-                  <Shuffle className="w-3.5 h-3.5 mr-1.5" />
-                  Randomize
-                </Button>
-              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const pick = pickRandomThemeSelection();
+                  setThemeId(pick.themeId);
+                  setFontId(pick.fontId);
+                  setEffectId(pick.effectId);
+                  setAccentColor(pick.accentColor);
+                  const t = getThemeById(pick.themeId);
+                  setSelectedTemplate({
+                    id: t.id,
+                    category: t.category,
+                    title: t.name,
+                    cover: t.coverPath,
+                  });
+                }}
+                className="min-h-[38px]"
+              >
+                <Shuffle className="w-3.5 h-3.5 mr-1.5" />
+                Randomize
+              </Button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-72 overflow-y-auto pr-1">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-56 overflow-y-auto pr-1">
               {INVITE_THEMES.map((t) => (
                 <button
                   key={t.id}
@@ -513,50 +561,16 @@ export default function NewEventPage() {
                 </button>
               ))}
             </div>
-
-            {/* Font Selector & Background Effect Selector */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/60">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted uppercase tracking-wider">
-                  Typography / Font
-                </label>
-                <select
-                  value={fontId}
-                  onChange={(e) => setFontId(e.target.value as FontOptionId)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-border bg-surface text-foreground text-sm"
-                >
-                  {FONT_OPTIONS.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.label} — {f.sample}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted uppercase tracking-wider">
-                  Background Effect
-                </label>
-                <select
-                  value={effectId}
-                  onChange={(e) => setEffectId(e.target.value as BackgroundEffectId)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-border bg-surface text-foreground text-sm"
-                >
-                  {BACKGROUND_EFFECTS.map((ef) => (
-                    <option key={ef.id} value={ef.id}>
-                      {ef.label} — {ef.description}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
           </Card>
 
-          {/* Details */}
+          {/* Details — clubbed essentials + optional chips */}
           <Card className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              2. Event Details & Format
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+                2. Event Details
+              </h2>
+              <span className="text-[11px] text-muted">Takes ~30 seconds</span>
+            </div>
             <Input
               label={dict.event.titleLabel}
               placeholder={dict.event.titlePlaceholder}
@@ -564,6 +578,133 @@ export default function NewEventPage() {
               onChange={(e) => setTitle(e.target.value)}
               required
             />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="flex items-center gap-2.5 min-h-[48px] px-3 rounded-2xl border border-border bg-surface/40">
+                <Crown className="w-4 h-4 text-muted shrink-0" />
+                <input
+                  className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted outline-none min-h-[44px]"
+                  placeholder="Hosted by (optional nickname)"
+                  value={hostNickname}
+                  onChange={(e) => setHostNickname(e.target.value)}
+                />
+              </label>
+              <label className="relative flex items-center gap-2.5 min-h-[48px] px-3 rounded-2xl border border-border bg-surface/40">
+                <MapPin className="w-4 h-4 text-muted shrink-0" />
+                <input
+                  className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted outline-none min-h-[44px]"
+                  placeholder={isOnline ? 'Online event label' : 'Location'}
+                  value={locationName}
+                  onFocus={() => {
+                    if (!isOnline) setActiveSuggestionField('location');
+                  }}
+                  onChange={(e) => {
+                    setLocationName(e.target.value);
+                    if (!isOnline) setActiveSuggestionField('location');
+                  }}
+                />
+              </label>
+              <label className="flex items-center gap-2.5 min-h-[48px] px-3 rounded-2xl border border-border bg-surface/40">
+                <Users className="w-4 h-4 text-muted shrink-0" />
+                <input
+                  className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted outline-none min-h-[44px]"
+                  type="number"
+                  min={1}
+                  placeholder="Unlimited spots"
+                  value={capacity}
+                  onChange={(e) => setCapacity(e.target.value === '' ? '' : Number(e.target.value))}
+                />
+              </label>
+              <label className="flex items-center gap-2.5 min-h-[48px] px-3 rounded-2xl border border-border bg-surface/40">
+                <Tag className="w-4 h-4 text-muted shrink-0" />
+                <input
+                  className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted outline-none min-h-[44px]"
+                  type="number"
+                  min={0}
+                  placeholder="Cost per person (optional)"
+                  value={costPerPerson}
+                  onChange={(e) => setCostPerPerson(e.target.value === '' ? '' : Number(e.target.value))}
+                />
+              </label>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { key: 'link' as const, label: 'Link', icon: Link2 },
+                  { key: 'playlist' as const, label: 'Playlist', icon: Music },
+                  { key: 'registry' as const, label: 'Registry', icon: Gift },
+                  { key: 'dress' as const, label: 'Dress code', icon: Shirt },
+                  { key: 'food' as const, label: 'Food situation', icon: Utensils },
+                ] as const
+              ).map(({ key, label, icon: Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setShowOptional((s) => ({ ...s, [key]: !s[key] }))}
+                  className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-full border text-xs font-semibold transition-colors ${
+                    showOptional[key]
+                      ? 'bg-primary/15 border-primary/40 text-primary'
+                      : 'border-border text-muted hover:text-foreground'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {showOptional[key] ? label : `+ ${label}`}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setShowOptional((s) => ({ ...s, more: !s.more }))}
+                className="text-xs font-semibold text-primary px-2 min-h-[40px]"
+              >
+                {showOptional.more ? 'Show less' : 'Show more'}
+              </button>
+            </div>
+
+            {showOptional.link && (
+              <Input
+                label="Virtual / external link"
+                placeholder="https://meet.google.com/..."
+                value={onlineUrl}
+                onChange={(e) => {
+                  setOnlineUrl(e.target.value);
+                  if (e.target.value.trim()) setIsOnline(true);
+                }}
+              />
+            )}
+            {showOptional.playlist && (
+              <Input
+                label="Playlist"
+                placeholder="https://open.spotify.com/playlist/..."
+                value={musicUrl}
+                onChange={(e) => setMusicUrl(e.target.value)}
+              />
+            )}
+            {showOptional.registry && (
+              <Input
+                label="Registry / gift link"
+                placeholder="https://..."
+                value={registryUrl}
+                onChange={(e) => setRegistryUrl(e.target.value)}
+              />
+            )}
+            {showOptional.dress && (
+              <Input
+                label="Dress code"
+                placeholder="e.g. Smart Casual / Traditional Festive"
+                value={dressCode}
+                onChange={(e) => setDressCode(e.target.value)}
+              />
+            )}
+            {showOptional.food && (
+              <Input
+                label="Food situation"
+                placeholder="e.g. Full Buffet, Open Bar"
+                value={foodInfo}
+                onChange={(e) => setFoodInfo(e.target.value)}
+              />
+            )}
+
             <div className="flex flex-col gap-1.5 text-left">
               <label className="text-xs font-semibold text-muted uppercase tracking-wider">
                 {dict.event.descriptionLabel}
@@ -571,7 +712,7 @@ export default function NewEventPage() {
               <textarea
                 rows={3}
                 className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground placeholder:text-muted/60 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
-                placeholder={dict.event.descriptionPlaceholder}
+                placeholder="Add a description of your event"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
@@ -585,7 +726,6 @@ export default function NewEventPage() {
                 onChange={(e) => setStartAt(e.target.value)}
               />
 
-              {/* Event Type Toggle: Online vs In-Person */}
               <div className="flex flex-col gap-1.5 text-left">
                 <label className="text-xs font-semibold text-muted uppercase tracking-wider">
                   Event Format
@@ -627,28 +767,37 @@ export default function NewEventPage() {
               />
             ) : (
               <>
-                <div className="relative">
+                <div className="relative z-40">
                   <Input
                     label={dict.event.locationLabel}
                     placeholder={dict.event.locationPlaceholder}
                     autoComplete="organization"
                     value={locationName}
-                    onFocus={() => setShowSuggestions(true)}
+                    onFocus={() => setActiveSuggestionField('location')}
+                    onBlur={() => {
+                      // Delay so suggestion click registers first
+                      window.setTimeout(() => {
+                        setActiveSuggestionField((current) => (current === 'location' ? null : current));
+                      }, 160);
+                    }}
                     onChange={(e) => {
                       setLocationName(e.target.value);
-                      setShowSuggestions(true);
+                      setActiveSuggestionField('location');
                     }}
                   />
-                  {showSuggestions && locationName.trim().length >= 3 && addressSuggestions.length > 0 && (
+                  {activeSuggestionField === 'location' &&
+                    locationName.trim().length >= 3 &&
+                    addressSuggestions.length > 0 && (
                     <ul
                       role="listbox"
                       aria-label="Venue suggestions"
-                      className="absolute z-30 left-0 right-0 mt-1 rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden divide-y divide-border/60"
+                      className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-2xl border border-border bg-surface shadow-2xl divide-y divide-border/60"
                     >
                       {addressSuggestions.map((item, idx) => (
-                        <li key={`venue-${item.address}-${idx}`}>
+                        <li key={`venue-${item.name}-${item.address}-${idx}`}>
                           <button
                             type="button"
+                            onMouseDown={(e) => e.preventDefault()}
                             onClick={() => {
                               setLocationName(item.name);
                               setAddress(item.address);
@@ -656,7 +805,7 @@ export default function NewEventPage() {
                               if (item.phone) setVenuePhone(item.phone);
                               if (item.website) setVenueWebsite(item.website);
                               setAutofillMsg('✓ Venue & Google Maps directions autofilled!');
-                              setShowSuggestions(false);
+                              setActiveSuggestionField(null);
                               setAddressSuggestions([]);
                             }}
                             className="w-full text-left px-4 py-3 hover:bg-primary/10 transition-colors flex items-start gap-2.5"
@@ -672,28 +821,34 @@ export default function NewEventPage() {
                     </ul>
                   )}
                 </div>
-                <div className="relative">
+                <div className="relative z-30">
                   <Input
                     label="Detailed Physical Address (Type for live autofill)"
                     placeholder="e.g. 100 Sunset Blvd, Indiranagar, Bengaluru"
                     autoComplete="street-address"
                     value={address}
-                    onFocus={() => setShowSuggestions(true)}
+                    onFocus={() => setActiveSuggestionField('address')}
+                    onBlur={() => {
+                      window.setTimeout(() => {
+                        setActiveSuggestionField((current) => (current === 'address' ? null : current));
+                      }, 160);
+                    }}
                     onChange={(e) => {
                       setAddress(e.target.value);
-                      setShowSuggestions(true);
+                      setActiveSuggestionField('address');
                     }}
                   />
-                  {showSuggestions && addressSuggestions.length > 0 && (
+                  {activeSuggestionField === 'address' && addressSuggestions.length > 0 && (
                     <ul
                       role="listbox"
                       aria-label="Address suggestions"
-                      className="absolute z-30 left-0 right-0 mt-1 rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden divide-y divide-border/60"
+                      className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-2xl border border-border bg-surface shadow-2xl divide-y divide-border/60"
                     >
                       {addressSuggestions.map((item, idx) => (
-                        <li key={`${item.address}-${idx}`}>
+                        <li key={`addr-${item.name}-${item.address}-${idx}`}>
                           <button
                             type="button"
+                            onMouseDown={(e) => e.preventDefault()}
                             onClick={() => {
                               if (!locationName.trim()) setLocationName(item.name);
                               setAddress(item.address);
@@ -701,7 +856,7 @@ export default function NewEventPage() {
                               if (item.phone) setVenuePhone(item.phone);
                               if (item.website) setVenueWebsite(item.website);
                               setAutofillMsg('✓ Address & Google Maps directions autofilled!');
-                              setShowSuggestions(false);
+                              setActiveSuggestionField(null);
                               setAddressSuggestions([]);
                             }}
                             className="w-full text-left px-4 py-3 hover:bg-primary/10 transition-colors flex items-start gap-2.5"
@@ -750,92 +905,39 @@ export default function NewEventPage() {
             )}
           </Card>
 
-          {/* Media, Performers & Financial Details */}
-          <Card className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              3. Music, Performers & Cost
-            </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
+          {showOptional.more && (
+            <Card className="space-y-4">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+                More details
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
-                  label="Music / Spotify Playlist Link"
-                  placeholder="https://open.spotify.com/playlist/..."
-                  value={musicUrl}
-                  onChange={(e) => setMusicUrl(e.target.value)}
+                  label="Performers / Key Activities"
+                  placeholder="e.g. DJ Spark, Live Acoustic"
+                  value={performers}
+                  onChange={(e) => setPerformers(e.target.value)}
                 />
-                {musicUrl.trim() && (
-                  <a
-                    href={normalizeExternalUrl(musicUrl)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                  >
-                    <Music className="w-3 h-3" />
-                    Test Music / Spotify Link ↗
-                  </a>
-                )}
+                <Input
+                  label="Host UPI / Payment ID"
+                  placeholder="username@okhdfcbank"
+                  value={paymentHandle}
+                  onChange={(e) => setPaymentHandle(e.target.value)}
+                />
+                <Input
+                  label="Parking Info"
+                  placeholder="e.g. Valet at Main Gate"
+                  value={parkingInfo}
+                  onChange={(e) => setParkingInfo(e.target.value)}
+                />
+                <Input
+                  label="Accommodation"
+                  placeholder="e.g. Nearby hotels"
+                  value={accommodationInfo}
+                  onChange={(e) => setAccommodationInfo(e.target.value)}
+                />
               </div>
-
-              <Input
-                label="Performers / Key Activities"
-                placeholder="e.g. DJ Spark, Live Acoustic, Maya"
-                value={performers}
-                onChange={(e) => setPerformers(e.target.value)}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Cost Per Person (optional)"
-                type="number"
-                min={0}
-                placeholder="₹ 0 (Free if empty)"
-                value={costPerPerson}
-                onChange={(e) => setCostPerPerson(e.target.value === '' ? '' : Number(e.target.value))}
-              />
-
-              <Input
-                label="Host UPI / Payment ID (for attendees)"
-                placeholder="username@okhdfcbank"
-                value={paymentHandle}
-                onChange={(e) => setPaymentHandle(e.target.value)}
-              />
-            </div>
-          </Card>
-
-          {/* Guest Guide: Dress Code, Food, Parking & Accommodation */}
-          <Card className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              4. Guest Guide (Dress Code, Food, Parking & Stay)
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Dress Code (optional)"
-                placeholder="e.g. Smart Casual / Traditional Festive"
-                value={dressCode}
-                onChange={(e) => setDressCode(e.target.value)}
-              />
-              <Input
-                label="Food & Drinks Situation (optional)"
-                placeholder="e.g. Full Buffet (Veg & Non-Veg), Open Bar"
-                value={foodInfo}
-                onChange={(e) => setFoodInfo(e.target.value)}
-              />
-              <Input
-                label="Parking Info (optional)"
-                placeholder="e.g. Valet available at Main Gate"
-                value={parkingInfo}
-                onChange={(e) => setParkingInfo(e.target.value)}
-              />
-              <Input
-                label="Accommodation (optional)"
-                placeholder="e.g. Room block at Taj / Nearby hotels"
-                value={accommodationInfo}
-                onChange={(e) => setAccommodationInfo(e.target.value)}
-              />
-            </div>
-          </Card>
+            </Card>
+          )}
 
           {/* Decorations, Style & Invitation Sections */}
           <Card className="space-y-4">
@@ -1196,18 +1298,25 @@ export default function NewEventPage() {
               </span>
             </div>
 
-            {/* Compact 3D Mini Preview */}
+            {/* Cover feeds the live 3D preview — upload/crop above */}
             <div className="mb-4 flex justify-center">
               <EventPreview3D
                 title={title || 'Your Event Title'}
-                description={description || 'Event summary preview'}
+                description={
+                  [hostNickname && `Hosted by ${hostNickname}`, description || 'Event summary preview']
+                    .filter(Boolean)
+                    .join(' · ')
+                }
                 startAt={startAt}
                 href="/sample"
-                actionLabel="3D Card Preview"
+                actionLabel="3D Cover Preview"
                 accentColor={accentColor || getThemeById(themeId).colors.primary}
                 textColor={getThemeById(themeId).colors.onPrimary}
               />
             </div>
+            <p className="text-[11px] text-muted text-center mb-3">
+              Cover, font &amp; effect update this preview live — then publish &amp; share
+            </p>
 
             {/* Shared Theme Engine Invitation Card */}
             <InviteCardRenderer
@@ -1232,6 +1341,7 @@ export default function NewEventPage() {
                 costPerPerson: costPerPerson ? Number(costPerPerson) : 0,
                 emojiDecorations,
                 stickerId,
+                hostName: hostNickname || undefined,
                 compact: true,
               }}
             >

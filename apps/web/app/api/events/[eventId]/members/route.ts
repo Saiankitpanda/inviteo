@@ -49,6 +49,26 @@ export async function POST(
     const authCheck = await requireEventRole(req, eventId, 'owner');
     if (authCheck instanceof NextResponse) return authCheck;
     const body = await req.json();
+
+    if (body.action === 'enable_invite_link') {
+      const token = `cohost_${eventId}_${Math.random().toString(36).slice(2, 10)}`;
+      await adminDb.collection('events').doc(eventId).set(
+        {
+          cohostInvite: {
+            enabled: true,
+            token,
+            updatedAt: new Date().toISOString(),
+          },
+        },
+        { merge: true }
+      );
+      const origin = req.headers.get('origin') || process.env.NEXT_PUBLIC_APP_URL || '';
+      const inviteUrl = origin
+        ? `${origin}/app/events/${eventId}?cohostToken=${token}`
+        : `/app/events/${eventId}?cohostToken=${token}`;
+      return NextResponse.json({ success: true, token, inviteUrl });
+    }
+
     const displayName = String(body.displayName || '').trim();
     const phoneNumber = String(body.phoneNumber || '').trim();
     const email = String(body.email || '').trim();

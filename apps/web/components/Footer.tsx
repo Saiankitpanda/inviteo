@@ -18,41 +18,41 @@ export const Footer: React.FC = () => {
     setTheme(themes[(themes.indexOf(theme) + 1) % themes.length]);
   };
 
+  const legalLinks = [
+    { href: '/help', label: 'Help' },
+    { href: '/support', label: 'Support' },
+    { href: '/report', label: 'Report' },
+    { href: '/legal/privacy', label: 'Privacy' },
+    { href: '/legal/terms', label: 'Terms' },
+    { href: '/legal/cookies', label: 'Cookies' },
+    { href: '/legal/guidelines', label: 'Guidelines' },
+  ];
+
   return (
     <footer className="w-full border-t border-border pt-8 pb-28 mt-16 bg-canvas text-muted text-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-5">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <span className="font-serif font-bold text-sm text-foreground">inviteo</span>
-            <span>— Bring people together.</span>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_auto] items-center gap-4 lg:gap-6">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 justify-center lg:justify-start">
+            <span className="font-serif font-bold text-sm text-foreground leading-none">inviteo</span>
+            <span className="leading-none">— Bring people together.</span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
-            <Link href="/help" className="hover:text-foreground transition-colors">
-              Help Centre
-            </Link>
-            <Link href="/support" className="hover:text-foreground transition-colors">
-              Support
-            </Link>
-            <Link href="/report" className="hover:text-foreground transition-colors">
-              Report Abuse
-            </Link>
-            <Link href="/legal/privacy" className="hover:text-foreground transition-colors">
-              Privacy
-            </Link>
-            <Link href="/legal/terms" className="hover:text-foreground transition-colors">
-              Terms
-            </Link>
-            <Link href="/legal/cookies" className="hover:text-foreground transition-colors">
-              Cookies
-            </Link>
-            <Link href="/legal/guidelines" className="hover:text-foreground transition-colors">
-              Guidelines
-            </Link>
-          </div>
+          <nav
+            aria-label="Footer"
+            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2"
+          >
+            {legalLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="hover:text-foreground transition-colors whitespace-nowrap"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
 
-          {/* Bottom Color, Language & Theme Controls */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-center lg:justify-end gap-2">
             <button
               type="button"
               onClick={cycleTheme}
@@ -97,9 +97,9 @@ export const Footer: React.FC = () => {
           </div>
         </div>
 
-        <div className="text-center md:text-left text-[11px] opacity-80">
+        <p className="text-center lg:text-left text-[11px] opacity-80">
           © {new Date().getFullYear()} inviteo. Crafted for memorable celebrations.
-        </div>
+        </p>
       </div>
     </footer>
   );

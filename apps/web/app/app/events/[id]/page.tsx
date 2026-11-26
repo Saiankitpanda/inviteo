@@ -35,6 +35,10 @@ import {
   Contact,
   CreditCard,
   Video,
+  Pencil,
+  CalendarPlus,
+  Link2,
+  AlarmClock,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { PhotoDoc } from '@/app/api/events/[eventId]/photos/route';
@@ -90,13 +94,23 @@ export default function ManageEventPage() {
   const [cohostName, setCohostName] = useState('');
   const [cohostPhone, setCohostPhone] = useState('');
   const [cohostEmail, setCohostEmail] = useState('');
+  const [cohostViaLink, setCohostViaLink] = useState(false);
+  const [cohostInviteUrl, setCohostInviteUrl] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [isPhotoPrivate, setIsPhotoPrivate] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [reminderSubject, setReminderSubject] = useState('');
   const [reminderMessage, setReminderMessage] = useState('');
-  const [reminderChannel, setReminderChannel] = useState<'email' | 'in_app'>('email');
+  const [reminderChannel, setReminderChannel] = useState<'email' | 'in_app' | 'push'>('email');
   const [reminderAudience, setReminderAudience] = useState<'all' | 'going' | 'maybe' | 'pending'>('all');
+  const [editingGuestId, setEditingGuestId] = useState<string | null>(null);
+  const [guestEditForm, setGuestEditForm] = useState({
+    displayName: '',
+    email: '',
+    phoneNumber: '',
+    notes: '',
+    dietaryPreferences: '',
+  });
 
   // Google Drive Album link & on-demand help
   const [driveAlbumUrl, setDriveAlbumUrl] = useState('');
@@ -324,7 +338,7 @@ export default function ManageEventPage() {
           message: reminderMessage,
           channel: reminderChannel,
           audience: reminderAudience,
-          scheduledFor: new Date().toISOString(),
+          scheduledAt: new Date().toISOString(),
         }),
       });
       const data = await res.json();
@@ -340,15 +354,38 @@ export default function ManageEventPage() {
 
   const handleExecuteReminderWorker = async (reminderId: string) => {
     try {
+      const job = reminders.find((r) => r.id === reminderId);
+      if (job?.channel === 'push') {
+        const ok = await requestWebNotificationPermission();
+        if (ok) {
+          new Notification(job.subject || event?.title || 'inviteo reminder', {
+            body: job.message,
+            icon: '/favicon.ico',
+          });
+        }
+      }
       const res = await authFetch(`/api/events/${id}/reminders`, {
-        method: 'PATCH',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reminderId }),
+        body: JSON.stringify({ action: 'deliver_now', jobId: reminderId }),
       });
       const data = await res.json();
       if (data.success) {
-        setReminders(reminders.map((r) => (r.id === reminderId ? data.reminder : r)));
-        alert(`Dispatched successfully! Processed by local deterministic worker for ${data.dispatchedTo} guests.`);
+        setReminders(
+          reminders.map((r) =>
+            r.id === reminderId
+              ? ({
+                  ...r,
+                  ...(data.reminder || {}),
+                  status: 'delivered',
+                  deliveryCount: data.deliveryCount ?? data.reminder?.deliveryCount ?? r.deliveryCount,
+                } as ReminderJob)
+              : r
+          )
+        );
+        alert(
+          `Dispatched successfully! Processed for ${data.deliveryCount ?? data.dispatchedTo ?? 0} guests.`
+        );
       }
     } catch (e) {
       console.error('Failed to dispatch reminder:', e);
@@ -432,6 +469,94 @@ export default function ManageEventPage() {
     } catch (err: any) {
       alert(err.message);
     }
+  };
+
+  const handleToggleCohostLink = async (enabled: boolean) => {
+    setCohostViaLink(enabled);
+    if (!enabled) {
+      setCohostInviteUrl('');
+      return;
+    }
+    try {
+      const res = await authFetch(`/api/events/${id}/members`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'enable_invite_link' }),
+      });
+      const data = await res.json();
+      if (data.success && data.inviteUrl) {
+        setCohostInviteUrl(data.inviteUrl);
+      } else if (data.success && data.token) {
+        const url = `${window.location.origin}/app/events/${id}?cohostToken=${data.token}`;
+        setCohostInviteUrl(url);
+      } else {
+        const fallback = `${window.location.origin}/app/events/${id}?cohost=invite`;
+        setCohostInviteUrl(fallback);
+      }
+    } catch {
+      setCohostInviteUrl(`${window.location.origin}/app/events/${id}?cohost=invite`);
+    }
+  };
+
+  const startEditGuest = (guest: GuestRecord) => {
+    setEditingGuestId(guest.id);
+    setGuestEditForm({
+      displayName: guest.displayName || '',
+      email: guest.email || '',
+      phoneNumber: guest.phoneNumber || '',
+      notes: guest.notes || '',
+      dietaryPreferences: guest.dietaryPreferences || '',
+    });
+  };
+
+  const handleSaveGuestEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingGuestId) return;
+    try {
+      const res = await authFetch(`/api/events/${id}/guests`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guestId: editingGuestId, ...guestEditForm }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setGuests(guests.map((g) => (g.id === editingGuestId ? (data.guest as GuestRecord) : g)));
+        setEditingGuestId(null);
+      } else {
+        alert(data.error || 'Could not update guest');
+      }
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const buildGoogleCalendarUrl = () => {
+    if (!event) return '#';
+    const start = new Date(event.startAt);
+    const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+    const fmt = (d: Date) =>
+      d
+        .toISOString()
+        .replace(/[-:]/g, '')
+        .replace(/\.\d{3}/, '');
+    const params = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: event.title,
+      dates: `${fmt(start)}/${fmt(end)}`,
+      details: reminderMessage || event.description || '',
+      location: event.location?.name || event.location?.address || '',
+    });
+    return `https://calendar.google.com/calendar/render?${params.toString()}`;
+  };
+
+  const requestWebNotificationPermission = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      alert('Web notifications are not supported in this browser.');
+      return false;
+    }
+    if (Notification.permission === 'granted') return true;
+    const permission = await Notification.requestPermission();
+    return permission === 'granted';
   };
 
   const handleAddContact = async (e: React.FormEvent) => {
@@ -876,6 +1001,37 @@ export default function ManageEventPage() {
         </Card>
       )}
 
+      {/* Quick actions for hosts */}
+      <div className="flex flex-col gap-2">
+        <p className="text-xs font-semibold text-muted">Quick actions for hosts</p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" size="sm" onClick={() => setActiveTab('space')}>
+            <MessageSquare className="w-3.5 h-3.5" />
+            Collect Info
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setActiveTab('reminders')}>
+            <AlarmClock className="w-3.5 h-3.5" />
+            Reminders
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setEditing(true);
+              setActiveTab('overview');
+            }}
+          >
+            <Users className="w-3.5 h-3.5" />
+            Require Guest Approval
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setActiveTab('invite')}>
+            <Share2 className="w-3.5 h-3.5" />
+            More
+          </Button>
+        </div>
+      </div>
+
       {/* Edit event panel */}
       {editing && (
         <Card className="p-6">
@@ -1162,6 +1318,51 @@ export default function ManageEventPage() {
               </div>
             </form>
 
+            <div className="mb-5 p-3.5 rounded-2xl border border-border bg-black/5 dark:bg-white/5 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                    <Link2 className="w-3.5 h-3.5 text-primary" />
+                    Add cohost via link
+                  </p>
+                  <p className="text-xs text-muted mt-0.5">Anyone with the link can become a host.</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={cohostViaLink}
+                  onClick={() => handleToggleCohostLink(!cohostViaLink)}
+                  className={`relative w-11 h-6 rounded-full transition-colors ${
+                    cohostViaLink ? 'bg-foreground' : 'bg-black/20 dark:bg-white/20'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${
+                      cohostViaLink ? 'translate-x-5' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+              {cohostViaLink && cohostInviteUrl && (
+                <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                  <Input value={cohostInviteUrl} readOnly />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(cohostInviteUrl);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1500);
+                    }}
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    {copied ? 'Copied' : 'Copy link'}
+                  </Button>
+                </div>
+              )}
+            </div>
+
             <div className="space-y-2">
               {members.map((m) => (
                 <div key={m.id} className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5">
@@ -1198,134 +1399,303 @@ export default function ManageEventPage() {
 
       {/* TAB 2: GUEST LIST */}
       {activeTab === 'guests' && (
-        <Card className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-serif font-bold text-foreground">Registered Guests &amp; Responses</h2>
-            <div className="flex gap-2">
-              {(['all', 'going', 'maybe', 'declined'] as const).map((filter) => (
-                <button
-                  key={filter}
-                  onClick={() => setStatusFilter(filter)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-colors ${
-                    statusFilter === filter
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-black/5 dark:bg-white/5 text-muted hover:text-foreground'
-                  }`}
-                >
-                  {filter}
-                </button>
-              ))}
+        <div className="space-y-4">
+          <Card className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-serif font-bold text-foreground">Guest List</h2>
+                <p className="text-xs text-muted">
+                  {guests.length === 0
+                    ? 'No guests yet — import from contacts or add someone below.'
+                    : `${guests.length} guest${guests.length === 1 ? '' : 's'} · edit anytime.`}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(['all', 'going', 'maybe', 'declined'] as const).map((filter) => (
+                  <button
+                    key={filter}
+                    onClick={() => setStatusFilter(filter)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors min-h-[36px] ${
+                      statusFilter === filter
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-black/5 dark:bg-white/5 text-muted hover:text-foreground'
+                    }`}
+                  >
+                    {filter === 'going' ? `Going (${guests.filter((g) => g.status === 'going').length})` : filter}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
 
-          {filteredGuests.length === 0 ? (
-            <p className="text-xs text-muted py-8 text-center">No guests matched this filter.</p>
-          ) : (
-            <div className="divide-y divide-border overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="text-muted font-semibold uppercase">
-                    <th className="py-3 px-4">Guest</th>
-                    <th className="py-3 px-4">Response Status</th>
-                    <th className="py-3 px-4">Headcount (+1)</th>
-                    <th className="py-3 px-4">+1 Guest Names</th>
-                    <th className="py-3 px-4">Dietary &amp; Notes</th>
-                    {(event as any).costPerPerson > 0 && (
-                      <th className="py-3 px-4">{dict.space.upiCol} / {dict.space.paidLabel}</th>
-                    )}
-                    <th className="py-3 px-4">Responded</th>
-                    <th className="py-3 px-4" aria-label="Actions" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {filteredGuests.map((g) => (
-                    <tr key={g.id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
-                      <td className="py-3 px-4 font-medium text-foreground">
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg leading-none">{(g as any).avatarEmoji || '👤'}</span>
-                          <span>{g.displayName}</span>
-                        </div>
-                        <div className="text-[11px] text-muted">{g.email || g.phoneNumber || 'Anonymous Guest'}</div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <Badge
-                          variant={
-                            g.status === 'going'
-                              ? 'going'
-                              : g.status === 'maybe'
-                              ? 'maybe'
-                              : g.status === 'declined'
-                              ? 'declined'
-                              : 'muted'
-                          }
-                        >
-                          {g.status === 'going'
-                            ? 'Accepted (Going)'
-                            : g.status === 'declined'
-                            ? 'Rejected (Declined)'
-                            : g.status === 'maybe'
-                            ? 'Tentative (Maybe)'
-                            : 'Invited (Pending)'}
-                        </Badge>
-                      </td>
-                      <td className="py-3 px-4 font-semibold text-foreground">
-                        1 {g.plusOnes > 0 && `+ ${g.plusOnes}`}
-                      </td>
-                      <td className="py-3 px-4 text-foreground font-medium">
-                        {((g as any).plusOneNames || []).length > 0 ? (
-                          <div className="flex flex-wrap gap-1">
-                            {(g as any).plusOneNames.map((name: string, i: number) => (
-                              <span key={i} className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px]">
-                                {name}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-muted">—</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-muted">
-                        {g.dietaryPreferences && <div className="text-foreground">🍽️ {g.dietaryPreferences}</div>}
-                        {g.notes && <div>&quot;{g.notes}&quot;</div>}
-                        {!g.dietaryPreferences && !g.notes && '—'}
-                      </td>
-                      {(event as any).costPerPerson > 0 && (
-                        <td className="py-3 px-4">
-                          <div className="text-[11px] text-muted">
-                            ₹{(event as any).costPerPerson} × {g.plusOnes + 1}
-                          </div>
-                          {(g as any).upiId && <div className="text-[11px] font-mono text-foreground">{(g as any).upiId}</div>}
-                          <button
-                            onClick={() => handleTogglePaid(g.id, !(g as any).paid)}
-                            className={`mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full transition-colors ${
-                              (g as any).paid
-                                ? 'bg-success/20 text-success'
-                                : 'bg-black/5 dark:bg-white/5 text-muted hover:text-foreground'
-                            }`}
-                          >
-                            {(g as any).paid ? `✓ ${dict.space.paidLabel}` : dict.space.markPaid}
-                          </button>
-                        </td>
-                      )}
-                      <td className="py-3 px-4 text-muted">
-                        {g.respondedAt ? new Date(g.respondedAt).toLocaleDateString() : '—'}
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <button
-                          onClick={() => handleRemoveGuest(g.id)}
-                          title="Remove guest"
-                          className="p-1.5 rounded-lg text-muted hover:text-declined hover:bg-declined/10 transition-colors"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" size="sm" type="button" onClick={handleSelectSystemContacts}>
+                <Contact className="w-3.5 h-3.5" />
+                Import from contacts
+              </Button>
+              <Button variant="outline" size="sm" type="button" onClick={() => setActiveTab('invite')}>
+                <Share2 className="w-3.5 h-3.5" />
+                Share invite link
+              </Button>
             </div>
-          )}
-        </Card>
+
+            <form onSubmit={handleAddContact} className="p-3 rounded-2xl border border-border bg-black/[0.02] dark:bg-white/[0.03] space-y-3">
+              <p className="text-xs font-semibold text-muted uppercase tracking-wider flex items-center gap-1.5">
+                <Plus className="w-3.5 h-3.5" />
+                Add guest manually
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <Input
+                  placeholder="Name"
+                  autoComplete="name"
+                  value={contactName}
+                  onChange={(e) => setContactName(e.target.value)}
+                  required
+                />
+                <Input
+                  placeholder="Phone"
+                  autoComplete="tel"
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value)}
+                />
+                <Input
+                  placeholder="Email"
+                  type="email"
+                  autoComplete="email"
+                  value={contactEmail}
+                  onChange={(e) => setContactEmail(e.target.value)}
+                />
+              </div>
+              <Button type="submit" variant="secondary" size="sm">
+                <Plus className="w-3.5 h-3.5" />
+                Add to guest list
+              </Button>
+            </form>
+
+            {editingGuestId && (
+              <form
+                onSubmit={handleSaveGuestEdit}
+                className="p-4 rounded-2xl border border-primary/30 bg-primary/5 space-y-3"
+              >
+                <p className="text-xs font-semibold text-primary uppercase tracking-wider">Edit guest details</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Input
+                    label="Name"
+                    value={guestEditForm.displayName}
+                    onChange={(e) => setGuestEditForm((f) => ({ ...f, displayName: e.target.value }))}
+                    required
+                  />
+                  <Input
+                    label="Phone"
+                    value={guestEditForm.phoneNumber}
+                    onChange={(e) => setGuestEditForm((f) => ({ ...f, phoneNumber: e.target.value }))}
+                  />
+                  <Input
+                    label="Email"
+                    type="email"
+                    value={guestEditForm.email}
+                    onChange={(e) => setGuestEditForm((f) => ({ ...f, email: e.target.value }))}
+                  />
+                  <Input
+                    label="Dietary"
+                    value={guestEditForm.dietaryPreferences}
+                    onChange={(e) => setGuestEditForm((f) => ({ ...f, dietaryPreferences: e.target.value }))}
+                  />
+                </div>
+                <Input
+                  label="Notes"
+                  value={guestEditForm.notes}
+                  onChange={(e) => setGuestEditForm((f) => ({ ...f, notes: e.target.value }))}
+                />
+                <div className="flex gap-2">
+                  <Button type="submit" variant="primary" size="sm">
+                    Save guest
+                  </Button>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setEditingGuestId(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {filteredGuests.length === 0 ? (
+              <div className="py-10 text-center space-y-2">
+                <Users className="w-8 h-8 text-muted mx-auto opacity-50" />
+                <p className="text-sm text-muted">
+                  {guests.length === 0
+                    ? 'Your guest list is empty. Import contacts or add a name above.'
+                    : 'No guests matched this filter.'}
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="text-muted font-semibold uppercase">
+                      <th className="py-3 px-4">Guest</th>
+                      <th className="py-3 px-4">Response Status</th>
+                      <th className="py-3 px-4">Headcount (+1)</th>
+                      <th className="py-3 px-4">+1 Guest Names</th>
+                      <th className="py-3 px-4">Dietary &amp; Notes</th>
+                      {(event as any).costPerPerson > 0 && (
+                        <th className="py-3 px-4">{dict.space.upiCol} / {dict.space.paidLabel}</th>
+                      )}
+                      <th className="py-3 px-4">Responded</th>
+                      <th className="py-3 px-4" aria-label="Actions" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {filteredGuests.map((g) => (
+                      <tr key={g.id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                        <td className="py-3 px-4 font-medium text-foreground">
+                          <div className="flex items-center gap-2">
+                            <span className="text-lg leading-none">{(g as any).avatarEmoji || '👤'}</span>
+                            <span>{g.displayName}</span>
+                          </div>
+                          <div className="text-[11px] text-muted">{g.email || g.phoneNumber || 'Anonymous Guest'}</div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <Badge
+                            variant={
+                              g.status === 'going'
+                                ? 'going'
+                                : g.status === 'maybe'
+                                ? 'maybe'
+                                : g.status === 'declined'
+                                ? 'declined'
+                                : 'muted'
+                            }
+                          >
+                            {g.status === 'going'
+                              ? 'Accepted (Going)'
+                              : g.status === 'declined'
+                              ? 'Rejected (Declined)'
+                              : g.status === 'maybe'
+                              ? 'Tentative (Maybe)'
+                              : 'Invited (Pending)'}
+                          </Badge>
+                        </td>
+                        <td className="py-3 px-4 font-semibold text-foreground">
+                          1 {g.plusOnes > 0 && `+ ${g.plusOnes}`}
+                        </td>
+                        <td className="py-3 px-4 text-foreground font-medium">
+                          {((g as any).plusOneNames || []).length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {(g as any).plusOneNames.map((name: string, i: number) => (
+                                <span key={i} className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px]">
+                                  {name}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-muted">
+                          {g.dietaryPreferences && <div className="text-foreground">🍽️ {g.dietaryPreferences}</div>}
+                          {g.notes && <div>&quot;{g.notes}&quot;</div>}
+                          {!g.dietaryPreferences && !g.notes && '—'}
+                        </td>
+                        {(event as any).costPerPerson > 0 && (
+                          <td className="py-3 px-4">
+                            <div className="text-[11px] text-muted">
+                              ₹{(event as any).costPerPerson} × {g.plusOnes + 1}
+                            </div>
+                            {(g as any).upiId && <div className="text-[11px] font-mono text-foreground">{(g as any).upiId}</div>}
+                            <button
+                              onClick={() => handleTogglePaid(g.id, !(g as any).paid)}
+                              className={`mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full transition-colors ${
+                                (g as any).paid
+                                  ? 'bg-success/20 text-success'
+                                  : 'bg-black/5 dark:bg-white/5 text-muted hover:text-foreground'
+                              }`}
+                            >
+                              {(g as any).paid ? `✓ ${dict.space.paidLabel}` : dict.space.markPaid}
+                            </button>
+                          </td>
+                        )}
+                        <td className="py-3 px-4 text-muted">
+                          {g.respondedAt ? new Date(g.respondedAt).toLocaleDateString() : '—'}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={() => startEditGuest(g)}
+                              title="Edit guest"
+                              className="p-1.5 rounded-lg text-muted hover:text-primary hover:bg-primary/10 transition-colors"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleRemoveGuest(g.id)}
+                              title="Remove guest"
+                              className="p-1.5 rounded-lg text-muted hover:text-declined hover:bg-declined/10 transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+
+          {/* Google Drive album — also on Guest List for discoverability */}
+          <Card>
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="text-base font-serif font-bold text-foreground flex items-center gap-2">
+                Google Drive album
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowDriveHelp(!showDriveHelp)}
+                className="text-[11px] text-primary hover:underline font-medium"
+              >
+                {showDriveHelp ? 'Hide help' : 'How to get Drive link?'}
+              </button>
+            </div>
+            <p className="text-xs text-muted mb-3">
+              Share a Drive folder so guests can add and view event photos.
+            </p>
+            <form onSubmit={handleSaveDriveAlbum} className="space-y-2">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Input
+                  placeholder="https://drive.google.com/..."
+                  value={driveAlbumUrl}
+                  onChange={(e) => setDriveAlbumUrl(e.target.value)}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  onClick={handleOpenDriveToCreateFolder}
+                  className="shrink-0 text-xs"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Open Drive
+                </Button>
+                <Button variant="primary" size="sm" type="submit" isLoading={savingDrive} className="shrink-0">
+                  Save album
+                </Button>
+              </div>
+              {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && (
+                <p className="text-xs text-amber-600">Use a valid Google Drive URL (drive.google.com/...).</p>
+              )}
+              {driveSuccess && (
+                <p className="text-xs text-success font-medium">Drive album saved to the invite.</p>
+              )}
+              {showDriveHelp && (
+                <ol className="mt-2 list-decimal list-inside text-xs text-muted space-y-1 leading-relaxed">
+                  <li>Open Google Drive and create a folder for this event.</li>
+                  <li>Share → Anyone with the link (Viewer or Editor).</li>
+                  <li>Copy the link, paste above, and save.</li>
+                </ol>
+              )}
+            </form>
+          </Card>
+        </div>
       )}
 
       {/* TAB: INVITE & SHARE */}
@@ -1339,7 +1709,7 @@ export default function ManageEventPage() {
               </h2>
               <Button variant="outline" size="sm" onClick={handleSelectSystemContacts}>
                 <Contact className="w-3.5 h-3.5 text-primary" />
-                Select from Device Contacts
+                Import from contacts
               </Button>
             </div>
             <p className="text-xs text-muted mb-4">{dict.space.shareNote}</p>
@@ -1901,10 +2271,46 @@ export default function ManageEventPage() {
         <div className="max-w-2xl mx-auto space-y-6">
           <Card>
             <h2 className="text-base font-serif font-bold text-foreground mb-1 flex items-center gap-2">
-              <Bell className="w-4 h-4 text-primary" />
-              Schedule Event Reminder
+              <AlarmClock className="w-4 h-4 text-primary" />
+              Auto-Reminders
             </h2>
-            <p className="text-xs text-muted mb-3">{dict.space.reminderAuto}</p>
+            <p className="text-xs text-muted mb-3">
+              Email guests, ping the browser, and add the event to Google Calendar.
+            </p>
+
+            <div className="flex flex-wrap gap-2 mb-4">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setReminderChannel('email')}
+                className={reminderChannel === 'email' ? 'ring-2 ring-primary/40' : ''}
+              >
+                Email
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={async () => {
+                  setReminderChannel('push');
+                  await requestWebNotificationPermission();
+                }}
+                className={reminderChannel === 'push' ? 'ring-2 ring-primary/40' : ''}
+              >
+                Web notification
+              </Button>
+              <a
+                href={buildGoogleCalendarUrl()}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-xl border border-border text-xs font-semibold hover:border-primary/40 transition-colors"
+              >
+                <CalendarPlus className="w-3.5 h-3.5 text-primary" />
+                Add to Google Calendar
+              </a>
+            </div>
+
             <form onSubmit={handleCreateReminder} className="space-y-3">
               <Input
                 label="Subject"
@@ -1941,11 +2347,12 @@ export default function ManageEventPage() {
                 <select
                   id="reminder-channel"
                   value={reminderChannel}
-                  onChange={(e) => setReminderChannel(e.target.value as any)}
+                  onChange={(e) => setReminderChannel(e.target.value as 'email' | 'in_app' | 'push')}
                   className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
                 >
-                  <option value="email">{dict.space.channelEmail}</option>
-                  <option value="in_app">{dict.space.channelInApp}</option>
+                  <option value="email">Email</option>
+                  <option value="push">Web notification</option>
+                  <option value="in_app">In-app</option>
                 </select>
               </div>
               <Button variant="primary" size="sm" type="submit">

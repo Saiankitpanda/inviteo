@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebase/admin';
+import { localGetEvent } from '@/lib/server/localEventStore';
 
 export interface VerifiedCaller {
   uid: string;
@@ -70,41 +71,52 @@ export async function getCallerEventRole(
   eventId: string,
   caller: VerifiedCaller
 ): Promise<'owner' | 'co-host' | null> {
-  const eventSnap = await adminDb.collection('events').doc(eventId).get();
-  if (!eventSnap.exists) return null;
+  const local = localGetEvent(eventId);
+  if (local?.ownerId === caller.uid) return 'owner';
 
-  const eventData = eventSnap.data() as any;
-  if (eventData.ownerId === caller.uid) return 'owner';
+  try {
+    const eventSnap = await Promise.race([
+      adminDb.collection('events').doc(eventId).get(),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 2500)),
+    ]);
+    if (!eventSnap.exists) return local ? null : null;
 
-  const membersRef = adminDb.collection('events').doc(eventId).collection('members');
+    const eventData = eventSnap.data() as any;
+    if (eventData.ownerId === caller.uid) return 'owner';
 
-  // 1. Direct UID match
-  const directSnap = await membersRef.doc(caller.uid).get();
-  if (directSnap.exists) {
-    const role = (directSnap.data() as any)?.role;
-    return role === 'owner' ? 'owner' : 'co-host';
-  }
+    const membersRef = adminDb.collection('events').doc(eventId).collection('members');
 
-  // 2. Match by userId, phoneNumber, or email
-  const allMembers = await membersRef.get();
-  const callerDigits = normalizePhoneDigits(caller.phoneNumber);
-  const callerEmail = caller.email?.toLowerCase() || '';
-
-  for (const doc of allMembers.docs) {
-    const m = doc.data() as any;
-    const memberDigits = normalizePhoneDigits(m.phoneNumber);
-    const memberEmail = String(m.email || '').toLowerCase();
-
-    const uidMatch = m.userId && m.userId === caller.uid;
-    const phoneMatch = callerDigits.length >= 7 && memberDigits.endsWith(callerDigits.slice(-10));
-    const emailMatch = callerEmail && memberEmail === callerEmail;
-
-    if (uidMatch || phoneMatch || emailMatch) {
-      if (!m.userId && !caller.isDemo) {
-        await doc.ref.set({ userId: caller.uid }, { merge: true }).catch(() => {});
-      }
-      return m.role === 'owner' ? 'owner' : 'co-host';
+    // 1. Direct UID match
+    const directSnap = await membersRef.doc(caller.uid).get();
+    if (directSnap.exists) {
+      const role = (directSnap.data() as any)?.role;
+      return role === 'owner' ? 'owner' : 'co-host';
     }
+
+    // 2. Match by userId, phoneNumber, or email
+    const allMembers = await membersRef.get();
+    const callerDigits = normalizePhoneDigits(caller.phoneNumber);
+    const callerEmail = caller.email?.toLowerCase() || '';
+
+    for (const doc of allMembers.docs) {
+      const m = doc.data() as any;
+      const memberDigits = normalizePhoneDigits(m.phoneNumber);
+      const memberEmail = String(m.email || '').toLowerCase();
+
+      const uidMatch = m.userId && m.userId === caller.uid;
+      const phoneMatch = callerDigits.length >= 7 && memberDigits.endsWith(callerDigits.slice(-10));
+      const emailMatch = callerEmail && memberEmail === callerEmail;
+
+      if (uidMatch || phoneMatch || emailMatch) {
+        if (!m.userId && !caller.isDemo) {
+          await doc.ref.set({ userId: caller.uid }, { merge: true }).catch(() => {});
+        }
+        return m.role === 'owner' ? 'owner' : 'co-host';
+      }
+    }
+  } catch (err) {
+    console.warn('[getCallerEventRole] Firestore miss:', (err as Error).message);
+    if (local?.ownerId === caller.uid) return 'owner';
   }
 
   return null;

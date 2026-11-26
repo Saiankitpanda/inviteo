@@ -88,56 +88,66 @@ export function InviteCardRenderer({
           ['--invite-on-primary' as string]: theme.colors.onPrimary,
         }}
       >
-      {/* Ambient Background Effect Layer */}
+      {/* Ambient Background Effect Layer — motion catches the eye, respects reduced-motion */}
       {effect === 'aurora' && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-45 motion-reduce:hidden"
-          style={{
-            background: `radial-gradient(circle at 18% 15%, ${primary}55, transparent 55%), radial-gradient(circle at 82% 80%, ${primary}33, transparent 50%)`,
-          }}
+          className={`${styles.effectLayer} ${styles.aurora}`}
+          style={{ ['--fx' as string]: primary }}
         />
       )}
       {effect === 'orbs' && (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden motion-reduce:hidden">
-          <div
-            className="absolute -top-12 -right-12 w-48 h-48 rounded-full blur-3xl opacity-35 animate-pulse"
-            style={{ backgroundColor: primary }}
-          />
-          <div
-            className="absolute -bottom-16 -left-10 w-56 h-56 rounded-full blur-3xl opacity-25"
-            style={{ backgroundColor: primary }}
-          />
+        <div aria-hidden="true" className={`${styles.effectLayer} ${styles.orbs}`}>
+          <span style={{ backgroundColor: primary }} />
+          <span style={{ backgroundColor: primary }} />
+          <span style={{ backgroundColor: primary }} />
         </div>
       )}
       {effect === 'starfield' && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-40 motion-reduce:hidden"
-          style={{
-            backgroundImage: `radial-gradient(${theme.colors.text} 1px, transparent 1px)`,
-            backgroundSize: '26px 26px',
-          }}
+          className={`${styles.effectLayer} ${styles.starfield}`}
+          style={{ ['--fx-text' as string]: theme.colors.text }}
         />
       )}
       {effect === 'shimmer' && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-25 motion-reduce:hidden"
-          style={{
-            background: `linear-gradient(125deg, transparent 20%, ${primary}44 50%, transparent 80%)`,
-          }}
+          className={`${styles.effectLayer} ${styles.shimmer}`}
+          style={{ ['--fx' as string]: primary }}
         />
       )}
       {effect === 'grain' && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-15"
-          style={{
-            backgroundImage: `radial-gradient(${theme.colors.muted} 0.75px, transparent 0.75px)`,
-            backgroundSize: '10px 10px',
-          }}
+          className={`${styles.effectLayer} ${styles.grain}`}
+          style={{ ['--fx-muted' as string]: theme.colors.muted }}
         />
+      )}
+      {effect === 'confetti' && (
+        <div aria-hidden="true" className={`${styles.effectLayer} ${styles.confetti}`}>
+          {Array.from({ length: 14 }).map((_, i) => (
+            <span key={i} style={{ ['--i' as string]: String(i) }} />
+          ))}
+        </div>
+      )}
+      {effect === 'hearts' && (
+        <div aria-hidden="true" className={`${styles.effectLayer} ${styles.hearts}`}>
+          {Array.from({ length: 8 }).map((_, i) => (
+            <span key={i} style={{ ['--i' as string]: String(i) }}>
+              ♥
+            </span>
+          ))}
+        </div>
+      )}
+      {effect === 'balloons' && (
+        <div aria-hidden="true" className={`${styles.effectLayer} ${styles.balloons}`}>
+          {['🎈', '🎉', '🎈', '✨', '🎈', '🎊'].map((glyph, i) => (
+            <span key={i} style={{ ['--i' as string]: String(i) }}>
+              {glyph}
+            </span>
+          ))}
+        </div>
       )}
 
       {/* Cover Hero */}

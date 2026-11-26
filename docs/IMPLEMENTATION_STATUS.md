@@ -40,3 +40,22 @@
 ## Transparent edge conversation — 2026-11-26
 - Replaced enclosed HomeDemoAnimation panel with transparent responsive grid surrounding the same shared 3D invitation; added three natural scenes and scroll/visibility pause logic. Docs updated; no changes to backend or other components.
 - Source-level review only. Full lint/typecheck/Vitest/build and viewport/browser verification pending authenticated local checkout and dependencies. No deployment.
+
+## Design-inspiration UX pass — 2026-11-26
+- Homepage: Apple iMessage-style conversation with shared invite link preview; removed “Explore 20+ Themes”; “Takes ~30 seconds” create messaging; footer link alignment.
+- Create flow: CoverStudio (frosted title + font rail + cover Edit + floating effects toolbar); clubbed event details with optional chips; live font/effect/cover wired into InviteCardRenderer + publish payload.
+- Effects: aurora/orbs/starfield/shimmer plus confetti/hearts/balloons with motion (reduced-motion safe).
+- Host tools: cohost-via-link, guest edit from contacts, Auto-Reminders (email / web notification / Google Calendar), quick actions, Activity comments on public invite.
+- Verification: `tsc --noEmit` passed; Vitest/lint/build pending this turn.
+
+## Autofill / effects / publish fixes — 2026-11-26
+- Autofill: single active suggestion field (no stacked duplicate dropdowns), deduped results, mousedown-safe selection.
+- Effects: particles render across the full Cover Studio stage (not cover-only).
+- Save/Preview/Publish: Firestore emulator timeout + local `.inviteo-local` store fallback so create/publish/invite preview work without Java emulators; Preview invite opens `/i/[token]`.
+- Invitation GET skips hanging Firestore host/reminder lookups for local-store events.
+
+## Guest list / contacts / Drive / Google auth — 2026-11-26
+- Guest List tab: empty state, inline add form, **Import from contacts** (Contacts Picker), Google Drive album card.
+- Guests / events APIs: Firestore timeout + local-store CRUD so guest list works without emulators.
+- Login: **Sign up with Google** label in signup mode; Google popup already wired.
+- Verification: `tsc --noEmit` passed.

@@ -4,7 +4,10 @@ export type BackgroundEffectId =
   | 'grain'
   | 'starfield'
   | 'orbs'
-  | 'shimmer';
+  | 'shimmer'
+  | 'confetti'
+  | 'hearts'
+  | 'balloons';
 
 export type ButtonStyleId = 'pill' | 'rounded' | 'sharp' | 'glass';
 
@@ -14,7 +17,10 @@ export type FontOptionId =
   | 'playful'
   | 'serif-luxe'
   | 'mono-studio'
-  | 'clean-sans';
+  | 'clean-sans'
+  | 'classic'
+  | 'fancy'
+  | 'elegant';
 
 export interface FontOption {
   id: FontOptionId;
@@ -28,6 +34,8 @@ export interface BackgroundEffectOption {
   id: BackgroundEffectId;
   label: string;
   description: string;
+  emoji: string;
+  category: 'all' | 'trending' | 'seasonal' | 'classic' | 'fun';
 }
 
 export interface InviteThemeConfig {
@@ -53,43 +61,64 @@ export interface InviteThemeConfig {
 
 export const FONT_OPTIONS: FontOption[] = [
   {
-    id: 'editorial',
-    label: 'Editorial Serif (Playfair)',
-    displayFont: '"Playfair Display", Georgia, "Noto Sans Devanagari", serif',
+    id: 'classic',
+    label: 'Classic',
+    displayFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
     bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
-    sample: 'Soirée & Supper',
-  },
-  {
-    id: 'modern',
-    label: 'Modern Sans (Space Grotesk)',
-    displayFont: '"Space Grotesk", "Inter", "Noto Sans Devanagari", sans-serif',
-    bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
-    sample: 'Rooftop Sessions',
-  },
-  {
-    id: 'playful',
-    label: 'Rounded Pop (Jakarta)',
-    displayFont: '"Plus Jakarta Sans", system-ui, "Noto Sans Devanagari", sans-serif',
-    bodyFont: '"Plus Jakarta Sans", system-ui, "Noto Sans Devanagari", sans-serif',
-    sample: 'House Party!',
+    sample: 'Pasta night!',
   },
   {
     id: 'serif-luxe',
-    label: 'Classic Luxe (Fraunces)',
+    label: 'Eclectic',
     displayFont: '"Fraunces", Georgia, "Noto Sans Devanagari", serif',
     bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
     sample: 'Mehndi & Gala',
   },
   {
+    id: 'fancy',
+    label: 'Fancy',
+    displayFont: '"Playfair Display", "Fraunces", Georgia, cursive',
+    bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
+    sample: 'dinna party',
+  },
+  {
     id: 'mono-studio',
-    label: 'Studio Mono (JetBrains)',
+    label: 'Digital',
     displayFont: '"JetBrains Mono", ui-monospace, monospace',
     bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
     sample: 'LAUNCH // 2026',
   },
   {
+    id: 'editorial',
+    label: 'Literary',
+    displayFont: '"Playfair Display", Georgia, "Noto Sans Devanagari", serif',
+    bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
+    sample: 'Soirée & Supper',
+  },
+  {
+    id: 'elegant',
+    label: 'Elegant',
+    displayFont: '"Space Grotesk", "Inter", system-ui, sans-serif',
+    bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
+    sample: 'EVENING SOIRÉE',
+  },
+  {
+    id: 'playful',
+    label: 'Simple',
+    displayFont: '"Plus Jakarta Sans", system-ui, "Noto Sans Devanagari", sans-serif',
+    bodyFont: '"Plus Jakarta Sans", system-ui, "Noto Sans Devanagari", sans-serif',
+    sample: 'House Party!',
+  },
+  {
+    id: 'modern',
+    label: 'Modern',
+    displayFont: '"Space Grotesk", "Inter", "Noto Sans Devanagari", sans-serif',
+    bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
+    sample: 'Rooftop Sessions',
+  },
+  {
     id: 'clean-sans',
-    label: 'Crisp Geometric (Inter)',
+    label: 'Clean',
     displayFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
     bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
     sample: 'Sunday Brunch',
@@ -97,12 +126,15 @@ export const FONT_OPTIONS: FontOption[] = [
 ];
 
 export const BACKGROUND_EFFECTS: BackgroundEffectOption[] = [
-  { id: 'none', label: 'Clean Static', description: 'Crisp surface without ambient motion' },
-  { id: 'aurora', label: 'Aurora Glow', description: 'Soft drifting gradient aura' },
-  { id: 'orbs', label: 'Floating Orbs', description: 'Subtle glassmorphic light orbs' },
-  { id: 'starfield', label: 'Starfield', description: 'Gentle twinkling night specks' },
-  { id: 'shimmer', label: 'Silk Shimmer', description: 'Warm metallic light sweep' },
-  { id: 'grain', label: 'Film Grain', description: 'Tactile editorial paper texture' },
+  { id: 'none', label: 'None', description: 'Clean surface', emoji: '🚫', category: 'classic' },
+  { id: 'aurora', label: 'Aurora', description: 'Drifting glow', emoji: '🌌', category: 'trending' },
+  { id: 'orbs', label: 'Orbs', description: 'Floating lights', emoji: '🫧', category: 'fun' },
+  { id: 'starfield', label: 'Stars', description: 'Twinkling night', emoji: '✨', category: 'classic' },
+  { id: 'shimmer', label: 'Shimmer', description: 'Silk light sweep', emoji: '💫', category: 'trending' },
+  { id: 'grain', label: 'Grain', description: 'Film texture', emoji: '🎞️', category: 'classic' },
+  { id: 'confetti', label: 'Confetti', description: 'Falling celebration', emoji: '🎊', category: 'trending' },
+  { id: 'hearts', label: 'Hearts', description: 'Floating hearts', emoji: '💕', category: 'seasonal' },
+  { id: 'balloons', label: 'Balloons', description: 'Rising balloons', emoji: '🎈', category: 'fun' },
 ];
 
 export const INVITE_THEMES: InviteThemeConfig[] = [
