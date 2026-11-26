@@ -77,7 +77,9 @@ export async function getCallerEventRole(
   try {
     const eventSnap = await Promise.race([
       adminDb.collection('events').doc(eventId).get(),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 2500)),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Firestore timeout')), process.env.VERCEL ? 12000 : 2500)
+      ),
     ]);
     if (!eventSnap.exists) return local ? null : null;
 

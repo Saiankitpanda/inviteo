@@ -11,6 +11,7 @@ import { EventCategory } from '@inviteo/domain';
 import { MapPin, Eye, Save, Share2, Music, Video, ExternalLink, Shuffle, Crown, Users, Tag, Link2, Gift, Shirt, Utensils } from 'lucide-react';
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
+import { createSharedPhotoAlbumFolder } from '@/lib/googleDriveAlbum';
 import { authFetch } from '@/lib/authFetch';
 import {
   INVITE_THEMES,
@@ -97,6 +98,7 @@ export default function NewEventPage() {
   >([]);
   const [activeSuggestionField, setActiveSuggestionField] = useState<'location' | 'address' | null>(null);
   const [showDriveHelp, setShowDriveHelp] = useState(false);
+  const [generatingDrive, setGeneratingDrive] = useState(false);
   const [driveGenerated, setDriveGenerated] = useState(false);
 
   // RSVP settings & Inviteo 2.0 Privacy / Questionnaire
@@ -195,6 +197,21 @@ export default function NewEventPage() {
   const handleOpenDriveToCreateFolder = () => {
     window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener,noreferrer');
     setShowDriveHelp(true);
+  };
+
+  const handleGenerateDriveAlbum = async () => {
+    setGeneratingDrive(true);
+    try {
+      const { url } = await createSharedPhotoAlbumFolder(title || selectedTemplate.title, user);
+      setDriveAlbumUrl(url);
+    } catch (err: any) {
+      const msg = err?.code === 'auth/popup-closed-by-user'
+        ? 'Google sign-in was cancelled.'
+        : err?.message || 'Could not create Drive folder.';
+      alert(`${msg}\n\nTip: Allow Drive access in the Google popup, or paste a folder link manually.`);
+    } finally {
+      setGeneratingDrive(false);
+    }
   };
 
   const sticker = STICKERS.find((s) => s.id === stickerId);
@@ -1032,14 +1049,24 @@ export default function NewEventPage() {
                   />
                 </div>
                 <Button
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  onClick={handleGenerateDriveAlbum}
+                  isLoading={generatingDrive}
+                  className="shrink-0 text-xs"
+                >
+                  {dict.event.driveAutoBtn}
+                </Button>
+                <Button
                   variant="outline"
                   size="sm"
                   type="button"
                   onClick={handleOpenDriveToCreateFolder}
-                  className="shrink-0 text-xs border-primary/40 text-primary hover:bg-primary/10"
+                  className="shrink-0 text-xs"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  {dict.event.driveAutoBtn}
+                  {dict.event.driveOpenManual}
                 </Button>
                 {isValidDriveUrl(driveAlbumUrl) && (
                   <a
@@ -1049,10 +1076,15 @@ export default function NewEventPage() {
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-success/40 bg-success/10 text-success text-xs font-semibold hover:bg-success/20 transition-colors shrink-0"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
-                    Open Drive
+                    Open album
                   </a>
                 )}
               </div>
+              {isValidDriveUrl(driveAlbumUrl) && (
+                <p className="text-xs text-success mt-1.5 font-medium">
+                  Guests can open this link and upload photos to your Drive folder.
+                </p>
+              )}
 
               {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && (
                 <p className="text-xs text-amber-500 mt-1 font-medium">

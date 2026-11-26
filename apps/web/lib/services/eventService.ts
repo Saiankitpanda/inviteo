@@ -10,7 +10,10 @@ import {
   localUpdateEvent,
 } from '@/lib/server/localEventStore';
 
-async function withTimeout<T>(promise: Promise<T>, ms = 2500): Promise<T> {
+/** Cold starts on Vercel need more than a couple seconds. */
+const FIRESTORE_TIMEOUT_MS = process.env.VERCEL ? 12000 : 2500;
+
+async function withTimeout<T>(promise: Promise<T>, ms = FIRESTORE_TIMEOUT_MS): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
@@ -140,8 +143,11 @@ export class EventService {
       if (snap.exists) return snap.data();
     } catch (err) {
       console.warn('[EventService] getEvent Firestore miss:', (err as Error).message);
+      if (isLocalStoreEnabled()) return localGetEvent(eventId);
+      throw err;
     }
-    return localGetEvent(eventId);
+    if (isLocalStoreEnabled()) return localGetEvent(eventId);
+    return null;
   }
 
   /**
@@ -154,11 +160,18 @@ export class EventService {
         const { eventId } = inviteSnap.data() as { eventId: string };
         return this.getEvent(eventId);
       }
+      // Token doc missing — still try local only when enabled
+      if (isLocalStoreEnabled()) {
+        return localGetInvitation(token)?.event || null;
+      }
+      return null;
     } catch (err) {
       console.warn('[EventService] getEventByToken Firestore miss:', (err as Error).message);
+      if (isLocalStoreEnabled()) {
+        return localGetInvitation(token)?.event || null;
+      }
+      throw err;
     }
-    const local = localGetInvitation(token);
-    return local?.event || null;
   }
 
   /**
@@ -172,12 +185,16 @@ export class EventService {
       const eventRef = adminDb.collection('events').doc(eventId);
       const snap = await withTimeout(eventRef.get());
       if (!snap.exists) {
-        const local = localGetEvent(eventId);
-        if (!local) throw new Error('Event not found');
-        return localUpdateEvent(eventId, {
-          ...updates,
-          version: (local.version || 1) + 1,
-        });
+        if (isLocalStoreEnabled()) {
+          const local = localGetEvent(eventId);
+          if (local) {
+            return localUpdateEvent(eventId, {
+              ...updates,
+              version: (local.version || 1) + 1,
+            });
+          }
+        }
+        throw new Error('Event not found');
       }
 
       const current = snap.data();
@@ -191,13 +208,17 @@ export class EventService {
       await withTimeout(eventRef.set(updated, { merge: true }));
       return updated;
     } catch (err) {
-      const local = localGetEvent(eventId);
-      if (!local) throw err;
-      console.warn('[EventService] updateEvent Firestore miss — local fallback:', (err as Error).message);
-      return localUpdateEvent(eventId, {
-        ...updates,
-        version: (local.version || 1) + 1,
-      });
+      if (isLocalStoreEnabled()) {
+        const local = localGetEvent(eventId);
+        if (local) {
+          console.warn('[EventService] updateEvent Firestore miss — local fallback:', (err as Error).message);
+          return localUpdateEvent(eventId, {
+            ...updates,
+            version: (local.version || 1) + 1,
+          });
+        }
+      }
+      throw err;
     }
   }
 
@@ -347,7 +368,8 @@ export class EventService {
       return snap.docs.map((d) => d.data());
     } catch (err) {
       console.warn('[EventService] getGuests Firestore miss:', (err as Error).message);
-      return localListGuests(eventId);
+      if (isLocalStoreEnabled()) return localListGuests(eventId);
+      throw err;
     }
   }
 }

@@ -3,6 +3,7 @@ import { EventService } from '@/lib/services/eventService';
 import { adminDb } from '@/lib/firebase/admin';
 import { requireEventRole } from '@/lib/server/auth';
 import {
+  isLocalStoreEnabled,
   localAddGuest,
   localGetEvent,
   localListGuests,
@@ -10,7 +11,7 @@ import {
   localUpdateGuest,
 } from '@/lib/server/localEventStore';
 
-async function withTimeout<T>(promise: Promise<T>, ms = 2500): Promise<T> {
+async function withTimeout<T>(promise: Promise<T>, ms = process.env.VERCEL ? 12000 : 2500): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
@@ -35,14 +36,18 @@ export async function GET(
 
     try {
       const guests = await withTimeout(EventService.getGuests(eventId));
-      if (guests.length > 0 || !localGetEvent(eventId)) {
+      if (guests.length > 0 || !(isLocalStoreEnabled() && localGetEvent(eventId))) {
         return NextResponse.json({ success: true, guests });
       }
     } catch (err) {
       console.warn('[GET guests] Firestore miss:', (err as Error).message);
+      if (!isLocalStoreEnabled()) throw err;
     }
 
-    return NextResponse.json({ success: true, guests: localListGuests(eventId) });
+    return NextResponse.json({
+      success: true,
+      guests: isLocalStoreEnabled() ? localListGuests(eventId) : [],
+    });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
@@ -67,7 +72,7 @@ export async function POST(
     const phoneNumber = String(body.phoneNumber || body.phone || '').trim();
     const notes = String(body.notes || '').trim();
 
-    if (localGetEvent(eventId)?._localStore) {
+    if (isLocalStoreEnabled() && localGetEvent(eventId)?._localStore) {
       const guest = localAddGuest(eventId, { displayName, email, phoneNumber, notes });
       return NextResponse.json({ success: true, guest }, { status: 201 });
     }
@@ -108,12 +113,15 @@ export async function POST(
       await withTimeout(guestRef.set(guest));
       return NextResponse.json({ success: true, guest }, { status: 201 });
     } catch (err) {
-      console.warn('[POST guests] Firestore miss — local fallback:', (err as Error).message);
-      const guest = localAddGuest(eventId, { displayName, email, phoneNumber, notes });
-      if (!guest) {
-        return NextResponse.json({ success: false, error: 'Event not found' }, { status: 404 });
+      console.warn('[POST guests] Firestore miss:', (err as Error).message);
+      if (isLocalStoreEnabled()) {
+        const guest = localAddGuest(eventId, { displayName, email, phoneNumber, notes });
+        if (!guest) {
+          return NextResponse.json({ success: false, error: 'Event not found' }, { status: 404 });
+        }
+        return NextResponse.json({ success: true, guest }, { status: 201 });
       }
-      return NextResponse.json({ success: true, guest }, { status: 201 });
+      throw err;
     }
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
@@ -135,7 +143,7 @@ export async function DELETE(
       return NextResponse.json({ success: false, error: 'guestId is required' }, { status: 400 });
     }
 
-    if (localGetEvent(eventId)?._localStore) {
+    if (isLocalStoreEnabled() && localGetEvent(eventId)?._localStore) {
       localRemoveGuest(eventId, guestId);
       return NextResponse.json({ success: true, removed: guestId });
     }
@@ -164,8 +172,12 @@ export async function DELETE(
         })
       );
     } catch (err) {
-      console.warn('[DELETE guests] Firestore miss — local fallback:', (err as Error).message);
-      localRemoveGuest(eventId, guestId);
+      console.warn('[DELETE guests] Firestore miss:', (err as Error).message);
+      if (isLocalStoreEnabled()) {
+        localRemoveGuest(eventId, guestId);
+      } else {
+        throw err;
+      }
     }
 
     return NextResponse.json({ success: true, removed: guestId });
@@ -204,7 +216,7 @@ export async function PATCH(
       update.dietaryPreferences = body.dietaryPreferences.trim().slice(0, 200);
     }
 
-    if (localGetEvent(eventId)?._localStore) {
+    if (isLocalStoreEnabled() && localGetEvent(eventId)?._localStore) {
       const guest = localUpdateGuest(eventId, guestId, update);
       if (!guest) {
         return NextResponse.json({ success: false, error: 'Guest not found' }, { status: 404 });
@@ -216,8 +228,10 @@ export async function PATCH(
       const ref = adminDb.collection('events').doc(eventId).collection('guests').doc(guestId);
       const snap = await withTimeout(ref.get());
       if (!snap.exists) {
-        const local = localUpdateGuest(eventId, guestId, update);
-        if (local) return NextResponse.json({ success: true, guest: local });
+        if (isLocalStoreEnabled()) {
+          const local = localUpdateGuest(eventId, guestId, update);
+          if (local) return NextResponse.json({ success: true, guest: local });
+        }
         return NextResponse.json({ success: false, error: 'Guest not found' }, { status: 404 });
       }
 
@@ -225,12 +239,15 @@ export async function PATCH(
       const after = await withTimeout(ref.get());
       return NextResponse.json({ success: true, guest: after.data() });
     } catch (err) {
-      console.warn('[PATCH guests] Firestore miss — local fallback:', (err as Error).message);
-      const guest = localUpdateGuest(eventId, guestId, update);
-      if (!guest) {
-        return NextResponse.json({ success: false, error: 'Guest not found' }, { status: 404 });
+      console.warn('[PATCH guests] Firestore miss:', (err as Error).message);
+      if (isLocalStoreEnabled()) {
+        const guest = localUpdateGuest(eventId, guestId, update);
+        if (!guest) {
+          return NextResponse.json({ success: false, error: 'Guest not found' }, { status: 404 });
+        }
+        return NextResponse.json({ success: true, guest });
       }
-      return NextResponse.json({ success: true, guest });
+      throw err;
     }
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });

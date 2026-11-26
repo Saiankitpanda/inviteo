@@ -59,3 +59,8 @@
 - Guests / events APIs: Firestore timeout + local-store CRUD so guest list works without emulators.
 - Login: **Sign up with Google** label in signup mode; Google popup already wired.
 - Verification: `tsc --noEmit` passed.
+
+## Vercel invitation fix — 2026-11-26
+- Stop writing `.inviteo-local` under `/var/task` (read-only on Vercel); memory-only if ever needed; local store **off** on Vercel.
+- Admin SDK never uses Firestore emulator on serverless; invitation create/get use real Firestore with longer cold-start timeout.
+- Drive: **Generate upload link** creates a shared Drive folder guests can upload into.

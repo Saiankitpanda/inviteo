@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } from '@inviteo/domain';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
+import { createSharedPhotoAlbumFolder } from '@/lib/googleDriveAlbum';
 import { authFetch } from '@/lib/authFetch';
 import {
   Calendar,
@@ -115,6 +116,7 @@ export default function ManageEventPage() {
   // Google Drive Album link & on-demand help
   const [driveAlbumUrl, setDriveAlbumUrl] = useState('');
   const [savingDrive, setSavingDrive] = useState(false);
+  const [generatingDrive, setGeneratingDrive] = useState(false);
   const [showDriveHelp, setShowDriveHelp] = useState(false);
   const [driveSuccess, setDriveSuccess] = useState(false);
 
@@ -208,28 +210,47 @@ export default function ManageEventPage() {
     setShowDriveHelp(true);
   };
 
+  const persistDriveAlbumUrl = async (url: string) => {
+    const res = await authFetch(`/api/events/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ driveAlbumUrl: url.trim() }),
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || 'Failed to update Drive album link');
+    setEvent(data.event);
+    setDriveAlbumUrl(url.trim());
+    setDriveSuccess(true);
+    setTimeout(() => setDriveSuccess(false), 3000);
+  };
+
   const handleSaveDriveAlbum = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!driveAlbumUrl.trim()) return;
     setSavingDrive(true);
     try {
-      const res = await authFetch(`/api/events/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ driveAlbumUrl: driveAlbumUrl.trim() }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setEvent(data.event);
-        setDriveSuccess(true);
-        setTimeout(() => setDriveSuccess(false), 3000);
-      } else {
-        alert(data.error || 'Failed to update Drive album link');
-      }
+      await persistDriveAlbumUrl(driveAlbumUrl.trim());
     } catch (err: any) {
       alert(err.message);
     } finally {
       setSavingDrive(false);
+    }
+  };
+
+  const handleGenerateDriveAlbum = async () => {
+    setGeneratingDrive(true);
+    try {
+      const { url } = await createSharedPhotoAlbumFolder(event?.title || 'Event', user);
+      setDriveAlbumUrl(url);
+      await persistDriveAlbumUrl(url);
+    } catch (err: any) {
+      const msg =
+        err?.code === 'auth/popup-closed-by-user'
+          ? 'Google sign-in was cancelled.'
+          : err?.message || 'Could not create Drive folder.';
+      alert(`${msg}\n\nTip: Allow Drive access in the Google popup, or paste a folder link manually.`);
+    } finally {
+      setGeneratingDrive(false);
     }
   };
 
@@ -1646,18 +1667,18 @@ export default function ManageEventPage() {
           <Card>
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-base font-serif font-bold text-foreground flex items-center gap-2">
-                Google Drive album
+                Google Drive photo album
               </h2>
               <button
                 type="button"
                 onClick={() => setShowDriveHelp(!showDriveHelp)}
                 className="text-[11px] text-primary hover:underline font-medium"
               >
-                {showDriveHelp ? 'Hide help' : 'How to get Drive link?'}
+                {showDriveHelp ? 'Hide help' : 'How it works'}
               </button>
             </div>
             <p className="text-xs text-muted mb-3">
-              Share a Drive folder so guests can add and view event photos.
+              One tap creates a Drive folder guests can upload photos into.
             </p>
             <form onSubmit={handleSaveDriveAlbum} className="space-y-2">
               <div className="flex flex-col sm:flex-row gap-2">
@@ -1666,6 +1687,16 @@ export default function ManageEventPage() {
                   value={driveAlbumUrl}
                   onChange={(e) => setDriveAlbumUrl(e.target.value)}
                 />
+                <Button
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  onClick={handleGenerateDriveAlbum}
+                  isLoading={generatingDrive}
+                  className="shrink-0 text-xs"
+                >
+                  Generate upload link
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -1676,21 +1707,23 @@ export default function ManageEventPage() {
                   <ExternalLink className="w-3.5 h-3.5" />
                   Open Drive
                 </Button>
-                <Button variant="primary" size="sm" type="submit" isLoading={savingDrive} className="shrink-0">
-                  Save album
+                <Button variant="secondary" size="sm" type="submit" isLoading={savingDrive} className="shrink-0">
+                  Save
                 </Button>
               </div>
               {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && (
                 <p className="text-xs text-amber-600">Use a valid Google Drive URL (drive.google.com/...).</p>
               )}
               {driveSuccess && (
-                <p className="text-xs text-success font-medium">Drive album saved to the invite.</p>
+                <p className="text-xs text-success font-medium">
+                  Upload link ready — guests open it from the invite to add photos.
+                </p>
               )}
               {showDriveHelp && (
                 <ol className="mt-2 list-decimal list-inside text-xs text-muted space-y-1 leading-relaxed">
-                  <li>Open Google Drive and create a folder for this event.</li>
-                  <li>Share → Anyone with the link (Viewer or Editor).</li>
-                  <li>Copy the link, paste above, and save.</li>
+                  <li>Click Generate — we create a folder in your Google Drive.</li>
+                  <li>Anyone with the link can upload (you stay the owner).</li>
+                  <li>The link is saved on the invite automatically.</li>
                 </ol>
               )}
             </form>
@@ -2119,22 +2152,32 @@ export default function ManageEventPage() {
                 <form onSubmit={handleSaveDriveAlbum} className="space-y-2">
                   <div className="flex flex-col sm:flex-row gap-2">
                     <Input
-                      placeholder="Paste your shared Google Drive folder link (https://drive.google.com/...)"
+                      placeholder="Auto-generated or paste Drive folder link"
                       value={driveAlbumUrl}
                       onChange={(e) => setDriveAlbumUrl(e.target.value)}
                     />
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      type="button"
+                      onClick={handleGenerateDriveAlbum}
+                      isLoading={generatingDrive}
+                      className="shrink-0 text-xs"
+                    >
+                      Generate upload link
+                    </Button>
                     <Button
                       variant="outline"
                       size="sm"
                       type="button"
                       onClick={handleOpenDriveToCreateFolder}
-                      className="shrink-0 text-xs text-primary border-primary/40"
+                      className="shrink-0 text-xs"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
-                      Open Google Drive ↗
+                      Open Drive
                     </Button>
-                    <Button variant="primary" size="sm" type="submit" isLoading={savingDrive} className="shrink-0">
-                      Save Album
+                    <Button variant="secondary" size="sm" type="submit" isLoading={savingDrive} className="shrink-0">
+                      Save
                     </Button>
                     {isValidDriveUrl(driveAlbumUrl) && (
                       <a
@@ -2144,26 +2187,27 @@ export default function ManageEventPage() {
                         className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-success/40 bg-success/10 text-success text-xs font-semibold hover:bg-success/20 transition-colors shrink-0"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                        Open Drive
+                        Open album
                       </a>
                     )}
                   </div>
                   {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && (
                     <p className="text-xs text-amber-500 font-medium">
-                      ⚠️ Note: Please make sure your link is a valid Google Drive URL (https://drive.google.com/...)
+                      Use a valid Google Drive URL (https://drive.google.com/...)
                     </p>
                   )}
                   {driveSuccess && (
-                    <p className="text-xs text-success font-medium">✓ Drive album link saved to public invitation pass!</p>
+                    <p className="text-xs text-success font-medium">
+                      Upload link saved — guests can add photos from the invite.
+                    </p>
                   )}
                   {showDriveHelp && (
                     <div className="mt-3 p-3.5 rounded-xl bg-black/5 dark:bg-white/5 border border-border text-xs text-foreground space-y-1.5 animate-in fade-in">
-                      <p className="font-bold text-primary">Steps to create and link your Google Drive folder:</p>
+                      <p className="font-bold text-primary">Auto-generate photo upload link</p>
                       <ol className="list-decimal list-inside space-y-1 text-muted leading-relaxed">
-                        <li>Click <strong>&quot;Open Google Drive&quot;</strong> (opens <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" className="text-primary underline">drive.google.com</a>).</li>
-                        <li>Click <strong>&quot;+ New&quot; &gt; &quot;New folder&quot;</strong> (e.g. &quot;{event?.title || 'Party'} Photos&quot;).</li>
-                        <li>Right-click the created folder &gt; <strong>&quot;Share&quot;</strong> &gt; set General Access to <strong>&quot;Anyone with the link&quot;</strong> (Viewer or Editor).</li>
-                        <li>Click <strong>&quot;Copy link&quot;</strong>, paste it into the box above, and click <strong>&quot;Save Album&quot;</strong>!</li>
+                        <li>Click <strong>Generate upload link</strong> and allow Drive access in Google.</li>
+                        <li>We create a folder in your Drive and share it so guests can upload.</li>
+                        <li>The link is saved on the invite automatically.</li>
                       </ol>
                     </div>
                   )}

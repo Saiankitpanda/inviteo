@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import os from 'os';
 
 type StoreShape = {
   events: Record<string, any>;
@@ -8,38 +9,91 @@ type StoreShape = {
   guests: Record<string, any[]>;
 };
 
-const STORE_DIR = path.join(process.cwd(), '.inviteo-local');
-const STORE_FILE = path.join(STORE_DIR, 'events.json');
+const g = globalThis as unknown as { __inviteoLocalStore?: StoreShape };
 
 function emptyStore(): StoreShape {
   return { events: {}, invitations: {}, guests: {} };
 }
 
+function isServerlessRuntime(): boolean {
+  return Boolean(
+    process.env.VERCEL ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME ||
+      process.env.FUNCTION_TARGET ||
+      process.cwd() === '/var/task'
+  );
+}
+
+/** Disk persistence is for local/dev only — never on Vercel/Lambda. */
+function resolveStoreFile(): string | null {
+  if (isServerlessRuntime()) return null;
+  const candidates = [
+    path.join(process.cwd(), '.inviteo-local', 'events.json'),
+    path.join(os.tmpdir(), 'inviteo-local', 'events.json'),
+  ];
+  for (const file of candidates) {
+    try {
+      const dir = path.dirname(file);
+      fs.mkdirSync(dir, { recursive: true });
+      // Prove the directory is writable before selecting it.
+      const probe = path.join(dir, '.write-probe');
+      fs.writeFileSync(probe, 'ok');
+      fs.unlinkSync(probe);
+      return file;
+    } catch {
+      // try next
+    }
+  }
+  return null;
+}
+
+const STORE_FILE = resolveStoreFile();
+
+function memoryStore(): StoreShape {
+  if (!g.__inviteoLocalStore) g.__inviteoLocalStore = emptyStore();
+  return g.__inviteoLocalStore;
+}
+
 function readStore(): StoreShape {
+  if (!STORE_FILE) return memoryStore();
   try {
-    if (!fs.existsSync(STORE_FILE)) return emptyStore();
+    if (!fs.existsSync(STORE_FILE)) return memoryStore();
     const raw = fs.readFileSync(STORE_FILE, 'utf8');
     const parsed = JSON.parse(raw);
-    return {
+    const next = {
       events: parsed.events || {},
       invitations: parsed.invitations || {},
       guests: parsed.guests || {},
     };
+    g.__inviteoLocalStore = next;
+    return next;
   } catch {
-    return emptyStore();
+    return memoryStore();
   }
 }
 
 function writeStore(store: StoreShape) {
-  fs.mkdirSync(STORE_DIR, { recursive: true });
-  fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), 'utf8');
+  g.__inviteoLocalStore = store;
+  if (!STORE_FILE) return; // memory-only on serverless
+  try {
+    fs.mkdirSync(path.dirname(STORE_FILE), { recursive: true });
+    fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), 'utf8');
+  } catch (err) {
+    // Never crash request handlers (e.g. read-only FS). Keep memory copy.
+    console.warn('[localEventStore] disk write skipped:', (err as Error).message);
+  }
 }
 
+/**
+ * Local file/memory fallback is for emulator / offline local only.
+ * On Vercel it must stay off — invitations need durable Firestore.
+ */
 export function isLocalStoreEnabled(): boolean {
+  if (process.env.INVITEO_LOCAL_STORE === 'true') return true;
+  if (isServerlessRuntime()) return false;
   return (
     process.env.FIREBASE_USE_EMULATOR === 'true' ||
-    process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true' ||
-    process.env.INVITEO_LOCAL_STORE === 'true'
+    process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true'
   );
 }
 

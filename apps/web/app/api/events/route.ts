@@ -141,7 +141,9 @@ export async function POST(req: NextRequest) {
       try {
         await Promise.race([
           adminDb.collection('events').doc(event.id).set(extras, { merge: true }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 2500)),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('Firestore timeout')), process.env.VERCEL ? 12000 : 2500)
+          ),
         ]);
       } catch (err) {
         console.warn('[POST /api/events] extras merge skipped:', (err as Error).message);
