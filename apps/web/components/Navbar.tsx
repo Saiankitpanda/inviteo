@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Button } from '@/components/ui/Button';
-import { Settings, LogIn, LogOut, Bell } from 'lucide-react';
+import { Settings, LogIn, LogOut, Bell, CalendarDays } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
   const { user, signOut } = useAuth();
@@ -22,7 +22,7 @@ export const Navbar: React.FC = () => {
         .then((d) => {
           if (d.success) setNotifications(d.notifications);
         })
-        .catch(() => {});
+        .catch(() => { });
     };
     load();
     const id = setInterval(load, 30000);
@@ -40,27 +40,32 @@ export const Navbar: React.FC = () => {
   return (
     <header className="sticky top-0 z-50 w-full backdrop-blur-xl bg-canvas/80 border-b border-border transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        {/* Brand Logo only */}
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="flex flex-col">
-            <img
-              src="/assets/brand/wordmark-light.svg"
-              alt="inviteo"
-              className="h-9 w-auto dark:hidden group-hover:scale-[1.02] transition-transform"
-            />
-            <img
-              src="/assets/brand/wordmark-dark.svg"
-              alt="inviteo"
-              className="h-9 w-auto hidden dark:block group-hover:scale-[1.02] transition-transform"
-            />
-            <span className="text-[10px] text-muted hidden sm:inline tracking-wider font-sans uppercase pl-11 -mt-1.5">
+        {/* Brand Logo (Cleanly aligned, zero overlap) */}
+        <Link href="/" className="flex items-center gap-3 group shrink-0">
+          <img
+            src="/assets/brand/icon.svg"
+            alt="inviteo"
+            className="w-9 h-9 rounded-xl shadow-sm group-hover:scale-105 transition-transform shrink-0"
+          />
+          <div className="flex flex-col leading-none">
+            <span className="text-xl font-bold tracking-tight text-foreground font-serif">
+              inviteo
+            </span>
+            <span className="text-[10px] text-muted hidden sm:inline tracking-wider font-sans uppercase mt-0.5">
               {dict.brand.tagline}
             </span>
           </div>
         </Link>
 
-        {/* Right: Auth / Profile */}
+        {/* Right: My Events + Auth / Profile */}
         <div className="flex items-center gap-2 sm:gap-3">
+          <Link
+            href="/app"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border text-xs font-semibold text-foreground hover:border-primary/50 transition-colors"
+          >
+            <CalendarDays className="w-3.5 h-3.5 text-primary" />
+            <span>My Events</span>
+          </Link>
           {user ? (
             <div className="flex items-center gap-2">
               <div className="relative" ref={notifRef}>
