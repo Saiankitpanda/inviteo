@@ -1,0 +1,36 @@
+.card3dWrap {
+  perspective: 1000px;
+}
+
+.card3dInner {
+  transform-style: preserve-3d;
+  transform: rotate3d(0.35, -0.7, 0, 4deg);
+  transition: transform 500ms ease-in-out, box-shadow 500ms ease-in-out;
+  box-shadow: rgba(15, 23, 42, 0.22) 0px 26px 40px -18px;
+}
+
+@media (hover: hover) {
+  .card3dWrap:hover .card3dInner {
+    transform: rotate3d(0.45, 0.9, 0, 10deg);
+    box-shadow: rgba(15, 23, 42, 0.34) 0px 34px 52px -16px;
+  }
+}
+
+.layerLift {
+  transform: translate3d(0, 0, 22px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card3dInner {
+    transform: none;
+    transition: none;
+  }
+
+  .card3dWrap:hover .card3dInner {
+    transform: none;
+  }
+
+  .layerLift {
+    transform: none;
+  }
+}

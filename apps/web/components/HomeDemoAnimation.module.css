@@ -23,6 +23,9 @@
 .invite > div { max-width:220px; }
 .sharedLabel { font-size:9px; line-height:1.5; letter-spacing:1.4px; font-weight:700; text-align:center; color:var(--muted,currentColor); }
 .status { display:inline-flex; align-items:center; justify-content:center; gap:6px; background:#e4ebdd; color:#36563e; border:1px solid #d5dfcb; border-radius:99px; padding:6px 12px; font-size:11px; font-weight:700; text-align:center; }
+.signups { display:flex; align-items:center; justify-content:center; gap:5px; margin-top:2px; }
+.signupChip { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-size:10px; font-weight:800; color:#6b6a75; border:1.5px dashed #b9b7c4; opacity:.6; transition:transform .3s ease, opacity .3s ease; }
+.signupJoined { color:#26251e; border:1.5px solid #36563e; opacity:1; transform:scale(1.06); }
 .message { display:flex; align-items:flex-start; gap:8px; width:100%; max-width:300px; min-width:0; }
 .slot0 { grid-column:1; grid-row:1; justify-self:start; }
 .slot1 { grid-column:1; grid-row:2; justify-self:start; padding-left:clamp(0px,2vw,30px); }
@@ -32,17 +35,20 @@
 .messageContent { min-width:0; }
 .sender,.time { font-size:10px; color:var(--muted,currentColor); }
 .slot2 .sender,.slot2 .time,.slot3 .sender,.slot3 .time { text-align:right; display:block; }
-.bubble { margin:4px 0; background:#eae6f4; color:#292538; padding:12px 14px; border-radius:6px 17px 17px 17px; font-size:13px; line-height:1.5; overflow-wrap:anywhere; box-shadow:0 7px 18px -12px #29253840; }
-.slot1 .bubble { background:#f8e4d9; color:#493930; }
-.slot3 .bubble { background:#dde8d9; color:#354431; }
-.bubble.hostBubble { background:#48553f; color:white; }
-.slot2 .bubble,.slot3 .bubble { border-radius:17px 6px 17px 17px; }
+.bubble { margin:4px 0; background:#f2f2f7; color:#1c1c1e; padding:11px 14px; border-radius:18px 18px 18px 5px; font-size:13px; line-height:1.45; overflow-wrap:anywhere; box-shadow:0 6px 16px -10px rgba(15,23,42,.22); }
+.slot1 .bubble { background:#e9e9eb; color:#1c1c1e; }
+.slot3 .bubble { background:#f2f2f7; color:#1c1c1e; }
+.bubble.hostBubble { background:#007aff; color:#ffffff; border-radius:18px 18px 5px 18px; }
+.slot2 .bubble,.slot3 .bubble { border-radius:18px 18px 5px 18px; }
 .message[data-enter='true'] { animation:messageArrive .55s ease-out both; }
-.slot1[data-enter='true'] { animation-delay:.65s; }
-.slot2[data-enter='true'] { animation-delay:1.3s; }
-.slot3[data-enter='true'] { animation-delay:1.95s; }
-.section[data-running='false'] .message { animation:none; }
+.slot1[data-enter='true'] { animation-delay:.85s; }
+.slot2[data-enter='true'] { animation-delay:1.8s; }
+.slot3[data-enter='true'] { animation-delay:2.65s; }
+.invite[data-delayed='true'][data-enter='true'] { animation:inviteArrive .65s ease-out 1.95s both; }
+.section[data-running='false'] .message,
+.section[data-running='false'] .invite { animation:none; opacity:1; }
 @keyframes messageArrive { from { opacity:0; transform:translateY(9px); } to { opacity:1; transform:translateY(0); } }
+@keyframes inviteArrive { from { opacity:0; transform:translateY(14px) scale(.96); } to { opacity:1; transform:translateY(0) scale(1); } }
 .footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 18px; padding:16px 12px 0; }
 .progress,.controls { display:flex; align-items:center; gap:3px; }
 .progress button,.controls button { min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:6px; font-size:12px; border-radius:99px; border:1px solid transparent; color:inherit; background:transparent; cursor:pointer; }
@@ -65,4 +71,4 @@
   .sharedLabel { font-size:9px; }
   .footer { gap:3px; }
 }
-@media(prefers-reduced-motion:reduce) { .message { animation:none !important; } }
+@media(prefers-reduced-motion:reduce) { .message, .invite { animation:none !important; opacity:1 !important; } }

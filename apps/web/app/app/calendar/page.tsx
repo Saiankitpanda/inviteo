@@ -8,13 +8,14 @@ import { authFetch } from '@/lib/authFetch';
 import { useAuth } from '@/lib/context/AuthContext';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
-import { CalendarDays, Download, ExternalLink, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { CalendarDays, Download, ExternalLink, ChevronLeft, ChevronRight, Plus, Share2, FileText } from 'lucide-react';
 
 export default function CalendarPage() {
   const { user } = useAuth();
   const [events, setEvents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [inviteCopied, setInviteCopied] = useState(false);
   const [currentMonth, setCurrentMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -24,8 +25,13 @@ export default function CalendarPage() {
   const loadEvents = async () => {
     setLoading(true);
     setError(null);
+    if (!user) {
+      setEvents([]);
+      setLoading(false);
+      return;
+    }
     try {
-      const res = await authFetch(`/api/events?userId=${user?.uid || 'demo-host-1'}`);
+      const res = await authFetch(`/api/events?userId=${user.uid}`);
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Could not load calendar');
       const sorted = (data.events || []).sort((a: any, b: any) =>
@@ -46,9 +52,67 @@ export default function CalendarPage() {
 
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
+  const now = new Date();
+  const monthDiff = (year - now.getFullYear()) * 12 + (month - now.getMonth());
   const firstDayOffset = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const monthLabel = currentMonth.toLocaleString(undefined, { month: 'long', year: 'numeric' });
+
+  const calendarMood =
+    monthDiff <= -2
+      ? {
+          emoji: '😢',
+          label: 'Too far in the past',
+          title: `Way back in ${monthLabel}`,
+          description: 'Those days have already passed. Jump back to this month to plan something new!',
+          isCurrentMonth: false,
+        }
+      : monthDiff < 0
+        ? {
+            emoji: '😔',
+            label: 'Past month',
+            title: `${monthLabel} has passed`,
+            description: 'Return to this month to invite friends and publish a new event.',
+            isCurrentMonth: false,
+          }
+        : monthDiff >= 4
+          ? {
+              emoji: '🚀',
+              label: 'Way ahead in the future',
+              title: `Planning ahead for ${monthLabel}`,
+              description: 'You are way ahead! Save a draft now and invite guests closer to the date.',
+              isCurrentMonth: false,
+            }
+          : monthDiff > 0
+            ? {
+                emoji: '🗓️',
+                label: 'Upcoming month',
+                title: `Nothing planned for ${monthLabel}${selectedDay ? ` ${selectedDay}` : ''}`,
+                description: 'Start a draft or invite friends early before calendars fill up.',
+                isCurrentMonth: false,
+              }
+            : {
+                emoji: '🥳',
+                label: 'This month',
+                title: selectedDay
+                  ? `Make ${monthLabel.split(' ')[0]} ${selectedDay} happen!`
+                  : `This month (${monthLabel}) is wide open`,
+                description: 'Invite friends into Inviteo, save a draft to refine later, or create and publish your event now.',
+                isCurrentMonth: true,
+              };
+
+  const handleInviteToApp = async () => {
+    const url = typeof window !== 'undefined' ? window.location.origin : 'https://inviteo.app';
+    try {
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(`Join me on Inviteo to plan & RSVP together: ${url}`);
+      }
+    } catch {
+      // Clipboard may be restricted
+    }
+    setInviteCopied(true);
+    window.setTimeout(() => setInviteCopied(false), 2500);
+  };
 
   const eventsInMonth = events.filter((ev) => {
     if (!ev.startAt) return false;
@@ -103,7 +167,7 @@ export default function CalendarPage() {
           <Link href="/app/events/new">
             <Button variant="primary" size="sm">
               <Plus className="w-4 h-4" />
-              Add Event
+              + Create Event
             </Button>
           </Link>
         </div>
@@ -179,24 +243,38 @@ export default function CalendarPage() {
       ) : error ? (
         <FeedbackState variant="network-error" title="Could not load calendar" description={error} onRetry={loadEvents} />
       ) : eventsOnSelectedDay.length === 0 ? (
-        <Card className="p-8 text-center space-y-4">
-          <div className="text-5xl leading-none" role="img" aria-label="Bored face">
-            🥱
+        <Card className="p-8 text-center space-y-5">
+          <div className="text-5xl leading-none" role="img" aria-label={calendarMood.label}>
+            {calendarMood.emoji}
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1.5 max-w-md mx-auto">
             <h2 className="text-xl font-serif font-bold text-foreground">
-              {selectedDay ? `Nothing planned for ${monthLabel.split(' ')[0]} ${selectedDay}` : 'Calendar is wide open'}
+              {calendarMood.title}
             </h2>
             <p className="text-sm text-muted">
-              Feeling bored? Turn an ordinary day into a gathering with friends!
+              {calendarMood.description}
             </p>
           </div>
-          <Link href="/app/events/new" className="inline-block">
-            <Button variant="primary">
-              <Plus className="w-4 h-4" />
-              Add Event
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {calendarMood.isCurrentMonth && (
+              <Button type="button" variant="secondary" onClick={handleInviteToApp}>
+                <Share2 className="w-4 h-4" />
+                {inviteCopied ? 'Invite Link Copied!' : 'Invite People to App'}
+              </Button>
+            )}
+            <Link href="/app/events/new">
+              <Button variant="secondary">
+                <FileText className="w-4 h-4" />
+                Publish to Draft
+              </Button>
+            </Link>
+            <Link href="/app/events/new">
+              <Button variant="primary">
+                <Plus className="w-4 h-4" />
+                + Create Event
+              </Button>
+            </Link>
+          </div>
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

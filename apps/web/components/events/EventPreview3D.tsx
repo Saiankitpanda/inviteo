@@ -18,6 +18,12 @@ interface EventPreview3DProps {
   metaText?: string;
   /** Marketing feature variant: use a numbered step badge instead of an event date. */
   featureStep?: number;
+  /** Optional custom 2-line corner badge (e.g. "THEME" / "01"). */
+  badgeTop?: string;
+  badgeBottom?: string;
+  /** Optional click handler when used as an interactive selector (e.g. /sample). */
+  onSelect?: () => void;
+  selected?: boolean;
 }
 
 export function EventPreview3D({
@@ -31,6 +37,10 @@ export function EventPreview3D({
   hostName,
   metaText,
   featureStep,
+  badgeTop,
+  badgeBottom,
+  onSelect,
+  selected,
 }: EventPreview3DProps) {
   const isFeature = featureStep !== undefined;
   const parsed = startAt ? new Date(startAt) : null;
@@ -40,6 +50,9 @@ export function EventPreview3D({
       : 'TBA';
   const day =
     parsed && !isNaN(parsed.getTime()) ? String(parsed.getDate()) : '--';
+  const cornerTop = badgeTop ?? (isFeature ? 'STEP' : month);
+  const cornerBottom =
+    badgeBottom ?? (isFeature ? String(featureStep).padStart(2, '0') : day);
 
   return (
     <div
@@ -53,22 +66,34 @@ export function EventPreview3D({
     >
       <div className={isFeature ? `${styles.previewCard} ${styles.featureCard}` : styles.previewCard}>
         <div className={styles.previewDate} aria-hidden="true">
-          <span className={styles.month}>{isFeature ? 'STEP' : month}</span>
-          <span className={styles.day}>{isFeature ? String(featureStep).padStart(2, '0') : day}</span>
+          <span className={styles.month}>{cornerTop}</span>
+          <span className={styles.day}>{cornerBottom}</span>
         </div>
         <div className={styles.previewContent}>
           {isFeature ? (
             <h3 className={styles.previewTitle}>{featureStep}. {title}</h3>
           ) : (
-            <span className={styles.previewTitle} title={title}>{title || 'Untitled Event'}</span>
+            <span className={styles.previewTitle}>{title || 'Untitled Event'}</span>
           )}
           <p className={styles.previewDescription}>
             {description || metaText || 'Tap to view event details and RSVP.'}
           </p>
           {hostName && <p className={styles.previewMeta}>By {hostName}</p>}
-          <Link href={href} className={styles.previewAction} aria-label={`${actionLabel}: ${title}`}>
-            {actionLabel}
-          </Link>
+          {onSelect ? (
+            <button
+              type="button"
+              onClick={onSelect}
+              aria-pressed={selected}
+              className={styles.previewAction}
+              aria-label={`${actionLabel}: ${title}`}
+            >
+              {actionLabel}
+            </button>
+          ) : (
+            <Link href={href} className={styles.previewAction} aria-label={`${actionLabel}: ${title}`}>
+              {actionLabel}
+            </Link>
+          )}
         </div>
       </div>
     </div>

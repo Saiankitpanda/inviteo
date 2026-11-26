@@ -24,6 +24,7 @@ import {
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
 import { ImageCropperModal } from '@/components/ImageCropperModal';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
+import { ThemeStudioSection } from '@/components/themes/ThemeStudioSection';
 
 const TEMPLATES: Array<{ id: string; category: EventCategory; title: string; cover: string }> = [
   { id: 'birthday', category: 'birthday', title: 'Birthday Celebration', cover: '/assets/covers/birthday.svg' },
@@ -100,44 +101,27 @@ export default function NewEventPage() {
   const [registryUrl, setRegistryUrl] = useState('');
   const [questionnaires, setQuestionnaires] = useState<Array<{ id: string; prompt: string; required: boolean }>>([]);
   const [newQuestionPrompt, setNewQuestionPrompt] = useState('');
-  const [aiPrompt, setAiPrompt] = useState('');
-  const [aiLoading, setAiLoading] = useState(false);
+  const [guestEditableFields, setGuestEditableFields] = useState({
+    music: true,
+    food: false,
+    photos: true,
+  });
 
-  const handleAiSuggest = async () => {
-    if (!aiPrompt.trim()) return;
-    setAiLoading(true);
-    try {
-      const res = await authFetch('/api/ai/suggest', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: aiPrompt }),
-      });
-      const data = await res.json();
-      if (data.success && data.suggestion) {
-        const s = data.suggestion;
-        setTitle(s.title);
-        setDescription(s.description);
-        setThemeId(s.themeId);
-        setFontId(s.fontId);
-        setEffectId(s.effectId);
-        setDressCode(s.dressCode);
-        setFoodInfo(s.foodInfo);
-        if (Array.isArray(s.questionnaires)) {
-          setQuestionnaires(
-            s.questionnaires.map((q: string, idx: number) => ({
-              id: `ai-q-${idx}`,
-              prompt: q,
-              required: false,
-            }))
-          );
-        }
-      }
-    } catch {
-      // ignore
-    } finally {
-      setAiLoading(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tpl = params.get('template');
+    if (!tpl) return;
+    const matched = getThemeById(tpl);
+    setThemeId(matched.id);
+    setFontId(matched.defaultFont);
+    setEffectId(matched.defaultEffect);
+    setAccentColor(matched.colors.primary);
+    const builderTpl = TEMPLATES.find((t) => t.id === matched.id);
+    if (builderTpl) {
+      setSelectedTemplate(builderTpl);
+      setCategory(builderTpl.category);
     }
-  };
+  }, []);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -360,6 +344,7 @@ export default function NewEventPage() {
           foodInfo,
           parkingInfo,
           accommodationInfo,
+          guestEditableFields,
         },
         ownerId: user?.uid || 'demo-host-1',
         publish: publishNow,
@@ -371,18 +356,25 @@ export default function NewEventPage() {
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
-      if (!data.success) {
-        throw new Error(data.error || 'Failed to create event');
+      const rawText = await res.text();
+      let data: any = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        throw new Error(
+          res.status === 401
+            ? 'Please sign in first to save or publish your invitation.'
+            : 'Server returned an unexpected response while saving your event. Please try again.'
+        );
+      }
+
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.error || (res.status === 401 ? 'Please sign in first to publish.' : 'Failed to create event'));
       }
 
       localStorage.removeItem('inviteo_event_draft');
 
-      if (publishNow) {
-        router.push(`/i/${data.event.invitationToken}`);
-      } else {
-        router.push(`/app/events/${data.event.id}`);
-      }
+      router.push(`/app/events/${data.event.id}${publishNow ? '?published=1' : ''}`);
     } catch (err: any) {
       setError(err.message || 'Something went wrong');
     } finally {
@@ -405,9 +397,14 @@ export default function NewEventPage() {
           <Button
             variant="secondary"
             size="sm"
+            isLoading={loading}
             onClick={() => {
               saveLocalDraft();
-              alert('Draft saved locally in your browser!');
+              if (title.trim()) {
+                handleSubmit(false);
+              } else {
+                alert('Draft saved locally! Add an event title to save it to your account.');
+              }
             }}
           >
             <Save className="w-4 h-4" />
@@ -435,35 +432,6 @@ export default function NewEventPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Editor (7 columns) */}
         <div className="lg:col-span-7 space-y-6">
-          {/* AI Studio Assistant */}
-          <Card className="space-y-3 border-primary/30 bg-primary/5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4" />
-                Inviteo AI Studio
-              </h2>
-              <span className="text-[11px] text-muted">Drafts only — never auto-publishes</span>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <Input
-                placeholder="Describe your event (e.g., Diwali rooftop dinner for 25 friends in Mumbai)"
-                value={aiPrompt}
-                onChange={(e) => setAiPrompt(e.target.value)}
-                className="flex-1"
-              />
-              <Button
-                type="button"
-                variant="primary"
-                isLoading={aiLoading}
-                onClick={handleAiSuggest}
-                className="min-h-[44px] shrink-0"
-              >
-                <Sparkles className="w-4 h-4 mr-1.5" />
-                Generate Draft
-              </Button>
-            </div>
-          </Card>
-
           {/* Theme Studio (20 Themes, Fonts, Effects, Randomizer, Custom Crop) */}
           <Card className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -659,16 +627,51 @@ export default function NewEventPage() {
               />
             ) : (
               <>
-                <Input
-                  label={dict.event.locationLabel}
-                  placeholder={dict.event.locationPlaceholder}
-                  autoComplete="organization"
-                  value={locationName}
-                  onChange={(e) => {
-                    setLocationName(e.target.value);
-                    setShowSuggestions(true);
-                  }}
-                />
+                <div className="relative">
+                  <Input
+                    label={dict.event.locationLabel}
+                    placeholder={dict.event.locationPlaceholder}
+                    autoComplete="organization"
+                    value={locationName}
+                    onFocus={() => setShowSuggestions(true)}
+                    onChange={(e) => {
+                      setLocationName(e.target.value);
+                      setShowSuggestions(true);
+                    }}
+                  />
+                  {showSuggestions && locationName.trim().length >= 3 && addressSuggestions.length > 0 && (
+                    <ul
+                      role="listbox"
+                      aria-label="Venue suggestions"
+                      className="absolute z-30 left-0 right-0 mt-1 rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden divide-y divide-border/60"
+                    >
+                      {addressSuggestions.map((item, idx) => (
+                        <li key={`venue-${item.address}-${idx}`}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLocationName(item.name);
+                              setAddress(item.address);
+                              setMapsUrlOverride(item.mapsUrl);
+                              if (item.phone) setVenuePhone(item.phone);
+                              if (item.website) setVenueWebsite(item.website);
+                              setAutofillMsg('✓ Venue & Google Maps directions autofilled!');
+                              setShowSuggestions(false);
+                              setAddressSuggestions([]);
+                            }}
+                            className="w-full text-left px-4 py-3 hover:bg-primary/10 transition-colors flex items-start gap-2.5"
+                          >
+                            <MapPin className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-foreground truncate">{item.name}</p>
+                              <p className="text-[11px] text-muted truncate">{item.address}</p>
+                            </div>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
                 <div className="relative">
                   <Input
                     label="Detailed Physical Address (Type for live autofill)"
@@ -1094,6 +1097,42 @@ export default function NewEventPage() {
               </span>
             </label>
 
+            {/* Guest Editing Permissions */}
+            <div className="pt-3 border-t border-border/50 space-y-2">
+              <label className="text-xs font-semibold text-muted uppercase tracking-wider block">
+                Sections Guests Can Edit / Contribute To
+              </label>
+              <div className="flex flex-wrap gap-3 text-xs">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={guestEditableFields.music}
+                    onChange={(e) => setGuestEditableFields((f) => ({ ...f, music: e.target.checked }))}
+                    className="w-4 h-4 rounded text-primary"
+                  />
+                  Playlist &amp; Music
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={guestEditableFields.food}
+                    onChange={(e) => setGuestEditableFields((f) => ({ ...f, food: e.target.checked }))}
+                    className="w-4 h-4 rounded text-primary"
+                  />
+                  Food &amp; Dietary Notes
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={guestEditableFields.photos}
+                    onChange={(e) => setGuestEditableFields((f) => ({ ...f, photos: e.target.checked }))}
+                    className="w-4 h-4 rounded text-primary"
+                  />
+                  Shared Photo Album
+                </label>
+              </div>
+            </div>
+
             {/* Custom RSVP Questionnaire */}
             <div className="pt-3 border-t border-border/50 space-y-2.5">
               <label className="text-xs font-semibold text-muted uppercase tracking-wider block">
@@ -1205,6 +1244,19 @@ export default function NewEventPage() {
             </InviteCardRenderer>
           </div>
         </div>
+      </div>
+
+      {/* Inviteo Theme Studio — 20 Curated 3D Themes inside Create */}
+      <div className="pt-8 border-t border-border/60">
+        <ThemeStudioSection
+          selectedThemeId={themeId}
+          onSelectTheme={(tmpl) => {
+            setThemeId(tmpl.id);
+            setFontId(tmpl.defaultFont);
+            setEffectId(tmpl.defaultEffect);
+            setAccentColor(tmpl.colors.primary);
+          }}
+        />
       </div>
 
       <ImageCropperModal

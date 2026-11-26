@@ -62,5 +62,38 @@ export async function GET(req: NextRequest) {
     // ignore network failure
   }
 
-  return NextResponse.json({ success: true, suggestions: [] });
+  const FALLBACK_VENUES = [
+    { name: 'Sun-n-Sand Hotel', address: '39, Juhu Rd, Juhu Beach, Mumbai, Maharashtra 400049, India' },
+    { name: 'Taj Lands End', address: 'Bandstand, Bandra West, Mumbai, Maharashtra 400050, India' },
+    { name: 'Skyline Terrace', address: '100 Feet Rd, Indiranagar, Bengaluru, Karnataka 560038, India' },
+    { name: 'The Oberoi', address: 'Dr Zakir Hussain Marg, New Delhi, Delhi 110003, India' },
+    { name: 'Royal Courtyard', address: 'Fateh Sagar Lake Rd, Udaipur, Rajasthan 313001, India' },
+    { name: 'Ashwem Beach Shack', address: 'Ashwem Beach Rd, Pernem, Goa 403527, India' },
+  ];
+  const lower = q.toLowerCase();
+  const matched = FALLBACK_VENUES.filter(
+    (v) => v.name.toLowerCase().includes(lower) || v.address.toLowerCase().includes(lower)
+  ).map((v) => ({
+    ...v,
+    mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${v.name}, ${v.address}`)}`,
+    phone: '',
+    website: '',
+  }));
+
+  if (matched.length > 0) {
+    return NextResponse.json({ success: true, suggestions: matched });
+  }
+
+  return NextResponse.json({
+    success: true,
+    suggestions: [
+      {
+        name: q,
+        address: `${q} (Attach Google Maps directions)`,
+        mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`,
+        phone: '',
+        website: '',
+      },
+    ],
+  });
 }

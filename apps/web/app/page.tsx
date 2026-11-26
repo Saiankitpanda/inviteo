@@ -59,10 +59,10 @@ export default function HomePage() {
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6 justify-items-center">
           {[
-            { title: 'Birthday Soirée', desc: 'Confetti, music & cake.', date: '2026-12-05T19:00:00Z', color: '#6d28d9' },
-            { title: 'Sangeet & Wedding', desc: 'Ivory, gold & celebrations.', date: '2026-12-14T18:30:00Z', color: '#9a6b2f' },
-            { title: 'Candlelit Dinner', desc: 'Intimate supper club.', date: '2026-12-20T20:00:00Z', color: '#e07a5f' },
-            { title: 'Neon House Party', desc: 'Late-night DJ & drinks.', date: '2026-12-27T22:00:00Z', color: '#ec4899' },
+            { title: 'Birthday Soirée', desc: 'Confetti, music & cake.', date: '2026-12-05T19:00:00Z', color: '#6d28d9', themeId: 'birthday' },
+            { title: 'Sangeet & Wedding', desc: 'Ivory, gold & celebrations.', date: '2026-12-14T18:30:00Z', color: '#9a6b2f', themeId: 'wedding' },
+            { title: 'Candlelit Dinner', desc: 'Intimate supper club.', date: '2026-12-20T20:00:00Z', color: '#e07a5f', themeId: 'candlelit' },
+            { title: 'Neon House Party', desc: 'Late-night DJ & drinks.', date: '2026-12-27T22:00:00Z', color: '#ec4899', themeId: 'midnight-disco' },
           ].map((item) => (
             <EventPreview3D
               key={item.title}
@@ -70,7 +70,7 @@ export default function HomePage() {
               description={item.desc}
               startAt={item.date}
               accentColor={item.color}
-              href="/sample"
+              href={`/sample?theme=${item.themeId}`}
               actionLabel="Preview"
             />
           ))}

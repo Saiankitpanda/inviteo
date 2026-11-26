@@ -9,6 +9,7 @@ import {
   FontOptionId,
 } from '@/lib/themes';
 import { STICKERS } from '@/lib/emoji';
+import styles from './InviteCardRenderer.module.css';
 
 export interface InvitePreviewData {
   title: string;
@@ -75,17 +76,18 @@ export function InviteCardRenderer({
     : 'Date & time TBA';
 
   return (
-    <div
-      className="relative overflow-hidden rounded-3xl border transition-colors duration-300"
-      style={{
-        backgroundColor: theme.colors.canvas,
-        color: theme.colors.text,
-        borderColor: theme.colors.border,
-        fontFamily: font.bodyFont,
-        ['--invite-primary' as string]: primary,
-        ['--invite-on-primary' as string]: theme.colors.onPrimary,
-      }}
-    >
+    <div className={styles.card3dWrap}>
+      <div
+        className={`relative overflow-hidden rounded-3xl border transition-colors duration-300 ${styles.card3dInner}`}
+        style={{
+          backgroundColor: theme.colors.canvas,
+          color: theme.colors.text,
+          borderColor: theme.colors.border,
+          fontFamily: font.bodyFont,
+          ['--invite-primary' as string]: primary,
+          ['--invite-on-primary' as string]: theme.colors.onPrimary,
+        }}
+      >
       {/* Ambient Background Effect Layer */}
       {effect === 'aurora' && (
         <div
@@ -292,6 +294,7 @@ export function InviteCardRenderer({
 
           {children}
         </div>
+      </div>
       </div>
     </div>
   );

@@ -1,21 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  INVITE_THEMES,
-  FONT_OPTIONS,
-  BACKGROUND_EFFECTS,
   getThemeById,
   FontOptionId,
   BackgroundEffectId,
 } from '@/lib/themes';
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
+import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { DirectionalRsvp, RsvpChoice } from '@/components/rsvp/DirectionalRsvp';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Input } from '@/components/ui/Input';
-import { Sparkles, ArrowLeft, Calendar, CheckCircle2, Type } from 'lucide-react';
+import { Sparkles, ArrowLeft, Calendar, CheckCircle2, Maximize2, X, MapPin, Shirt, Utensils, Car, BedDouble } from 'lucide-react';
 
 interface SamplePreset {
   id: string;
@@ -128,9 +125,38 @@ export default function SampleInvitationPage() {
   const [rsvpChoice, setRsvpChoice] = useState<RsvpChoice | null>(null);
   const [confirmedChoice, setConfirmedChoice] = useState<RsvpChoice | null>(null);
   const [guestName, setGuestName] = useState('Riya');
+  const [showFullInline, setShowFullInline] = useState(false);
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
 
   const activePreset = SAMPLE_PRESETS.find((p) => p.id === presetId) || SAMPLE_PRESETS[0];
   const activeTheme = getThemeById(themeId);
+
+  const handleSampleRsvpConfirm = async (choice: RsvpChoice) => {
+    setConfirmedChoice(choice);
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedTheme = params.get('theme');
+    if (!requestedTheme) return;
+    const presetMatch = SAMPLE_PRESETS.find((p) => p.themeId === requestedTheme || p.id === requestedTheme);
+    if (presetMatch) {
+      setPresetId(presetMatch.id);
+      setThemeId(presetMatch.themeId);
+      setFontId(presetMatch.fontId);
+      setEffectId(presetMatch.effectId);
+      setCoverPath(presetMatch.coverPath);
+      setHostName(presetMatch.hostName);
+      setTitle(presetMatch.title);
+      setDescription(presetMatch.description);
+      return;
+    }
+    const matched = getThemeById(requestedTheme);
+    setThemeId(matched.id);
+    setFontId(matched.defaultFont);
+    setEffectId(matched.defaultEffect);
+    setCoverPath(matched.coverPath);
+  }, []);
 
   const selectPreset = (p: SamplePreset) => {
     setPresetId(p.id);
@@ -141,6 +167,7 @@ export default function SampleInvitationPage() {
     setHostName(p.hostName);
     setTitle(p.title);
     setDescription(p.description);
+    document.getElementById('live-invite-preview')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
   return (
@@ -159,181 +186,223 @@ export default function SampleInvitationPage() {
             Back Home
           </Button>
         </Link>
-        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/15 text-primary text-xs font-semibold">
-          <Sparkles className="w-3.5 h-3.5" />
-          Interactive Sample Invites — Edit Host Text &amp; Font Live
-        </span>
-      </div>
 
-      {/* Preset Switcher */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {SAMPLE_PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => selectPreset(p)}
-            className={`shrink-0 px-4 py-2 min-h-[44px] rounded-full text-xs font-semibold border transition-colors ${
-              presetId === p.id
-                ? 'bg-primary text-white border-primary'
-                : 'bg-surface border-border text-muted hover:text-foreground'
-            }`}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: What the Host Writes + Font & Background Controls */}
-        <Card className="lg:col-span-5 p-5 space-y-4">
-          <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-            <Type className="w-4 h-4 text-primary" />
-            What the Host Writes &amp; Styles
-          </h2>
-          <p className="text-xs text-muted">
-            Change the host message, font, or theme below and see the live invitation update instantly.
-          </p>
-
-          <Input
-            label="Host Name"
-            value={hostName}
-            onChange={(e) => setHostName(e.target.value)}
-          />
-          <Input
-            label="Event Title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-muted uppercase tracking-wider">
-              Host Note / Description
-            </label>
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 text-foreground text-sm"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted uppercase tracking-wider">Theme</label>
-              <select
-                value={themeId}
-                onChange={(e) => setThemeId(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-border bg-surface text-foreground text-xs font-medium"
-              >
-                {INVITE_THEMES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted uppercase tracking-wider">Font</label>
-              <select
-                value={fontId}
-                onChange={(e) => setFontId(e.target.value as FontOptionId)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-border bg-surface text-foreground text-xs font-medium"
-              >
-                {FONT_OPTIONS.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-semibold text-muted uppercase tracking-wider">Background Effect</label>
-            <select
-              value={effectId}
-              onChange={(e) => setEffectId(e.target.value as BackgroundEffectId)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-border bg-surface text-foreground text-xs font-medium"
-            >
-              {BACKGROUND_EFFECTS.map((ef) => (
-                <option key={ef.id} value={ef.id}>
-                  {ef.label} — {ef.description}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <Link href="/app/events/new" className="block pt-2">
-            <Button variant="primary" className="w-full">
-              <Calendar className="w-4 h-4" />
+        <div className="flex items-center gap-2">
+          <Link href={`/app/events/new?template=${activeTheme.id}`}>
+            <Button variant="primary" size="sm">
+              <Calendar className="w-3.5 h-3.5" />
               Create Real Event With This Style
             </Button>
           </Link>
-        </Card>
-
-        {/* Right: Live Invitation Card + Directional RSVP Controller V3 */}
-        <div className="lg:col-span-7 space-y-6">
-          <InviteCardRenderer
-            data={{
-              title,
-              description,
-              themeId: activeTheme.id,
-              fontId,
-              effectId,
-              accentColor: activeTheme.colors.primary,
-              coverPath,
-              startAt: '2026-12-12T19:30:00.000Z',
-              timeZone: 'Asia/Kolkata',
-              locationName: activePreset.locationName,
-              address: activePreset.address,
-              dressCode: activePreset.dressCode,
-              foodSituation: activePreset.foodSituation,
-              parkingInfo: activePreset.parkingInfo,
-              accommodationInfo: activePreset.accommodationInfo,
-              emojiDecorations: activePreset.emojis,
-              hostName,
-            }}
-          />
-
-          <Card id="sample-rsvp" className="p-6 space-y-4 text-center">
-            <h2 className="text-xl font-serif font-bold text-foreground">
-              Directional RSVP Controller V3
-            </h2>
-            <p className="text-xs text-muted">
-              Choose Up (Going), Left (Not Going), or Right (Maybe), then Down to confirm.
-            </p>
-
-            <div className="max-w-xs mx-auto text-left">
-              <label className="text-xs font-semibold text-muted uppercase tracking-wider block mb-1">
-                Guest Name
-              </label>
-              <input
-                type="text"
-                value={guestName}
-                onChange={(e) => setGuestName(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-border bg-surface text-foreground text-sm"
-              />
-            </div>
-
-            <DirectionalRsvp
-              value={rsvpChoice}
-              onChange={(c) => setRsvpChoice(c)}
-              onConfirm={async (c) => {
-                setConfirmedChoice(c);
-              }}
-              isEditing={Boolean(confirmedChoice)}
-              accentColor={activeTheme.colors.primary}
-            />
-
-            {confirmedChoice && (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
-                <CheckCircle2 className="w-4 h-4" />
-                Sample Preview: {guestName || 'Guest'} confirmed {confirmedChoice.toUpperCase()}!
-              </div>
-            )}
-          </Card>
         </div>
       </div>
+
+      {/* 3D Sample Invites Grid — tap any 3D card to preview & RSVP */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-xl sm:text-2xl font-serif font-bold text-foreground">
+            Sample 3D Invitations
+          </h1>
+          <span className="text-xs text-muted">Tap any 3D invite to preview &amp; RSVP</span>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6 justify-items-center">
+          {SAMPLE_PRESETS.map((p) => {
+            const presetTheme = getThemeById(p.themeId);
+            const isSelected = presetId === p.id;
+            return (
+              <EventPreview3D
+                key={p.id}
+                title={p.title}
+                description={`${p.locationName}`}
+                startAt="2026-12-12T19:30:00.000Z"
+                accentColor={presetTheme.colors.primary}
+                textColor={presetTheme.colors.onPrimary}
+                hostName={p.hostName}
+                href={`#sample-rsvp`}
+                onSelect={() => selectPreset(p)}
+                selected={isSelected}
+                actionLabel={isSelected ? 'Selected ✓' : 'Preview & RSVP'}
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Live 3D Info Preview + Toggle + Directional RSVP Controller V3 */}
+      <div id="live-invite-preview" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div>
+              <h2 className="text-base font-bold text-foreground">Live 3D Info Preview</h2>
+              <p className="text-xs text-muted">Hover to tilt · Click preview to open all event details</p>
+            </div>
+            <div className="inline-flex items-center gap-1 p-1 rounded-full border border-border bg-surface">
+              <button
+                type="button"
+                onClick={() => setShowFullInline(false)}
+                aria-pressed={!showFullInline}
+                className={`px-3 py-1.5 min-h-[36px] rounded-full text-xs font-semibold transition-colors ${
+                  !showFullInline ? 'bg-primary text-white' : 'text-muted hover:text-foreground'
+                }`}
+              >
+                Compact + RSVP
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowFullInline(true)}
+                aria-pressed={showFullInline}
+                className={`px-3 py-1.5 min-h-[36px] rounded-full text-xs font-semibold transition-colors ${
+                  showFullInline ? 'bg-primary text-white' : 'text-muted hover:text-foreground'
+                }`}
+              >
+                All Details
+              </button>
+              <button
+                type="button"
+                onClick={() => setDetailsModalOpen(true)}
+                aria-label="Open full event details modal"
+                className="px-2.5 py-1.5 min-h-[36px] rounded-full text-xs font-semibold text-muted hover:text-foreground inline-flex items-center gap-1"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className={showFullInline ? 'space-y-6' : 'grid grid-cols-1 md:grid-cols-2 gap-5 items-start'}>
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setDetailsModalOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setDetailsModalOpen(true);
+                }
+              }}
+              aria-label={`Open full details for ${title}`}
+              className="cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-3xl"
+            >
+              <InviteCardRenderer
+                data={{
+                  title,
+                  description,
+                  themeId: activeTheme.id,
+                  fontId,
+                  effectId,
+                  accentColor: activeTheme.colors.primary,
+                  coverPath,
+                  startAt: '2026-12-12T19:30:00.000Z',
+                  timeZone: 'Asia/Kolkata',
+                  locationName: activePreset.locationName,
+                  address: activePreset.address,
+                  dressCode: activePreset.dressCode,
+                  foodSituation: activePreset.foodSituation,
+                  parkingInfo: activePreset.parkingInfo,
+                  accommodationInfo: activePreset.accommodationInfo,
+                  emojiDecorations: activePreset.emojis,
+                  hostName,
+                  compact: !showFullInline,
+                }}
+              >
+                <div className="pt-2 border-t border-current/10 flex items-center justify-between text-xs opacity-80">
+                  <span>Click card for all details</span>
+                  <span className="font-semibold underline">View all →</span>
+                </div>
+              </InviteCardRenderer>
+            </div>
+
+            <Card id="sample-rsvp" className="p-5 space-y-4 text-center">
+              <h2 className="text-lg font-serif font-bold text-foreground">
+                Directional RSVP Controller V3
+              </h2>
+              <p className="text-xs text-muted">
+                Choose Up (Going), Left (Not Going), or Right (Maybe), then Down to confirm.
+              </p>
+
+              <div className="max-w-xs mx-auto text-left">
+                <label className="text-xs font-semibold text-muted uppercase tracking-wider block mb-1">
+                  Guest Name
+                </label>
+                <input
+                  type="text"
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-border bg-surface text-foreground text-sm"
+                />
+              </div>
+
+              <DirectionalRsvp
+                value={rsvpChoice}
+                onChange={(c) => setRsvpChoice(c)}
+                onConfirm={handleSampleRsvpConfirm}
+                isEditing={Boolean(confirmedChoice)}
+                accentColor={activeTheme.colors.primary}
+              />
+
+              {confirmedChoice && (
+                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
+                  <CheckCircle2 className="w-4 h-4" />
+                  Sample Preview: {guestName || 'Guest'} confirmed {confirmedChoice.toUpperCase()}!
+                </div>
+              )}
+            </Card>
+          </div>
+        </div>
+
+      {/* Full Event Details Modal when clicking the 3D preview card */}
+      {detailsModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Event details for ${title}`}
+          onClick={() => setDetailsModalOpen(false)}
+        >
+          <div
+            className="relative w-full max-w-2xl my-8 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setDetailsModalOpen(false)}
+                aria-label="Close event details"
+                className="min-w-[44px] min-h-[44px] rounded-full bg-surface text-foreground border border-border flex items-center justify-center shadow-lg hover:bg-black/5"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <InviteCardRenderer
+              data={{
+                title,
+                description,
+                themeId: activeTheme.id,
+                fontId,
+                effectId,
+                accentColor: activeTheme.colors.primary,
+                coverPath,
+                startAt: '2026-12-12T19:30:00.000Z',
+                timeZone: 'Asia/Kolkata',
+                locationName: activePreset.locationName,
+                address: activePreset.address,
+                dressCode: activePreset.dressCode,
+                foodSituation: activePreset.foodSituation,
+                parkingInfo: activePreset.parkingInfo,
+                accommodationInfo: activePreset.accommodationInfo,
+                emojiDecorations: activePreset.emojis,
+                hostName,
+              }}
+            >
+              <div className="pt-3 border-t border-current/15 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs opacity-90">
+                <div className="flex items-center gap-2"><MapPin className="w-3.5 h-3.5 shrink-0" /> {activePreset.address}</div>
+                <div className="flex items-center gap-2"><Shirt className="w-3.5 h-3.5 shrink-0" /> {activePreset.dressCode}</div>
+                <div className="flex items-center gap-2"><Utensils className="w-3.5 h-3.5 shrink-0" /> {activePreset.foodSituation}</div>
+                <div className="flex items-center gap-2"><Car className="w-3.5 h-3.5 shrink-0" /> {activePreset.parkingInfo}</div>
+                <div className="flex items-center gap-2 sm:col-span-2"><BedDouble className="w-3.5 h-3.5 shrink-0" /> {activePreset.accommodationInfo}</div>
+              </div>
+            </InviteCardRenderer>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

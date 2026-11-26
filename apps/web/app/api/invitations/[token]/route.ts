@@ -138,6 +138,7 @@ export async function GET(
       accommodationInfo: event.accommodationInfo || '',
       showPlaylist: event.showPlaylist !== false,
       showPhotos: event.showPhotos !== false,
+      guestEditableFields: event.guestEditableFields || { music: true, food: false, photos: true },
       themeConfig: event.themeConfig || null,
       templateId: event.templateId,
       questionnaires: event.questionnaires || [],

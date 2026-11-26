@@ -19,7 +19,7 @@ export const Footer: React.FC = () => {
   };
 
   return (
-    <footer className="w-full border-t border-border py-8 mt-16 bg-canvas text-muted text-xs">
+    <footer className="w-full border-t border-border pt-8 pb-28 mt-16 bg-canvas text-muted text-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-5">
         <div className="flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">

@@ -5,12 +5,13 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, CalendarDays, PlusCircle, LayoutGrid, User } from 'lucide-react';
+import { Home, CalendarDays, PlusCircle, LayoutGrid, Palette, User } from 'lucide-react';
 import styles from './GlassDock.module.css';
 
 const DOCK_ITEMS = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/app', label: 'Events', icon: LayoutGrid },
+  { href: '/app/templates', label: 'Themes', icon: Palette },
   { href: '/app/events/new', label: 'Create', icon: PlusCircle },
   { href: '/app/calendar', label: 'Calendar', icon: CalendarDays },
   { href: '/app/settings', label: 'Profile', icon: User },
@@ -19,8 +20,8 @@ const DOCK_ITEMS = [
 export function GlassDock() {
   const pathname = usePathname() || '';
 
-  // Never overlay public guest RSVP controls or non-authenticated landing
-  if (!pathname.startsWith('/app')) {
+  // Never overlay public guest RSVP controls or auth screens
+  if (pathname !== '/' && !pathname.startsWith('/app')) {
     return null;
   }
 

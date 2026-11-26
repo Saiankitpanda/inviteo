@@ -56,6 +56,13 @@ export async function PATCH(
     if (typeof body.parkingInfo === 'string') extras.parkingInfo = body.parkingInfo.trim().slice(0, 300);
     if (typeof body.accommodationInfo === 'string') extras.accommodationInfo = body.accommodationInfo.trim().slice(0, 300);
     if (typeof body.description === 'string') extras.description = body.description.trim().slice(0, 2000);
+    if (body.guestEditableFields && typeof body.guestEditableFields === 'object') {
+      extras.guestEditableFields = {
+        music: body.guestEditableFields.music !== false,
+        food: Boolean(body.guestEditableFields.food),
+        photos: body.guestEditableFields.photos !== false,
+      };
+    }
     if (Object.keys(extras).length) {
       await adminDb.collection('events').doc(eventId).set(extras, { merge: true });
       Object.assign(event, extras);

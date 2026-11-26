@@ -59,11 +59,24 @@ export default function ManageEventPage() {
   const [activeTab, setActiveTab] = useState<'overview' | 'guests' | 'space' | 'reminders' | 'invite'>(initialTab);
   const [loading, setLoading] = useState(true);
 
-  // Invite-out form state
+  // Invite-out form state + saved contacts autofill
   const [contactName, setContactName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [contactEmail, setContactEmail] = useState('');
+  const [savedContacts, setSavedContacts] = useState<Array<{ name: string; phone: string; email: string }>>([]);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('inviteo_saved_contacts');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setSavedContacts(parsed);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   // Form states for space collaboration
   const [announcementTitle, setAnnouncementTitle] = useState('');
@@ -439,6 +452,20 @@ export default function ManageEventPage() {
       const data = await res.json();
       if (data.success) {
         setGuests([data.guest, ...guests]);
+        const entry = {
+          name: contactName.trim(),
+          phone: contactPhone.trim(),
+          email: contactEmail.trim(),
+        };
+        setSavedContacts((prev) => {
+          const next = [entry, ...prev.filter((c) => c.name.toLowerCase() !== entry.name.toLowerCase())].slice(0, 20);
+          try {
+            localStorage.setItem('inviteo_saved_contacts', JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
         setContactName('');
         setContactPhone('');
         setContactEmail('');
@@ -602,20 +629,19 @@ export default function ManageEventPage() {
     setSavedMsg(false);
   };
 
-  const handleSaveEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveEventChanges = async (republish = false) => {
     setSavingEdit(true);
     try {
       const payload: Record<string, unknown> = {
-        title: editForm.title.trim() || event.title,
+        title: editForm.title.trim() || event?.title,
         description: editForm.description,
         startAt: editForm.startAt ? new Date(editForm.startAt).toISOString() : undefined,
         location: {
-          name: editForm.locationName.trim() || event.location?.name || 'TBA',
+          name: editForm.locationName.trim() || event?.location?.name || 'TBA',
           address: editForm.address,
-          isOnline: Boolean(event.location?.isOnline),
+          isOnline: Boolean(event?.location?.isOnline),
           onlineUrl: editForm.onlineUrl,
-          hideUntilRsvp: Boolean(event.location?.hideUntilRsvp),
+          hideUntilRsvp: Boolean(event?.location?.hideUntilRsvp),
         },
         costPerPerson: editForm.costPerPerson ? Number(editForm.costPerPerson) : 0,
         dressCode: editForm.dressCode,
@@ -630,7 +656,17 @@ export default function ManageEventPage() {
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Could not save changes');
-      setEvent(data.event);
+
+      let latestEvent = data.event;
+      if (republish) {
+        const pubRes = await authFetch(`/api/events/${id}/publish`, { method: 'POST' });
+        const pubData = await pubRes.json();
+        if (pubData.success && pubData.event) {
+          latestEvent = pubData.event;
+        }
+      }
+
+      setEvent(latestEvent);
       setEditing(false);
       setSavedMsg(true);
       setTimeout(() => setSavedMsg(false), 3000);
@@ -639,6 +675,11 @@ export default function ManageEventPage() {
     } finally {
       setSavingEdit(false);
     }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveEventChanges(false);
   };
 
   const handleArchive = async (action: 'archive' | 'unarchive') => {
@@ -778,6 +819,63 @@ export default function ManageEventPage() {
         </div>
       </div>
 
+      {/* Published Shareable Link Banner — Cross-Platform Sharing */}
+      {(event.status === 'published' || searchParams.get('published') === '1') && event.invitationToken && (
+        <Card className="p-4 border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0 space-y-0.5">
+            <div className="text-xs font-bold text-primary uppercase tracking-wider">
+              {searchParams.get('published') === '1' ? 'Invitation Published & Ready to Share!' : 'Shareable Invitation Link'}
+            </div>
+            <p className="text-xs text-foreground font-mono truncate">
+              {typeof window !== 'undefined' ? `${window.location.origin}/i/${event.invitationToken}` : `/i/${event.invitationToken}`}
+            </p>
+            <p className="text-[11px] text-muted">
+              Host-only view: guest contact details &amp; controls here are private and hidden from invitees.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const url = `${window.location.origin}/i/${event.invitationToken}`;
+                navigator.clipboard?.writeText(url);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              }}
+            >
+              <Copy className="w-3.5 h-3.5" />
+              {copied ? 'Copied!' : 'Copy Link'}
+            </Button>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(`You're invited to ${event.title}! RSVP here: ${typeof window !== 'undefined' ? `${window.location.origin}/i/${event.invitationToken}` : `/i/${event.invitationToken}`}`)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Button type="button" variant="secondary" size="sm">
+                <Share2 className="w-3.5 h-3.5" />
+                WhatsApp
+              </Button>
+            </a>
+            {typeof navigator !== 'undefined' && 'share' in navigator && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  const url = `${window.location.origin}/i/${event.invitationToken}`;
+                  navigator.share({ title: event.title, text: `You're invited to ${event.title}!`, url }).catch(() => {});
+                }}
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                Share
+              </Button>
+            )}
+          </div>
+        </Card>
+      )}
+
       {/* Edit event panel */}
       {editing && (
         <Card className="p-6">
@@ -837,9 +935,19 @@ export default function ManageEventPage() {
                 className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground text-sm placeholder:text-muted/60 focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
             </div>
-            <div className="flex items-center gap-3">
-              <Button variant="primary" size="sm" type="submit" isLoading={savingEdit}>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button variant="secondary" size="sm" type="submit" isLoading={savingEdit}>
                 Save Changes
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                type="button"
+                isLoading={savingEdit}
+                onClick={() => saveEventChanges(true)}
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                Save &amp; Publish Again
               </Button>
               <Button variant="ghost" size="sm" type="button" onClick={() => setEditing(false)}>
                 Cancel
@@ -1241,6 +1349,10 @@ export default function ManageEventPage() {
                 <Copy className="w-3.5 h-3.5" />
                 {copied ? '✓ Copied' : dict.space.copyLink}
               </Button>
+              <Button variant="secondary" size="sm" onClick={() => setActiveTab('reminders')}>
+                <Bell className="w-3.5 h-3.5 text-primary" />
+                Send Reminders
+              </Button>
               <Link href={`/i/${event.invitationToken}`} target="_blank">
                 <Button variant="outline" size="sm">
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -1252,20 +1364,63 @@ export default function ManageEventPage() {
               {inviteUrl}
             </p>
 
+            {savedContacts.length > 0 && (
+              <div className="mb-3 space-y-1.5">
+                <span className="text-[11px] font-semibold text-muted uppercase tracking-wider block">
+                  Quick Autofill from Saved Contacts
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {savedContacts.slice(0, 6).map((c) => (
+                    <button
+                      key={`${c.name}-${c.phone}`}
+                      type="button"
+                      onClick={() => {
+                        setContactName(c.name);
+                        setContactPhone(c.phone);
+                        setContactEmail(c.email);
+                      }}
+                      className="px-2.5 py-1 rounded-full border border-border bg-surface text-xs text-foreground hover:border-primary/60 transition-colors"
+                    >
+                      {c.name}{c.phone ? ` · ${c.phone}` : ''}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <form onSubmit={handleAddContact} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <Input
-                placeholder={dict.space.contactNamePh}
-                value={contactName}
-                onChange={(e) => setContactName(e.target.value)}
-                required
-              />
+              <div>
+                <Input
+                  placeholder={dict.space.contactNamePh}
+                  autoComplete="name"
+                  list="inviteo-saved-contacts"
+                  value={contactName}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setContactName(val);
+                    const match = savedContacts.find((c) => c.name.toLowerCase() === val.trim().toLowerCase());
+                    if (match) {
+                      if (match.phone) setContactPhone(match.phone);
+                      if (match.email) setContactEmail(match.email);
+                    }
+                  }}
+                  required
+                />
+                <datalist id="inviteo-saved-contacts">
+                  {savedContacts.map((c) => (
+                    <option key={`${c.name}-${c.phone}`} value={c.name} />
+                  ))}
+                </datalist>
+              </div>
               <Input
                 placeholder={dict.space.contactPhonePh}
+                autoComplete="tel"
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
               />
               <Input
                 placeholder={dict.space.contactEmailPh}
+                autoComplete="email"
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
               />

@@ -112,6 +112,11 @@ export async function POST(req: NextRequest) {
       foodInfo: typeof rawEvent.foodInfo === 'string' ? rawEvent.foodInfo.trim().slice(0, 300) : '',
       parkingInfo: typeof rawEvent.parkingInfo === 'string' ? rawEvent.parkingInfo.trim().slice(0, 300) : '',
       accommodationInfo: typeof rawEvent.accommodationInfo === 'string' ? rawEvent.accommodationInfo.trim().slice(0, 300) : '',
+      guestEditableFields: {
+        music: rawEvent.guestEditableFields?.music !== false,
+        food: Boolean(rawEvent.guestEditableFields?.food),
+        photos: rawEvent.guestEditableFields?.photos !== false,
+      },
     };
 
     const event = await EventService.createEvent(ownerId, { ...validated, ...extras }, publishNow);
