@@ -1,4 +1,5 @@
 import * as admin from 'firebase-admin';
+import fs from 'fs';
 
 const projectId =
   process.env.FIREBASE_PROJECT_ID ||
@@ -10,13 +11,14 @@ const onServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTI
 
 // Server-side emulator mode is independent of the client flag so the data
 // layer can stay on the emulator while browser auth runs against the real
-// project. Defaults to emulator if FIREBASE_USE_EMULATOR is true; otherwise checks credentials.
+// project.
 const useEmulator =
   !onServerless &&
   (process.env.FIREBASE_USE_EMULATOR === 'true' ||
     (Boolean(process.env.FIRESTORE_EMULATOR_HOST) &&
       !process.env.GOOGLE_APPLICATION_CREDENTIALS &&
-      !process.env.FIREBASE_PRIVATE_KEY));
+      !process.env.FIREBASE_PRIVATE_KEY &&
+      !process.env.FIREBASE_SERVICE_ACCOUNT_JSON));
 
 if (useEmulator) {
   process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
@@ -29,21 +31,73 @@ if (useEmulator) {
   delete process.env.FIREBASE_STORAGE_EMULATOR_HOST;
 }
 
+function loadServiceAccount(): admin.ServiceAccount | null {
+  // 1) Single JSON env (recommended for Vercel)
+  const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+  if (rawJson) {
+    try {
+      const parsed = JSON.parse(rawJson) as admin.ServiceAccount & { private_key?: string };
+      if (parsed.private_key?.includes('\\n')) {
+        parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+      }
+      return parsed;
+    } catch (err) {
+      throw new Error(
+        `FIREBASE_SERVICE_ACCOUNT_JSON is set but invalid JSON: ${(err as Error).message}`
+      );
+    }
+  }
+
+  // 2) Split env vars
+  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
+  const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n')?.trim();
+  if (clientEmail && privateKey) {
+    return {
+      projectId,
+      clientEmail,
+      privateKey,
+    };
+  }
+
+  // 3) Local file path (never commit the file)
+  const credPath = process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim();
+  if (credPath && fs.existsSync(credPath)) {
+    try {
+      return JSON.parse(fs.readFileSync(credPath, 'utf8')) as admin.ServiceAccount;
+    } catch (err) {
+      throw new Error(
+        `Failed to read GOOGLE_APPLICATION_CREDENTIALS (${credPath}): ${(err as Error).message}`
+      );
+    }
+  }
+
+  return null;
+}
+
 if (!admin.apps.length) {
   const init: admin.AppOptions = {
     projectId,
-    storageBucket: `${projectId}.appspot.com`,
+    storageBucket:
+      process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || `${projectId}.appspot.com`,
   };
 
   if (!useEmulator) {
-    // Production: Automatically detects GOOGLE_APPLICATION_CREDENTIALS
-    // or explicit service-account environment variables
-    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-    const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
-    if (clientEmail && privateKey) {
-      init.credential = admin.credential.cert({ projectId, clientEmail, privateKey });
+    const serviceAccount = loadServiceAccount();
+    if (serviceAccount) {
+      init.credential = admin.credential.cert(serviceAccount);
+    } else if (onServerless) {
+      throw new Error(
+        'Firebase Admin credentials missing on Vercel. Set FIREBASE_SERVICE_ACCOUNT_JSON (full service-account JSON) or FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY in Project Settings → Environment Variables, then redeploy.'
+      );
     } else {
-      init.credential = admin.credential.applicationDefault();
+      // Local fallback only — fails with a clear ADC message if unset.
+      try {
+        init.credential = admin.credential.applicationDefault();
+      } catch {
+        throw new Error(
+          'Firebase Admin credentials missing. Add FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY to apps/web/.env.local (from your *-firebase-adminsdk-*.json), or set GOOGLE_APPLICATION_CREDENTIALS to that file path.'
+        );
+      }
     }
   }
 
