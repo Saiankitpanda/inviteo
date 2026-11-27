@@ -105,3 +105,9 @@ Scope: homepage HomeDemoAnimation, scoped CSS module, design and status docs. Re
 
 ## Owner-directed transparent homepage scene
 Scope: HomeDemoAnimation.tsx and CSS, documentation; no enclosing panel, no fixed overlay or scroll hijack. Keep a persistent centered 3D invite and edge-aligned messages; pause auto advancement while scrolling and out of view. Test 320/390/768/1440 widths, reduced motion, keyboard controls, card interaction and scroll stopping. Source-level review only; local build remains blocked by authenticated checkout/dependencies.
+
+## Homepage launch polish — 2026-11-27
+Approved scope: owner requested UI improvement and launch. Deliver an isolated homepage refresh, retaining existing routes, theme system, assets, auth and backend.
+Proposed paths: apps/web/app/page.tsx and page.module.css, HomeDemoAnimation.tsx and its CSS module, EventPreview3D.tsx/CSS (opt-in editorial variant), implementation ledger. Risk: projected 3D edges at 320px, contrast against decorative covers, automatic motion, misleading demo copy. Mitigate with scoped responsive styling, overlay, reduced-motion and scroll pauses, sample labels, and real routes. Test build/lint/typecheck/unit and viewport smoke checks; stage on a review branch before production deployment.
+
+Implemented the proposed homepage-only slice; source review and CI pending. Test on staging before release. No change to Firebase, data, credentials or existing assets. Theme presets now match the actual sample route; CTA uses semantic links rather than nested button elements. Demo only, no real guest messages or delivery claims.

@@ -24,6 +24,9 @@ interface EventPreview3DProps {
   /** Optional click handler when used as an interactive selector (e.g. /sample). */
   onSelect?: () => void;
   selected?: boolean;
+  /** Opt-in image-led homepage preview. */
+  editorial?: boolean;
+  coverPath?: string;
 }
 
 export function EventPreview3D({
@@ -41,6 +44,8 @@ export function EventPreview3D({
   badgeBottom,
   onSelect,
   selected,
+  editorial = false,
+  coverPath,
 }: EventPreview3DProps) {
   const isFeature = featureStep !== undefined;
   const parsed = startAt ? new Date(startAt) : null;
@@ -56,7 +61,7 @@ export function EventPreview3D({
 
   return (
     <div
-      className={isFeature ? `${styles.previewShell} ${styles.featureShell}` : styles.previewShell}
+      className={[styles.previewShell, isFeature && styles.featureShell, editorial && styles.editorialShell].filter(Boolean).join(' ')}
       style={
         {
           '--event-card-bg': accentColor,
@@ -64,7 +69,8 @@ export function EventPreview3D({
         } as React.CSSProperties
       }
     >
-      <div className={isFeature ? `${styles.previewCard} ${styles.featureCard}` : styles.previewCard}>
+      <div className={[styles.previewCard, isFeature && styles.featureCard, editorial && styles.editorialCard].filter(Boolean).join(' ')}>
+        {editorial && coverPath && <div className={styles.editorialCover} style={{ backgroundImage: `url("${coverPath}")` }} aria-hidden="true" />}
         <div className={styles.previewDate} aria-hidden="true">
           <span className={styles.month}>{cornerTop}</span>
           <span className={styles.day}>{cornerBottom}</span>
