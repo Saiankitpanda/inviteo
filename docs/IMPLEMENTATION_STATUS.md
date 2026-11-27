@@ -80,3 +80,8 @@
 - Guests must Firebase-sign-in before previewing `/i/[token]` (login `?next=` returns them to the invite).
 - RSVP + contribute APIs require `verifyCaller` and store `userId` / `createdByUid` so Auth users + Firestore `users` / `events` / `guests` show in Firebase Console.
 - Guest invite UI can suggest Spotify playlists when the host left music editable; host phone/email stay stripped from public projection.
+
+## Auto Google Meet links — 2026-11-27
+- `lib/googleMeet.ts` creates a Calendar event with Hangouts Meet via OAuth `calendar.events` scope.
+- Create + manage: **Generate Google Meet** button; publishing an online event with an empty link auto-creates Meet.
+- Google signup/Drive consent also requests Calendar so Meet can reuse granted scopes when possible.

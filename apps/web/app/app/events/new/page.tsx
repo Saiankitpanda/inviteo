@@ -12,6 +12,7 @@ import { MapPin, Eye, Save, Share2, Music, Video, ExternalLink, Shuffle, Crown, 
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { createSharedPhotoAlbumFolder } from '@/lib/googleDriveAlbum';
+import { createGoogleMeetLink, isValidMeetUrl } from '@/lib/googleMeet';
 import { getSpotifyRecommendations, isValidSpotifyUrl } from '@/lib/spotifyPlaylists';
 import { authFetch } from '@/lib/authFetch';
 import { upsertEventInCache } from '@/lib/hooks/useMyEvents';
@@ -102,6 +103,7 @@ export default function NewEventPage() {
   const [showDriveHelp, setShowDriveHelp] = useState(false);
   const [generatingDrive, setGeneratingDrive] = useState(false);
   const [driveGenerated, setDriveGenerated] = useState(false);
+  const [generatingMeet, setGeneratingMeet] = useState(false);
 
   // RSVP settings & Inviteo 2.0 Privacy / Questionnaire
   const [allowPlusOnes, setAllowPlusOnes] = useState(true);
@@ -229,6 +231,38 @@ export default function NewEventPage() {
       return fromProfile;
     }
     const generated = await handleGenerateDriveAlbum();
+    return generated || '';
+  };
+
+  const handleGenerateMeetLink = async (): Promise<string | null> => {
+    setGeneratingMeet(true);
+    try {
+      const { meetUrl } = await createGoogleMeetLink(
+        {
+          title: title || selectedTemplate.title,
+          startAt: startAt || null,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+        },
+        user
+      );
+      setOnlineUrl(meetUrl);
+      setIsOnline(true);
+      return meetUrl;
+    } catch (err: any) {
+      const msg =
+        err?.code === 'auth/popup-closed-by-user'
+          ? 'Google sign-in was cancelled.'
+          : err?.message || 'Could not create Google Meet link.';
+      alert(`${msg}\n\nTip: Allow Calendar access in the Google popup, or paste a Meet/Zoom link manually.`);
+      return null;
+    } finally {
+      setGeneratingMeet(false);
+    }
+  };
+
+  const ensureMeetLinkForPublish = async (): Promise<string> => {
+    if (onlineUrl.trim()) return onlineUrl.trim();
+    const generated = await handleGenerateMeetLink();
     return generated || '';
   };
 
@@ -362,6 +396,12 @@ export default function NewEventPage() {
         resolvedDrive = await ensureDriveAlbumForPublish();
       }
 
+      // Auto-create Google Meet when publishing an online event without a link
+      let resolvedOnline = onlineUrl;
+      if (publishNow && isOnline && !resolvedOnline.trim()) {
+        resolvedOnline = await ensureMeetLinkForPublish();
+      }
+
       const isoDate = startAt ? new Date(startAt).toISOString() : new Date(Date.now() + 86400000 * 7).toISOString();
 
       const performerList = performers
@@ -389,7 +429,7 @@ export default function NewEventPage() {
             name: isOnline ? (locationName || 'Online Virtual Space') : (locationName || 'Grand Hall / Venue'),
             address: isOnline ? '' : address,
             isOnline,
-            onlineUrl: isOnline ? onlineUrl : '',
+            onlineUrl: isOnline ? resolvedOnline || onlineUrl : '',
             hideUntilRsvp,
           },
           musicUrl,
@@ -714,15 +754,28 @@ export default function NewEventPage() {
             </div>
 
             {showOptional.link && (
-              <Input
-                label="Virtual / external link"
-                placeholder="https://meet.google.com/..."
-                value={onlineUrl}
-                onChange={(e) => {
-                  setOnlineUrl(e.target.value);
-                  if (e.target.value.trim()) setIsOnline(true);
-                }}
-              />
+              <div className="space-y-2">
+                <Input
+                  label="Virtual / external link"
+                  placeholder="https://meet.google.com/..."
+                  value={onlineUrl}
+                  onChange={(e) => {
+                    setOnlineUrl(e.target.value);
+                    if (e.target.value.trim()) setIsOnline(true);
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleGenerateMeetLink}
+                  isLoading={generatingMeet}
+                  className="text-xs"
+                >
+                  <Video className="w-3.5 h-3.5" />
+                  Generate Google Meet
+                </Button>
+              </div>
             )}
             {showOptional.playlist && (
               <div className="space-y-2">
@@ -835,12 +888,41 @@ export default function NewEventPage() {
 
             {/* Venue or Online Link */}
             {isOnline ? (
-              <Input
-                label="Virtual Meeting Link (Google Meet, Zoom, etc.)"
-                placeholder="https://meet.google.com/xyz-abcd-efg"
-                value={onlineUrl}
-                onChange={(e) => setOnlineUrl(e.target.value)}
-              />
+              <div className="space-y-2">
+                <Input
+                  label="Virtual Meeting Link (Google Meet, Zoom, etc.)"
+                  placeholder="https://meet.google.com/xyz-abcd-efg"
+                  value={onlineUrl}
+                  onChange={(e) => setOnlineUrl(e.target.value)}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={handleGenerateMeetLink}
+                    isLoading={generatingMeet}
+                    className="text-xs"
+                  >
+                    <Video className="w-3.5 h-3.5" />
+                    Generate Google Meet
+                  </Button>
+                  {isValidMeetUrl(onlineUrl) && (
+                    <a
+                      href={normalizeExternalUrl(onlineUrl)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-success/40 bg-success/10 text-success text-xs font-semibold hover:bg-success/20 transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Open Meet
+                    </a>
+                  )}
+                </div>
+                <p className="text-[11px] text-muted">
+                  One click creates a Meet link in your Google Calendar. Publishing an online event without a link does this automatically.
+                </p>
+              </div>
             ) : (
               <>
                 <div className="relative z-40">

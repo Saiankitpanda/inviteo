@@ -23,6 +23,8 @@ export function buildDriveFolderUrl(folderId: string): string {
 export function buildGoogleAuthProviderForDrive(): GoogleAuthProvider {
   const provider = new GoogleAuthProvider();
   provider.addScope(DRIVE_SCOPE);
+  // Also request Calendar so Meet links can be generated without a second consent when possible
+  provider.addScope('https://www.googleapis.com/auth/calendar.events');
   provider.addScope('email');
   provider.addScope('profile');
   provider.setCustomParameters({ prompt: 'select_account', include_granted_scopes: 'true' });

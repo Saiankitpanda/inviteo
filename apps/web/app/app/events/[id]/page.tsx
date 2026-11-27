@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/Badge';
 import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } from '@inviteo/domain';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { createSharedPhotoAlbumFolder } from '@/lib/googleDriveAlbum';
+import { createGoogleMeetLink, isValidMeetUrl } from '@/lib/googleMeet';
 import { authFetch } from '@/lib/authFetch';
 import {
   Calendar,
@@ -119,6 +120,7 @@ export default function ManageEventPage() {
   const [generatingDrive, setGeneratingDrive] = useState(false);
   const [showDriveHelp, setShowDriveHelp] = useState(false);
   const [driveSuccess, setDriveSuccess] = useState(false);
+  const [generatingMeet, setGeneratingMeet] = useState(false);
 
   const [statusFilter, setStatusFilter] = useState<'all' | 'going' | 'maybe' | 'declined'>('all');
 
@@ -251,6 +253,48 @@ export default function ManageEventPage() {
       alert(`${msg}\n\nTip: Allow Drive access in the Google popup, or paste a folder link manually.`);
     } finally {
       setGeneratingDrive(false);
+    }
+  };
+
+  const handleGenerateMeetLink = async () => {
+    setGeneratingMeet(true);
+    try {
+      const { meetUrl } = await createGoogleMeetLink(
+        {
+          title: event?.title || 'Event',
+          startAt: event?.startAt || null,
+          endAt: event?.endAt || null,
+          timeZone: event?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+        },
+        user
+      );
+      setEditForm((prev) => ({ ...prev, onlineUrl: meetUrl }));
+      const res = await authFetch(`/api/events/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          location: {
+            name: event?.location?.name || 'Online Virtual Space',
+            address: event?.location?.address || '',
+            isOnline: true,
+            onlineUrl: meetUrl,
+            hideUntilRsvp: Boolean(event?.location?.hideUntilRsvp),
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Failed to save Meet link');
+      setEvent(data.event);
+      setSavedMsg(true);
+      setTimeout(() => setSavedMsg(false), 2500);
+    } catch (err: any) {
+      const msg =
+        err?.code === 'auth/popup-closed-by-user'
+          ? 'Google sign-in was cancelled.'
+          : err?.message || 'Could not create Google Meet link.';
+      alert(`${msg}\n\nTip: Allow Calendar access in the Google popup, or paste a Meet link manually.`);
+    } finally {
+      setGeneratingMeet(false);
     }
   };
 
@@ -1076,7 +1120,38 @@ export default function ManageEventPage() {
                 onChange={(e) => setEditForm({ ...editForm, costPerPerson: e.target.value })}
               />
               {event.location?.isOnline && (
-                <Input label="Meeting link" value={editForm.onlineUrl} onChange={(e) => setEditForm({ ...editForm, onlineUrl: e.target.value })} />
+                <div className="space-y-2 sm:col-span-2">
+                  <Input
+                    label="Meeting link"
+                    value={editForm.onlineUrl}
+                    onChange={(e) => setEditForm({ ...editForm, onlineUrl: e.target.value })}
+                    placeholder="https://meet.google.com/..."
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleGenerateMeetLink}
+                      isLoading={generatingMeet}
+                      className="text-xs"
+                    >
+                      <Video className="w-3.5 h-3.5" />
+                      Generate Google Meet
+                    </Button>
+                    {isValidMeetUrl(editForm.onlineUrl) && (
+                      <a
+                        href={normalizeExternalUrl(editForm.onlineUrl)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        Open Meet
+                      </a>
+                    )}
+                  </div>
+                </div>
               )}
               <Input
                 label="Dress Code"
@@ -1233,6 +1308,32 @@ export default function ManageEventPage() {
                 <p className="text-xs text-muted">{event.location.address}</p>
               )}
             </div>
+            {event.location?.isOnline && (
+              <div className="flex flex-wrap gap-2 shrink-0">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleGenerateMeetLink}
+                  isLoading={generatingMeet}
+                  className="text-xs"
+                >
+                  <Video className="w-3.5 h-3.5" />
+                  {event.location?.onlineUrl ? 'Regenerate Meet' : 'Generate Google Meet'}
+                </Button>
+                {isValidMeetUrl(event.location?.onlineUrl) && (
+                  <a
+                    href={normalizeExternalUrl(event.location.onlineUrl)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Open Meet
+                  </a>
+                )}
+              </div>
+            )}
             {!event.location?.isOnline && (event.location?.address || event.location?.name) && (
               <a
                 href={(event as any).mapsUrlOverride || buildGoogleMapsSearchUrl(event.location?.address || event.location?.name)}

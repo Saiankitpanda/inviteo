@@ -719,7 +719,7 @@ export default function PublicInvitationPage() {
                         onClick={() => setPlaylistSuggestUrl(rec.url)}
                         className="text-[10px] px-2 py-1 rounded-lg border border-border hover:border-primary/40 text-muted hover:text-foreground transition-colors"
                       >
-                        {rec.title}
+                        {rec.name}
                       </button>
                     ))}
                   </div>
