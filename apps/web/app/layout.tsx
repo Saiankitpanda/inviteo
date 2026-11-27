@@ -5,6 +5,7 @@ import { AuthProvider } from '@/lib/context/AuthContext';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { GlassDock } from '@/components/navigation/GlassDock';
+import { Analytics } from '@vercel/analytics/next';
 
 const googleSiteVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
 
@@ -45,6 +46,7 @@ export default function RootLayout({
             <GlassDock />
           </AuthProvider>
         </AppThemeProvider>
+        <Analytics />
       </body>
     </html>
   );
