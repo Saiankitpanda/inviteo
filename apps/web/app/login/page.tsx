@@ -47,6 +47,13 @@ function LoginInner() {
         setError(
           'This domain is not authorized for Google sign-in. Add it in Firebase Console → Authentication → Settings → Authorized domains.'
         );
+      } else if (
+        typeof err?.message === 'string' &&
+        /not verified|access blocked|unverified|has not completed/i.test(err.message)
+      ) {
+        setError(
+          'Google still marks this app as unverified. In Google Cloud, publish the OAuth consent screen as inviteo (brand name + support email), then try again.'
+        );
       } else {
         setError(err?.message || 'Google sign-in failed. Please try again.');
       }
@@ -222,7 +229,7 @@ function LoginInner() {
             Continue with Google
           </Button>
           <p className="text-[11px] text-muted">
-            Recommended on phone — uses Google securely (redirect on mobile).
+            Recommended on phone — opens Google’s account picker (redirect on mobile).
           </p>
         </div>
 
