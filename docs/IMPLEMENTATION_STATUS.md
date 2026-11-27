@@ -69,3 +69,12 @@
 - Login: Google signup primary; clearer auth errors; popup→redirect fallback.
 - Google signup requests Drive scope and auto-creates a shared photo folder (`defaultDriveAlbumUrl` on user profile).
 - Create event prefills Drive album from that profile default.
+
+## Homepage launch polish — 2026-11-27
+- Isolated editorial homepage with clear invitation CTA, image-led 3D theme previews, transparent edge conversation surrounding a persistent 3D invitation, three existing 3D workflow cards and final CTA. Preserved app-wide appearance tokens, assets, authentication and event APIs.
+- Responsive grid, reduced-motion support, pause-on-scroll/hover/offscreen, keyboard controls and real sample routes. All conversation content is illustrative.
+- Verification pending: authenticated checkout unavailable for local full-suite commands; GitHub PR CI and Vercel preview checks must pass before production. Real pilot and name-clearance remain release gates.
+
+- PR CI run #14: npm ci and lint passed; web typecheck passed; old domain fixtures failed typecheck. Fixed fixtures.
+- PR CI run #15: lint, web/domain typecheck and 21 pure unit tests passed. Five existing integration tests failed because the Firebase emulator was not started. Configure CI to execute the existing unit/integration suite in the demo emulator; do not use production credentials.
+- Both Vercel preview builds succeeded. Production-only npm audit of the unchanged lockfile found 16 findings (8 moderate, 7 high, 1 critical); dependency remediation, full integration/build, actual viewport checks and pilot remain release gates. Production not promoted.

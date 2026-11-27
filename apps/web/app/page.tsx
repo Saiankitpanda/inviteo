@@ -1,108 +1,69 @@
-'use client';
-
-import React from 'react';
 import Link from 'next/link';
-import { Button } from '@/components/ui/Button';
 import { HomeDemoAnimation } from '@/components/HomeDemoAnimation';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
-import { Sparkles, ArrowRight } from 'lucide-react';
+import { ArrowRight, Calendar, CheckCircle2, Heart, Link2 } from 'lucide-react';
+import styles from './page.module.css';
+
+const THEMES = [
+  { title: 'Rooftop Supper', description: 'Dinner under the stars', startAt: '2026-12-12T14:00:00Z', accentColor: '#263d30', coverPath: '/assets/covers/festival.svg', href: '/sample?theme=rooftop', label: 'Little get-togethers' },
+  { title: 'Midnight House Party', description: 'Good music, better company', startAt: '2026-12-12T14:00:00Z', accentColor: '#542060', coverPath: '/assets/covers/house-party.svg', href: '/sample?theme=disco', label: 'Big nights' },
+  { title: 'Meera & Kabir', description: 'An evening to remember', startAt: '2026-12-12T14:00:00Z', accentColor: '#75451e', coverPath: '/assets/covers/wedding.svg', href: '/sample?theme=wedding', label: 'Milestones' },
+  { title: 'Goa Beach Bonfire', description: 'Sunset, waves and friends', startAt: '2026-12-12T14:00:00Z', accentColor: '#9a3412', coverPath: '/assets/covers/trip.svg', href: '/sample?theme=beach', label: 'Weekend escapes' },
+];
+
+const STEPS = [
+  { featureStep: 1, title: 'Make it yours', description: 'Choose a cover, font and effect. Add the details and preview your invitation.', accentColor: '#263d30', href: '/app/events/new', actionLabel: 'Create an invite' },
+  { featureStep: 2, title: 'Send one link', description: 'Share your invite in a group chat. Guests can RSVP without downloading an app.', accentColor: '#75451e', href: '/sample#sample-rsvp', actionLabel: 'Try a sample RSVP' },
+  { featureStep: 3, title: 'Get together', description: 'Keep track of replies, share updates and help everyone remember the date.', accentColor: '#542060', href: '/app', actionLabel: 'Open workspace' },
+];
 
 export default function HomePage() {
   return (
-    <div className="relative space-y-16 sm:space-y-24 py-6 sm:py-10">
-      {/* Hero Section */}
-      <section className="text-center max-w-4xl mx-auto space-y-6 pt-4 sm:pt-8">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-black/5 dark:bg-white/5 text-xs text-muted font-medium backdrop-blur-md">
-          <Sparkles className="w-3.5 h-3.5 text-primary" />
-          <span>The next generation of digital event invitations</span>
+    <div className={styles.home}>
+      <section className={styles.hero} aria-labelledby="home-title">
+        <div className={styles.intro}>
+          <p className={styles.kicker}><Heart size={14} aria-hidden="true" /> Made for moments together</p>
+          <h1 id="home-title">Good times start<br className={styles.desktopBreak} /> with an <em>invite.</em></h1>
+          <p className={styles.lede}>From dinner with friends to life&apos;s big celebrations. Create something beautiful, share one link, and let everyone RSVP.</p>
+          <div className={styles.actions}>
+            <Link href="/app/events/new" className={styles.primary}>Create an invitation <ArrowRight size={18} aria-hidden="true" /></Link>
+            <Link href="/sample" className={styles.secondary}>Explore a sample</Link>
+          </div>
+          <ul className={styles.benefits}>
+            <li><Link2 size={15} aria-hidden="true" /> One shareable link</li>
+            <li><CheckCircle2 size={15} aria-hidden="true" /> No guest app needed</li>
+            <li><Calendar size={15} aria-hidden="true" /> Easy RSVPs</li>
+          </ul>
         </div>
-
-        <h1 className="text-4xl sm:text-7xl font-serif font-bold text-foreground tracking-tight leading-[1.1]">
-          Life happens together.
-        </h1>
-
-        <p className="text-base sm:text-xl text-muted max-w-2xl mx-auto font-light leading-relaxed">
-          Create breathtaking invitations, track RSVPs seamlessly, and collaborate with your guests before, during, and after your celebration.
-        </p>
-
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
-          <Link href="/app/events/new" className="w-full sm:w-auto">
-            <Button variant="primary" size="lg" className="w-full sm:w-auto min-h-[44px]">
-              Create an Invitation
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-          </Link>
-          <Link href="/sample" className="w-full sm:w-auto">
-            <Button variant="secondary" size="lg" className="w-full sm:w-auto min-h-[44px]">
-              Open Sample Event
-            </Button>
-          </Link>
-        </div>
-        <p className="text-xs sm:text-sm text-muted pt-1">Takes about 30 seconds · Preview, then share anywhere</p>
+        <HomeDemoAnimation />
       </section>
-
-      {/* Looping Illustrative Demonstration */}
-      <HomeDemoAnimation />
-
-      {/* Featured Templates Showcase */}
-      <section className="max-w-6xl mx-auto space-y-8">
-        <div className="text-center space-y-2">
-          <h2 className="text-3xl font-serif font-bold text-foreground">Curated Design Themes</h2>
-          <p className="text-sm text-muted">
-            Crafted with glassmorphic aesthetics, fluid gradients, and typography tailored for every occasion.
-          </p>
+      <section className={styles.section} aria-labelledby="themes-heading">
+        <div className={styles.sectionHeader}>
+          <div><p className={styles.eyebrow}>THE INVITATION EDIT</p><h2 id="themes-heading">Whatever the occasion.</h2><p>Find a look that feels like you. Every card is a little different.</p></div>
+          <Link href="/app/templates" className={styles.inlineLink}>Browse all themes <ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6 justify-items-center">
-          {[
-            { title: 'Birthday Soirée', desc: 'Confetti, music & cake.', date: '2026-12-05T19:00:00Z', color: '#6d28d9', themeId: 'birthday' },
-            { title: 'Sangeet & Wedding', desc: 'Ivory, gold & celebrations.', date: '2026-12-14T18:30:00Z', color: '#9a6b2f', themeId: 'wedding' },
-            { title: 'Candlelit Dinner', desc: 'Intimate supper club.', date: '2026-12-20T20:00:00Z', color: '#e07a5f', themeId: 'candlelit' },
-            { title: 'Neon House Party', desc: 'Late-night DJ & drinks.', date: '2026-12-27T22:00:00Z', color: '#ec4899', themeId: 'midnight-disco' },
-          ].map((item) => (
-            <EventPreview3D
-              key={item.title}
-              title={item.title}
-              description={item.desc}
-              startAt={item.date}
-              accentColor={item.color}
-              href={`/sample?theme=${item.themeId}`}
-              actionLabel="Preview"
-            />
+        <div className={styles.themes}>
+          {THEMES.map(({label, ...theme}) => (
+            <article key={theme.title} className={styles.theme}>
+              <EventPreview3D {...theme} actionLabel="Preview" editorial />
+              <p>{label}</p>
+            </article>
           ))}
         </div>
       </section>
-
-      {/* How it Works — reuse the compact 3D invitation design */}
-      <section aria-label="How Inviteo works" className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-8 justify-items-center">
-        {[
-          {
-            step: 1,
-            title: 'Create in ~30 seconds',
-            description: 'Pick a cover, font and moving effect, fill the essentials, then preview your invite.',
-            accentColor: '#6d28d9',
-            href: '/app/events/new',
-            actionLabel: 'Create for free',
-          },
-          {
-            step: 2,
-            title: 'Guests RSVP & comment',
-            description: 'Friends respond from the link, leave activity notes, and stay aligned without installing an app.',
-            accentColor: '#9a3412',
-            href: '/sample#sample-rsvp',
-            actionLabel: 'Try RSVP',
-          },
-          {
-            step: 3,
-            title: 'Remind & share',
-            description: 'Send email or web reminders, add Google Calendar, then share across WhatsApp, mail and more.',
-            accentColor: '#3730a3',
-            href: '/app',
-            actionLabel: 'Open workspace',
-          },
-        ].map(({ step, ...feature }) => (
-          <EventPreview3D key={step} featureStep={step} {...feature} />
-        ))}
+      <section className={styles.section} aria-labelledby="steps-heading">
+        <div className={styles.sectionHeader}>
+          <div><p className={styles.eyebrow}>LESS PLANNING, MORE LIVING</p><h2 id="steps-heading">Three simple steps.</h2><p>From the first idea to the day you finally get together.</p></div>
+        </div>
+        <div className={styles.steps}>
+          {STEPS.map(step => <EventPreview3D key={step.featureStep} {...step} />)}
+        </div>
+      </section>
+      <section className={styles.closing} aria-label="Create your first invitation">
+        <Heart size={24} aria-hidden="true" />
+        <h2>Make the next plan happen.</h2>
+        <p>Start with a blank canvas or a theme you love.</p>
+        <Link href="/app/events/new" className={styles.primary}>Create my invitation <ArrowRight size={18} aria-hidden="true" /></Link>
       </section>
     </div>
   );

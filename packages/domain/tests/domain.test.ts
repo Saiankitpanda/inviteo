@@ -23,9 +23,9 @@ describe('domain', () => {
 
   it('computes RSVP counts and headcount', () => {
     const counts = computeRsvpCounts([
-      { id: '1', eventId: 'e', displayName: 'A', status: 'going', plusOnes: 2, updatedAt: '' },
-      { id: '2', eventId: 'e', displayName: 'B', status: 'maybe', plusOnes: 0, updatedAt: '' },
-      { id: '3', eventId: 'e', displayName: 'C', status: 'declined', plusOnes: 0, updatedAt: '' },
+      { id: '1', eventId: 'e', displayName: 'A', status: 'going', plusOnes: 2, plusOneNames: ['Guest One', 'Guest Two'], updatedAt: '' },
+      { id: '2', eventId: 'e', displayName: 'B', status: 'maybe', plusOnes: 0, plusOneNames: [], updatedAt: '' },
+      { id: '3', eventId: 'e', displayName: 'C', status: 'declined', plusOnes: 0, plusOneNames: [], updatedAt: '' },
     ]);
     expect(counts.going).toBe(1);
     expect(counts.headcount).toBe(3);
