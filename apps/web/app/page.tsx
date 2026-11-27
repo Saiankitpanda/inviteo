@@ -1,158 +1,178 @@
 'use client';
 
-import React from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { HomeDemoAnimation } from '@/components/HomeDemoAnimation';
-import { EventPreview3D } from '@/components/events/EventPreview3D';
-import { Sparkles, ArrowRight } from 'lucide-react';
+import { getFontById, getThemeById } from '@/lib/themes';
+import { ArrowRight } from 'lucide-react';
+import styles from '@/components/landing/LandingSections.module.css';
+
+const INVITES = [
+  {
+    themeId: 'birthday',
+    title: 'Birthday Soirée',
+    when: 'Sat 5 Dec · 7:00 PM',
+    where: 'Meera’s flat',
+    tape: true,
+  },
+  {
+    themeId: 'wedding',
+    title: 'Sangeet & Wedding',
+    when: 'Sun 14 Dec · 6:30 PM',
+    where: 'Ivory hall',
+  },
+  {
+    themeId: 'dinner',
+    title: 'Candlelit Dinner',
+    when: 'Sat 20 Dec · 8:00 PM',
+    where: 'Supper club',
+  },
+  {
+    themeId: 'midnight-disco',
+    title: 'Neon House Party',
+    when: 'Sun 27 Dec · 10:00 PM',
+    where: 'After midnight',
+  },
+];
+
+const STEPS = [
+  {
+    num: '01',
+    title: 'Create',
+    copy: 'Choose a theme and personalise your invitation.',
+    href: '/app/events/new',
+    action: 'Start an invite',
+  },
+  {
+    num: '02',
+    title: 'Share',
+    copy: 'Send one link and let everyone RSVP.',
+    href: '/sample#sample-rsvp',
+    action: 'Try a sample RSVP',
+  },
+  {
+    num: '03',
+    title: 'Celebrate',
+    copy: 'Keep track of guests and enjoy the event.',
+    href: '/app',
+    action: 'Open the workspace',
+  },
+];
+
+function ArrowMark() {
+  return (
+    <svg className={styles.arrow} viewBox="0 0 72 28" width="72" height="28" aria-hidden="true">
+      <path
+        d="M2 16c18-10 28-10 46-2M48 6l14 8-16 6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 export default function HomePage() {
   return (
-    <div className="relative py-6 sm:py-10">
-      {/* Hero: copy on the left, phone on the right, on the page background */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center pt-6 sm:pt-10 pb-16 sm:pb-24">
-        <div className="max-w-xl space-y-6 text-left">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-ink bg-primary text-xs text-ink font-medium">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>The next generation of digital event invitations</span>
-          </div>
-
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-serif font-bold text-foreground tracking-tight leading-[1.05]">
-            Life happens together.
-          </h1>
-
-          <p className="text-base sm:text-xl text-muted max-w-lg font-light leading-relaxed">
-            Create breathtaking invitations, track RSVPs seamlessly, and collaborate with your
-            guests before, during, and after your celebration.
-          </p>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-start gap-4 pt-2">
-            <Link href="/app/events/new" className="w-full sm:w-auto">
-              <Button variant="primary" size="lg" className="w-full sm:w-auto min-h-[44px]">
-                Create an Invitation
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
-            <Link href="/sample" className="w-full sm:w-auto">
-              <Button
-                variant="secondary"
-                size="lg"
-                className="w-full sm:w-auto min-h-[44px]"
-                style={{
-                  ['--btn-fill' as string]: 'var(--white)',
-                  ['--btn-text' as string]: 'var(--ink)',
-                }}
-              >
-                Open Sample Event
-              </Button>
-            </Link>
-          </div>
-          <p className="text-xs sm:text-sm text-muted pt-1">
-            Takes about 30 seconds · Preview, then share anywhere
-          </p>
+    <div className="relative">
+      <section className={styles.hero}>
+        <p className={`${styles.kicker} ${styles.pop}`}>
+          <span aria-hidden="true">✶</span>
+          Digital invitations, human plans
+        </p>
+        <h1 className={styles.headline}>
+          Life happens <em>together.</em>
+          <span className={styles.sticker}>you’re invited</span>
+        </h1>
+        <p className={styles.lede}>
+          One link for the invite, the RSVPs, and the chatter in between. No app. No group-chat
+          archaeology.
+        </p>
+        <div className={styles.actions}>
+          <Link href="/app/events/new">
+            <Button variant="primary" size="lg" className="min-h-[44px]">
+              Create an Invitation
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          </Link>
+          <Link href="/sample" className={styles.quietLink}>
+            Open Sample Event
+          </Link>
         </div>
-
-        <HomeDemoAnimation embedded />
+        <p className={`${styles.fine} text-muted`}>
+          Takes about 30 seconds · Preview, then share anywhere
+        </p>
       </section>
 
-      {/* Featured Templates Showcase */}
-      <section className="band-ink pt-6 sm:pt-10 pb-10 sm:pb-14">
-        <div className="max-w-6xl mx-auto space-y-8">
-          <div className="text-center space-y-2">
-            <h2 className="text-3xl font-serif font-bold text-foreground">Curated Design Themes</h2>
-            <p className="text-sm text-muted">
-              Crafted with glassmorphic aesthetics, fluid gradients, and typography tailored for
-              every occasion.
-            </p>
-          </div>
+      <section
+        className={`${styles.bleed} ${styles.stageBand}`}
+        aria-label="Illustrative conversation"
+      >
+        <HomeDemoAnimation />
+      </section>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6 justify-items-center">
-            {[
-              {
-                title: 'Birthday Soirée',
-                desc: 'Confetti, music & cake.',
-                date: '2026-12-05T19:00:00Z',
-                color: '#FF3D9A',
-                text: '#151515',
-                themeId: 'birthday',
-              },
-              {
-                title: 'Sangeet & Wedding',
-                desc: 'Ivory, gold & celebrations.',
-                date: '2026-12-14T18:30:00Z',
-                color: '#9a6b2f',
-                text: undefined,
-                themeId: 'wedding',
-              },
-              {
-                title: 'Candlelit Dinner',
-                desc: 'Intimate supper club.',
-                date: '2026-12-20T20:00:00Z',
-                color: '#e07a5f',
-                text: '#151515',
-                themeId: 'candlelit',
-              },
-              {
-                title: 'Neon House Party',
-                desc: 'Late-night DJ & drinks.',
-                date: '2026-12-27T22:00:00Z',
-                color: '#ec4899',
-                text: '#151515',
-                themeId: 'midnight-disco',
-              },
-            ].map((item) => (
-              <EventPreview3D
-                key={item.title}
-                title={item.title}
-                description={item.desc}
-                startAt={item.date}
-                accentColor={item.color}
-                textColor={item.text}
+      <section
+        className={`${styles.bleed} ${styles.gallery}`}
+        aria-labelledby="invite-gallery-title"
+      >
+        <div className={styles.galleryHead}>
+          <h2 id="invite-gallery-title">
+            Invitations, not templates
+            <span className={styles.pinkMark}>four ways in</span>
+          </h2>
+          <p className={`${styles.fine} text-muted`}>Real covers. Open any of them.</p>
+        </div>
+        <div className={styles.sheets}>
+          {INVITES.map((item) => {
+            const theme = getThemeById(item.themeId);
+            const font = getFontById(theme.defaultFont);
+            return (
+              <Link
+                key={item.themeId}
                 href={`/sample?theme=${item.themeId}`}
-                actionLabel="Preview"
-              />
-            ))}
-          </div>
+                className={styles.sheet}
+                style={{ background: theme.colors.canvas, color: theme.colors.text }}
+              >
+                {item.tape ? <span className={styles.tape}>Soirée</span> : null}
+                <img className={styles.cover} src={theme.coverPath} alt="" />
+                <div className={styles.sheetBody}>
+                  <p className={styles.sheetKicker}>{theme.name}</p>
+                  <h3 className={styles.sheetTitle} style={{ fontFamily: font.displayFont }}>
+                    {item.title}
+                  </h3>
+                  <p className={styles.sheetMeta} style={{ color: theme.colors.muted }}>
+                    {item.when}
+                    <br />
+                    {item.where}
+                  </p>
+                  <span className={styles.preview}>Preview</span>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
-      {/* How it Works — reuse the compact 3D invitation design */}
-      <section aria-label="How Inviteo works" className="band-paper pt-6 sm:pt-10">
-        <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-8 justify-items-center">
-          {[
-            {
-              step: 1,
-              title: 'Create in ~30 seconds',
-              description:
-                'Pick a cover, font and moving effect, fill the essentials, then preview your invite.',
-              accentColor: '#D7FF00',
-              textColor: '#151515',
-              href: '/app/events/new',
-              actionLabel: 'Create for free',
-            },
-            {
-              step: 2,
-              title: 'Guests RSVP & comment',
-              description:
-                'Friends respond from the link, leave activity notes, and stay aligned without installing an app.',
-              accentColor: '#9a3412',
-              href: '/sample#sample-rsvp',
-              actionLabel: 'Try RSVP',
-            },
-            {
-              step: 3,
-              title: 'Remind & share',
-              description:
-                'Send email or web reminders, add Google Calendar, then share across WhatsApp, mail and more.',
-              accentColor: '#151515',
-              href: '/app',
-              actionLabel: 'Open workspace',
-            },
-          ].map(({ step, ...feature }) => (
-            <EventPreview3D key={step} featureStep={step} {...feature} />
-          ))}
+      <section className={`${styles.bleed} ${styles.journey}`} aria-labelledby="journey-title">
+        <div className={styles.journeyHead}>
+          <h2 id="journey-title">
+            Create <span aria-hidden="true">→</span> Share <span aria-hidden="true">→</span>{' '}
+            Celebrate
+          </h2>
         </div>
+        <ol className={styles.steps}>
+          {STEPS.map((step, i) => (
+            <li key={step.num} className={styles.step}>
+              {i > 0 ? <ArrowMark /> : null}
+              <span className={styles.num}>{step.num}</span>
+              <h3>{step.title}</h3>
+              <p>{step.copy}</p>
+              <Link href={step.href}>{step.action}</Link>
+            </li>
+          ))}
+        </ol>
       </section>
     </div>
   );

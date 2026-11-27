@@ -158,7 +158,44 @@ function LinkPreview() {
   );
 }
 
-export function HomeDemoAnimation({ embedded = false }: { embedded?: boolean }) {
+const SCENE_NOTES: Array<
+  Array<{
+    text: string;
+    tone: 'noteLime' | 'notePink' | 'noteInk';
+    place: 'left' | 'right';
+    slot: 'a' | 'b';
+  }>
+> = [
+  [
+    { text: 'Plans are taking shape...', tone: 'noteLime', place: 'left', slot: 'a' },
+    { text: "One link. Everyone's invited.", tone: 'noteInk', place: 'right', slot: 'b' },
+  ],
+  [
+    { text: 'Another one on the list!', tone: 'notePink', place: 'left', slot: 'a' },
+    { text: 'No downloads. Just RSVP.', tone: 'noteLime', place: 'right', slot: 'b' },
+  ],
+  [
+    { text: 'Never lose track of a plan.', tone: 'noteInk', place: 'left', slot: 'a' },
+    { text: 'Reminders, without the chase.', tone: 'notePink', place: 'right', slot: 'b' },
+  ],
+];
+
+function NoteArrow() {
+  return (
+    <svg className={styles.noteArrow} viewBox="0 0 42 16" aria-hidden="true">
+      <path
+        d="M1 8h32M28 2l8 6-8 6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function HomeDemoAnimation() {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [visible, setVisible] = useState(false);
@@ -229,7 +266,7 @@ export function HomeDemoAnimation({ embedded = false }: { embedded?: boolean }) 
   return (
     <section
       ref={sectionRef}
-      className={embedded ? `${styles.section} ${styles.embedded}` : styles.section}
+      className={styles.section}
       aria-label="Illustrative Inviteo iMessage conversation"
       data-running={active}
     >
@@ -244,122 +281,142 @@ export function HomeDemoAnimation({ embedded = false }: { embedded?: boolean }) 
         </span>
       </header>
 
-      <div
-        className={styles.phone}
-        onPointerEnter={(e) => {
-          if (e.pointerType === 'mouse') setHovered(true);
-        }}
-        onPointerLeave={() => setHovered(false)}
-        onFocusCapture={() => setPlaying(false)}
-      >
-        <div className={styles.phoneChrome} aria-hidden="true">
-          <span className={styles.notch} />
-          <span>Messages</span>
-        </div>
+      <div className={styles.stage}>
+        {SCENE_NOTES[index].map((note) => (
+          <p
+            key={`${index}-${note.text}`}
+            className={`${styles.note} ${styles[note.tone]} ${note.tone === 'notePink' ? styles.noteFloat : ''}`}
+            data-place={note.place}
+            data-slot={note.slot}
+          >
+            <span>
+              <NoteArrow />
+              {note.text}
+            </span>
+          </p>
+        ))}
 
-        <div className={styles.thread} role="log" aria-live="polite">
-          {scene.bubbles.map((bubble, i) => {
-            const key = `${index}-${i}-${bubble.kind}`;
-            if (bubble.kind === 'typing') {
-              return (
-                <div
-                  key={key}
-                  className={`${styles.row} ${styles.left}`}
-                  style={{ ['--arrive-delay' as string]: `${bubble.delay}s` }}
-                  data-enter={active}
-                >
-                  <Avatar name={bubble.sender} color={bubble.color} />
-                  <div className={`${styles.bubble} ${styles.incoming} ${styles.typing}`}>
-                    <span />
-                    <span />
-                    <span />
+        <div className={styles.phoneColumn}>
+          <div
+            className={styles.phone}
+            onPointerEnter={(e) => {
+              if (e.pointerType === 'mouse') setHovered(true);
+            }}
+            onPointerLeave={() => setHovered(false)}
+            onFocusCapture={() => setPlaying(false)}
+          >
+            <div className={styles.phoneChrome} aria-hidden="true">
+              <span className={styles.notch} />
+              <span>Messages</span>
+            </div>
+
+            <div className={styles.thread} role="log" aria-live="polite">
+              {scene.bubbles.map((bubble, i) => {
+                const key = `${index}-${i}-${bubble.kind}`;
+                if (bubble.kind === 'typing') {
+                  return (
+                    <div
+                      key={key}
+                      className={`${styles.row} ${styles.left}`}
+                      style={{ ['--arrive-delay' as string]: `${bubble.delay}s` }}
+                      data-enter={active}
+                    >
+                      <Avatar name={bubble.sender} color={bubble.color} />
+                      <div className={`${styles.bubble} ${styles.incoming} ${styles.typing}`}>
+                        <span />
+                        <span />
+                        <span />
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (bubble.kind === 'link') {
+                  return (
+                    <div
+                      key={key}
+                      className={`${styles.row} ${styles.right}`}
+                      style={{ ['--arrive-delay' as string]: `${bubble.delay}s` }}
+                      data-enter={active}
+                    >
+                      <div className={styles.stack}>
+                        <LinkPreview />
+                      </div>
+                      <Avatar name={bubble.sender} color={bubble.color} />
+                    </div>
+                  );
+                }
+
+                return (
+                  <div
+                    key={key}
+                    className={`${styles.row} ${bubble.side === 'right' ? styles.right : styles.left}`}
+                    style={{ ['--arrive-delay' as string]: `${bubble.delay}s` }}
+                    data-enter={active}
+                  >
+                    {bubble.side === 'left' && <Avatar name={bubble.sender} color={bubble.color} />}
+                    <p
+                      className={`${styles.bubble} ${
+                        bubble.side === 'right' ? styles.outgoing : styles.incoming
+                      }`}
+                    >
+                      {bubble.text}
+                    </p>
+                    {bubble.side === 'right' && (
+                      <Avatar name={bubble.sender} color={bubble.color} />
+                    )}
                   </div>
-                </div>
-              );
-            }
+                );
+              })}
+            </div>
 
-            if (bubble.kind === 'link') {
-              return (
-                <div
-                  key={key}
-                  className={`${styles.row} ${styles.right}`}
-                  style={{ ['--arrive-delay' as string]: `${bubble.delay}s` }}
-                  data-enter={active}
+            <div className={styles.composer} aria-hidden="true">
+              <span className={styles.plus}>+</span>
+              <span className={styles.inputFake}>iMessage</span>
+            </div>
+          </div>
+
+          <p className={styles.status}>{scene.status}</p>
+
+          <footer className={styles.footer}>
+            <div className={styles.progress} aria-label={`Scene ${index + 1} of ${SCENES.length}`}>
+              {SCENES.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-label={`Show scene ${i + 1}`}
+                  aria-current={i === index ? 'step' : undefined}
+                  onClick={() => navigate(i)}
+                  className={i === index ? styles.current : ''}
                 >
-                  <div className={styles.stack}>
-                    <LinkPreview />
-                  </div>
-                  <Avatar name={bubble.sender} color={bubble.color} />
-                </div>
-              );
-            }
-
-            return (
-              <div
-                key={key}
-                className={`${styles.row} ${bubble.side === 'right' ? styles.right : styles.left}`}
-                style={{ ['--arrive-delay' as string]: `${bubble.delay}s` }}
-                data-enter={active}
-              >
-                {bubble.side === 'left' && <Avatar name={bubble.sender} color={bubble.color} />}
-                <p
-                  className={`${styles.bubble} ${
-                    bubble.side === 'right' ? styles.outgoing : styles.incoming
-                  }`}
+                  <span />
+                </button>
+              ))}
+            </div>
+            <div className={styles.controls}>
+              <button type="button" onClick={() => navigate(0)} aria-label="Replay conversation">
+                <RotateCcw size={15} />
+              </button>
+              <button type="button" onClick={() => navigate(index - 1)} aria-label="Previous scene">
+                <ArrowLeft size={15} />
+              </button>
+              {!reduced && (
+                <button
+                  type="button"
+                  onClick={() => setPlaying((p) => !p)}
+                  aria-label={playing ? 'Pause conversation' : 'Play conversation'}
                 >
-                  {bubble.text}
-                </p>
-                {bubble.side === 'right' && <Avatar name={bubble.sender} color={bubble.color} />}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className={styles.composer} aria-hidden="true">
-          <span className={styles.plus}>+</span>
-          <span className={styles.inputFake}>iMessage</span>
+                  {playing ? <Pause size={14} /> : <Play size={14} />}
+                  {playing ? 'Pause' : 'Play'}
+                </button>
+              )}
+              <button type="button" onClick={() => navigate(index + 1)} aria-label="Next scene">
+                <ArrowRight size={15} />
+              </button>
+            </div>
+          </footer>
         </div>
       </div>
-
-      <p className={styles.status}>{scene.status}</p>
-
-      <footer className={styles.footer}>
-        <div className={styles.progress} aria-label={`Scene ${index + 1} of ${SCENES.length}`}>
-          {SCENES.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={`Show scene ${i + 1}`}
-              aria-current={i === index ? 'step' : undefined}
-              onClick={() => navigate(i)}
-              className={i === index ? styles.current : ''}
-            >
-              <span />
-            </button>
-          ))}
-        </div>
-        <div className={styles.controls}>
-          <button type="button" onClick={() => navigate(0)} aria-label="Replay conversation">
-            <RotateCcw size={15} />
-          </button>
-          <button type="button" onClick={() => navigate(index - 1)} aria-label="Previous scene">
-            <ArrowLeft size={15} />
-          </button>
-          {!reduced && (
-            <button
-              type="button"
-              onClick={() => setPlaying((p) => !p)}
-              aria-label={playing ? 'Pause conversation' : 'Play conversation'}
-            >
-              {playing ? <Pause size={14} /> : <Play size={14} />}
-              {playing ? 'Pause' : 'Play'}
-            </button>
-          )}
-          <button type="button" onClick={() => navigate(index + 1)} aria-label="Next scene">
-            <ArrowRight size={15} />
-          </button>
-        </div>
-      </footer>
     </section>
   );
 }

@@ -43,8 +43,8 @@
 }
 
 .item:hover {
-  transform: rotate(2.2deg);
   color: var(--text, #151515);
+  background: color-mix(in srgb, var(--lime, #d7ff00) 22%, transparent);
 }
 
 .item:active {
