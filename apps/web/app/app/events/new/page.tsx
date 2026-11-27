@@ -1243,7 +1243,9 @@ export default function NewEventPage() {
                   variant="primary"
                   size="sm"
                   type="button"
-                  onClick={handleGenerateDriveAlbum}
+                  onClick={() => {
+                    void handleGenerateDriveAlbum();
+                  }}
                   isLoading={generatingDrive}
                   className="shrink-0 text-xs"
                 >
