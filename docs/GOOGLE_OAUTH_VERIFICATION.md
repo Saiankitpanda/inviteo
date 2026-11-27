@@ -57,10 +57,15 @@ Firebase → Authentication → Settings → **Authorized domains** — must inc
 - `inviteo-gules.vercel.app`  
 - any custom domain you use  
 
-Google Cloud → **Credentials** → Web client:
+Google Cloud → **Credentials** → Web client
+(`284008052369-nft03ip5do41nln00g3nnbfe8bpevsqn`):
 
 - Authorized JavaScript origins: `https://inviteo-gules.vercel.app`, `http://localhost:3000`  
-- Authorized redirect URIs: `https://inviteo-2411.firebaseapp.com/__/auth/handler`  
+- Authorized redirect URIs (required):  
+  - `https://inviteo-2411.firebaseapp.com/__/auth/handler`  
+  - (only if using same-origin authDomain) `https://inviteo-gules.vercel.app/__/auth/handler`  
+
+If Google shows **Error 400: redirect_uri_mismatch**, the redirect URI above is missing from that Web client.
 
 ### E — Optional full Google verification badge
 

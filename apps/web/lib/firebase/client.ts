@@ -11,22 +11,12 @@ import {
 import { getFirestore, connectFirestoreEmulator, Firestore } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator, FirebaseStorage } from 'firebase/storage';
 
-function resolveAuthDomain(): string {
-  const fromEnv = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || 'demo-inviteo.firebaseapp.com';
-  if (typeof window === 'undefined') return fromEnv;
-  if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true') return fromEnv;
-
-  const host = window.location.hostname;
-  if (host === 'localhost' || host === '127.0.0.1') return fromEnv;
-
-  // Same-origin auth domain (Next rewrites /__/auth/* → Firebase).
-  // Fixes Google redirect signup when app is on Vercel and auth was on firebaseapp.com.
-  return host;
-}
-
+// Must match an Authorized redirect URI on the Firebase Google OAuth client.
+// Using the Vercel hostname as authDomain causes Error 400: redirect_uri_mismatch
+// until https://inviteo-gules.vercel.app/__/auth/handler is added in Cloud Console.
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || 'fake-api-key',
-  authDomain: resolveAuthDomain(),
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || 'inviteo-2411.firebaseapp.com',
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'demo-inviteo',
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || 'demo-inviteo.appspot.com',
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '123456789',
