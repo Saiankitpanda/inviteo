@@ -128,7 +128,7 @@ export default function EventDashboardPage() {
                 title={event.title}
                 description={event.location?.isOnline ? 'Online Event' : event.location?.name}
                 startAt={event.startAt}
-                href={`/app/events/${event.id}`}
+                href={`/app/events/${event.id}?edit=1`}
                 actionLabel={dict.dashboard.manage}
                 accentColor={
                   (event as any).themeConfig?.accentColor || (event as any).accentColor || '#6d28d9'

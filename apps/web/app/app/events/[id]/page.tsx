@@ -144,8 +144,18 @@ export default function ManageEventPage() {
 
   const loadData = async () => {
     try {
-      const [resEvent, resGuests, resPolls, resAnnounce, resLinks, resReminders, resPhotos, resMembers] = await Promise.all([
-        authFetch(`/api/events/${id}`),
+      // Event first so Manage/Edit can paint quickly on 4GB devices
+      const resEvent = await authFetch(`/api/events/${id}`);
+      const dataEvent = await resEvent.json();
+      if (dataEvent.success) {
+        setEvent(dataEvent.event);
+        if (dataEvent.event?.driveAlbumUrl) {
+          setDriveAlbumUrl(dataEvent.event.driveAlbumUrl);
+        }
+      }
+      setLoading(false);
+
+      const [resGuests, resPolls, resAnnounce, resLinks, resReminders, resPhotos, resMembers] = await Promise.all([
         authFetch(`/api/events/${id}/guests`),
         authFetch(`/api/events/${id}/polls`),
         authFetch(`/api/events/${id}/announcements`),
@@ -154,14 +164,6 @@ export default function ManageEventPage() {
         authFetch(`/api/events/${id}/photos?includeHidden=true`),
         authFetch(`/api/events/${id}/members`),
       ]);
-
-      const dataEvent = await resEvent.json();
-      if (dataEvent.success) {
-        setEvent(dataEvent.event);
-        if (dataEvent.event?.driveAlbumUrl) {
-          setDriveAlbumUrl(dataEvent.event.driveAlbumUrl);
-        }
-      }
 
       const dataGuests = await resGuests.json();
       if (dataGuests.success) setGuests(dataGuests.guests);
@@ -185,7 +187,6 @@ export default function ManageEventPage() {
       if (dataMembers.success) setMembers(dataMembers.members);
     } catch (e) {
       console.error('Failed to load event data:', e);
-    } finally {
       setLoading(false);
     }
   };
@@ -195,6 +196,27 @@ export default function ManageEventPage() {
       loadData();
     }
   }, [id]);
+
+  // Deep-link from invite "Manage" → open the edit form immediately
+  useEffect(() => {
+    if (!event || searchParams.get('edit') !== '1' || editing) return;
+    setEditForm({
+      title: event.title || '',
+      description: event.description || '',
+      startAt: event.startAt ? new Date(event.startAt).toISOString().slice(0, 16) : '',
+      locationName: event.location?.name || '',
+      address: event.location?.address || '',
+      costPerPerson: event.costPerPerson ? String(event.costPerPerson) : '',
+      onlineUrl: event.location?.onlineUrl || '',
+      dressCode: (event as any).dressCode || '',
+      foodInfo: (event as any).foodInfo || '',
+      parkingInfo: (event as any).parkingInfo || '',
+      accommodationInfo: (event as any).accommodationInfo || '',
+    });
+    setEditing(true);
+    setSavedMsg(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event?.id, searchParams]);
 
   // Auto-draft reminder
   useEffect(() => {

@@ -1,17 +1,17 @@
 /**
  * Creates a Google Meet link by inserting a Calendar event with conferenceData.
- * Uses the user's Google OAuth access token (calendar.events scope) from Firebase Auth.
  */
 
+import type { User } from 'firebase/auth';
 import {
-  GoogleAuthProvider,
-  signInWithPopup,
-  type User,
-  type UserCredential,
-} from 'firebase/auth';
-import { auth } from '@/lib/firebase/client';
+  CALENDAR_EVENTS_SCOPE,
+  cacheGoogleAccessToken,
+  clearCachedGoogleAccessToken,
+  getGoogleAccessToken,
+} from '@/lib/googleOAuth';
+import { formatGoogleApiError } from '@/lib/googleDriveAlbum';
 
-export const CALENDAR_EVENTS_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+export { CALENDAR_EVENTS_SCOPE };
 const CALENDAR_API = 'https://www.googleapis.com/calendar/v3';
 
 export function isValidMeetUrl(raw?: string | null): boolean {
@@ -22,19 +22,6 @@ export function isValidMeetUrl(raw?: string | null): boolean {
   } catch {
     return false;
   }
-}
-
-export function buildGoogleAuthProviderForMeet(): GoogleAuthProvider {
-  const provider = new GoogleAuthProvider();
-  provider.addScope(CALENDAR_EVENTS_SCOPE);
-  provider.addScope('email');
-  provider.addScope('profile');
-  provider.setCustomParameters({ prompt: 'select_account', include_granted_scopes: 'true' });
-  return provider;
-}
-
-function accessTokenFromCredential(result: UserCredential): string | null {
-  return GoogleAuthProvider.credentialFromResult(result)?.accessToken || null;
 }
 
 function toRfc3339(d: Date): string {
@@ -54,17 +41,6 @@ function resolveWindow(startAt?: string | Date | null, endAt?: string | Date | n
   return { start: safeStart, end: safeEnd };
 }
 
-function formatCalendarApiError(raw: string): string {
-  const msg = String(raw || '');
-  if (/has not been used|is disabled|ACCESS_TOKEN_SCOPE_insufficient|accessNotConfigured/i.test(msg)) {
-    return (
-      'Enable the Google Calendar API for project inviteo-2411, wait ~1 minute, then retry.\n\n' +
-      'https://console.developers.google.com/apis/api/calendar-json.googleapis.com/overview?project=284008052369'
-    );
-  }
-  return msg;
-}
-
 async function calendarFetch(path: string, accessToken: string, init?: RequestInit) {
   const res = await fetch(`${CALENDAR_API}${path}`, {
     ...init,
@@ -76,10 +52,11 @@ async function calendarFetch(path: string, accessToken: string, init?: RequestIn
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401) clearCachedGoogleAccessToken();
     const message =
       (data as { error?: { message?: string } })?.error?.message ||
       `Calendar API error (${res.status})`;
-    throw new Error(formatCalendarApiError(message));
+    throw new Error(formatGoogleApiError(message, 'calendar'));
   }
   return data as Record<string, unknown>;
 }
@@ -141,18 +118,6 @@ export async function createGoogleMeetLinkWithToken(
   return { meetUrl, eventId, htmlLink };
 }
 
-async function getGoogleAccessTokenWithCalendarScope(user: User | null): Promise<string> {
-  const provider = buildGoogleAuthProviderForMeet();
-  provider.setCustomParameters({ prompt: 'consent', include_granted_scopes: 'true' });
-  const result = await signInWithPopup(auth, provider);
-  const accessToken = accessTokenFromCredential(result);
-  if (!accessToken) {
-    throw new Error('Google did not return a Calendar access token. Try again.');
-  }
-  void user;
-  return accessToken;
-}
-
 /**
  * Creates a Google Calendar event with an attached Meet conference and returns the join URL.
  */
@@ -165,6 +130,7 @@ export async function createGoogleMeetLink(
   },
   user: User | null
 ): Promise<{ meetUrl: string; eventId: string; htmlLink?: string }> {
-  const accessToken = await getGoogleAccessTokenWithCalendarScope(user);
+  const accessToken = await getGoogleAccessToken(user);
+  cacheGoogleAccessToken(accessToken);
   return createGoogleMeetLinkWithToken(accessToken, opts);
 }

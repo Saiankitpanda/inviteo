@@ -18,6 +18,7 @@ import {
   createSharedPhotoAlbumFolderWithToken,
   signInWithGooglePopupOrRedirect,
 } from '@/lib/googleDriveAlbum';
+import { cacheGoogleAccessToken } from '@/lib/googleOAuth';
 
 interface AuthContextType {
   user: User | null;
@@ -173,6 +174,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const hydrateProfileAfterGoogle = async (credential: UserCredential) => {
     const currentUser = credential.user;
+    // Cache Google token immediately so Drive/Meet don't re-prompt this session
+    cacheGoogleAccessToken(accessTokenFromCredential(credential));
+
     let existing: UserProfile | null = null;
     try {
       const res = await fetch(`/api/users/upsert?uid=${encodeURIComponent(currentUser.uid)}`);
@@ -182,7 +186,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // ignore — we'll create
     }
 
-    const drive = await ensureDefaultDriveAlbum(credential, existing);
+    // Show the user as signed-in immediately — Drive album runs in the background
     const initialProfile: UserProfile = {
       id: currentUser.uid,
       displayName: currentUser.displayName || existing?.displayName || 'inviteo Host',
@@ -194,19 +198,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       appearance: existing?.appearance || 'system',
       createdAt: existing?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      ...(drive.url
-        ? { defaultDriveAlbumUrl: drive.url, defaultDriveFolderId: drive.folderId }
-        : existing?.defaultDriveAlbumUrl
-          ? {
-              defaultDriveAlbumUrl: existing.defaultDriveAlbumUrl,
-              defaultDriveFolderId: existing.defaultDriveFolderId,
-            }
-          : {}),
+      ...(existing?.defaultDriveAlbumUrl
+        ? {
+            defaultDriveAlbumUrl: existing.defaultDriveAlbumUrl,
+            defaultDriveFolderId: existing.defaultDriveFolderId,
+          }
+        : {}),
     };
 
-    const saved = await upsertProfile(currentUser.uid, initialProfile);
-    setProfile(saved || initialProfile);
     setUser(currentUser);
+    setProfile(initialProfile);
+    void upsertProfile(currentUser.uid, initialProfile);
+
+    void (async () => {
+      try {
+        const drive = await ensureDefaultDriveAlbum(credential, existing);
+        if (!drive.url) return;
+        const withDrive = {
+          ...initialProfile,
+          defaultDriveAlbumUrl: drive.url,
+          defaultDriveFolderId: drive.folderId,
+          updatedAt: new Date().toISOString(),
+        };
+        const saved = await upsertProfile(currentUser.uid, withDrive);
+        setProfile(saved || withDrive);
+      } catch (err) {
+        console.warn('[auth] Background Drive album setup skipped:', err);
+      }
+    })();
   };
 
   const signInWithGoogle = async () => {

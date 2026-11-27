@@ -116,6 +116,7 @@ export default function PublicInvitationPage() {
   const [playlistSuggestUrl, setPlaylistSuggestUrl] = useState('');
   const [playlistSuggestMsg, setPlaylistSuggestMsg] = useState<string | null>(null);
   const [suggestingPlaylist, setSuggestingPlaylist] = useState(false);
+  const [canManage, setCanManage] = useState(false);
 
   // Font size preference (persisted, scales all rem-based typography)
   useEffect(() => {
@@ -145,12 +146,14 @@ export default function PublicInvitationPage() {
   useEffect(() => {
     async function loadInvite() {
       try {
-        const res = await fetch(`/api/invitations/${token}`);
+        // authFetch so hosts get canManage=true without a second round-trip
+        const res = await authFetch(`/api/invitations/${token}`);
         const data = await res.json();
         if (!data.success) {
           throw new Error(data.error || 'Invitation not found');
         }
         setInvitation(data.invitation);
+        setCanManage(Boolean(data.canManage));
         if (data.locked) {
           setLocked(true);
           return;
@@ -185,7 +188,7 @@ export default function PublicInvitationPage() {
     if (token) {
       loadInvite();
     }
-  }, [token]);
+  }, [token, guestSignedIn]);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && token) {
@@ -553,6 +556,13 @@ export default function PublicInvitationPage() {
           }}
         >
           <div className="flex flex-wrap items-center gap-2 pt-2">
+            {canManage && invitation.id && (
+              <Link href={`/app/events/${invitation.id}?edit=1`}>
+                <Button type="button" variant="primary" size="sm" className="min-h-[44px]">
+                  Manage &amp; edit event
+                </Button>
+              </Link>
+            )}
             <Button type="button" variant="secondary" size="sm" onClick={generateICS} className="min-h-[44px]">
               <Download className="w-4 h-4 mr-1.5" />
               Download .ics
@@ -571,13 +581,23 @@ export default function PublicInvitationPage() {
       )}
       {/* Top Bar: Preview Mode Toggle & Font size control */}
       <div className="flex items-center justify-between gap-2 mb-3">
-        <button
-          onClick={() => setShowPreviewModal(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-border bg-black/5 dark:bg-white/5 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors"
-        >
-          <Eye className="w-3.5 h-3.5 text-primary" />
-          Preview Invite Look
-        </button>
+        <div className="flex items-center gap-2">
+          {canManage && invitation.id && (
+            <Link
+              href={`/app/events/${invitation.id}?edit=1`}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-primary/40 bg-primary/10 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors"
+            >
+              Manage
+            </Link>
+          )}
+          <button
+            onClick={() => setShowPreviewModal(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-border bg-black/5 dark:bg-white/5 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors"
+          >
+            <Eye className="w-3.5 h-3.5 text-primary" />
+            Preview Invite Look
+          </button>
+        </div>
 
         <div className="flex items-center gap-1">
           <span className="text-[10px] uppercase tracking-wider text-muted mr-1">{dict.invite.fontTitle}</span>

@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Sparkles, Phone, ShieldCheck, UserCheck, Mail } from 'lucide-react';
+import { Sparkles, Phone, UserCheck, Mail } from 'lucide-react';
 import { auth } from '@/lib/firebase/client';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
 
@@ -81,7 +81,7 @@ function LoginPageInner() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  // Finish Google redirect sign-in (popup fallback)
+  // Finish Google redirect sign-in (popup fallback) — then jump straight to next
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -89,8 +89,7 @@ function LoginPageInner() {
         setGoogleLoading(true);
         const finished = await finishGoogleRedirectIfAny();
         if (!cancelled && finished) {
-          setInfo('Signed in with Google. Opening your studio…');
-          router.push(nextPath);
+          router.replace(nextPath);
         }
       } catch (err: any) {
         if (!cancelled) setError(friendlyAuthError(err));
@@ -104,31 +103,13 @@ function LoginPageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Already signed in → instant redirect (no intermediate screen)
+  useEffect(() => {
+    if (user) router.replace(nextPath);
+  }, [user, nextPath, router]);
+
   if (user) {
-    return (
-      <div className="max-w-md mx-auto my-12 text-center">
-        <Card>
-          <div className="w-16 h-16 bg-success/20 text-success rounded-full flex items-center justify-center mx-auto mb-4">
-            <ShieldCheck className="w-8 h-8" />
-          </div>
-          <h2 className="text-xl font-bold font-serif">You are signed in</h2>
-          <p className="text-sm text-muted mt-2">
-            Welcome back,{' '}
-            <span className="font-semibold text-foreground">
-              {profile?.displayName || user.displayName || user.email || 'User'}
-            </span>
-          </p>
-          {profile?.defaultDriveAlbumUrl && (
-            <p className="text-xs text-success mt-2">Photo upload Drive folder is ready for your events.</p>
-          )}
-          <div className="mt-6 flex flex-col gap-3">
-            <Button variant="primary" onClick={() => router.push(nextPath)}>
-              Go to Event Studio
-            </Button>
-          </div>
-        </Card>
-      </div>
-    );
+    return <FeedbackState variant="loading" title="Opening your studio…" />;
   }
 
   const handleSendOtp = async (e: React.FormEvent) => {
@@ -172,7 +153,7 @@ function LoginPageInner() {
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Incorrect OTP');
       await signInWithPhone(phone);
-      router.push(nextPath);
+      router.replace(nextPath);
     } catch (err: any) {
       setError(err.message || 'Verification failed');
     } finally {
@@ -196,7 +177,7 @@ function LoginPageInner() {
       } else {
         await signInWithEmail(email, password);
       }
-      router.push(nextPath);
+      router.replace(nextPath);
     } catch (err: any) {
       setError(friendlyAuthError(err));
     } finally {
@@ -213,13 +194,13 @@ function LoginPageInner() {
       // Redirect path navigates away; popup path leaves currentUser set.
       if (auth.currentUser) {
         setInfo('Creating your account and photo Drive folder…');
-        router.push(nextPath);
+        router.replace(nextPath);
       }
     } catch (err: any) {
       console.warn(err);
       if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true') {
         await signInAsDemoUser(true);
-        router.push(nextPath);
+        router.replace(nextPath);
         return;
       }
       setError(friendlyAuthError(err));
@@ -336,7 +317,7 @@ function LoginPageInner() {
                 size="sm"
                 onClick={async () => {
                   await signInAsDemoUser(true);
-                  router.push(nextPath);
+                  router.replace(nextPath);
                 }}
               >
                 <UserCheck className="w-3.5 h-3.5" />
@@ -347,7 +328,7 @@ function LoginPageInner() {
                 size="sm"
                 onClick={async () => {
                   await signInAsDemoUser(false);
-                  router.push(nextPath);
+                  router.replace(nextPath);
                 }}
               >
                 Guest Demo

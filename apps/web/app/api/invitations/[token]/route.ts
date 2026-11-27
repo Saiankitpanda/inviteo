@@ -3,6 +3,7 @@ import { EventService } from '@/lib/services/eventService';
 import { adminDb } from '@/lib/firebase/admin';
 import { verifyUnlockCookie } from '@/lib/server/password';
 import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
+import { getCallerEventRole, verifyCaller } from '@/lib/server/auth';
 
 export async function GET(
   req: NextRequest,
@@ -162,7 +163,19 @@ export async function GET(
       latestReminder,
     };
 
-    return NextResponse.json({ success: true, invitation: publicProjection });
+    // Hosts/co-hosts who are signed in get a Manage affordance (never expose ownerId)
+    let canManage = false;
+    try {
+      const caller = await verifyCaller(req);
+      if (caller && !caller.isDemo) {
+        const role = await getCallerEventRole(event.id, caller);
+        canManage = role === 'owner' || role === 'co-host';
+      }
+    } catch {
+      canManage = false;
+    }
+
+    return NextResponse.json({ success: true, invitation: publicProjection, canManage });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }

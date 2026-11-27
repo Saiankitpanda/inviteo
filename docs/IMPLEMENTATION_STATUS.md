@@ -90,3 +90,10 @@
 - Spotify recommendations are theme-aware (`themeId` + theme mood + category); **Auto-generate from theme** + auto-apply on publish when empty.
 - `/login` wrapped in `Suspense` for `useSearchParams` so Next.js production build (Vercel) succeeds.
 - Hosts still must sign in to publish; guests must sign in to preview; Drive/Meet auto-generate remain on publish.
+
+## One-time Google OAuth + Manage + faster redirects — 2026-11-27
+- Shared `lib/googleOAuth.ts`: Drive+Calendar scopes once; session token cache; no forced `consent`/`select_account` on every generate.
+- Login redirects with `router.replace` immediately; Drive album creation runs in background after sign-in.
+- Invite page shows **Manage** for hosts/co-hosts (`canManage` from auth); opens `/app/events/[id]?edit=1` with edit form open.
+- Manage page loads event first (then extras) for lower-RAM devices.
+- OAuth branding / hide personal email: see `docs/GOOGLE_OAUTH_TRUST.md` (Cloud Console consent screen).
