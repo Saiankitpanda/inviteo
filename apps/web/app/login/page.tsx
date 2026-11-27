@@ -43,6 +43,18 @@ function LoginInner() {
   const [error, setError] = useState<string | null>(null);
   // Home Sign in lands on ?google=1 — keep Google as the only primary CTA (no auto-redirect).
   const [showMore, setShowMore] = useState(false);
+  const [enterCountdown, setEnterCountdown] = useState<number | null>(null);
+
+  const goToApp = () => {
+    let returnTo = '/app';
+    try {
+      returnTo = sessionStorage.getItem('inviteo_google_return_to') || '/app';
+      sessionStorage.removeItem('inviteo_google_return_to');
+    } catch {
+      // ignore
+    }
+    router.replace(returnTo);
+  };
 
   const handleGoogle = async () => {
     setError(null);
@@ -72,19 +84,27 @@ function LoginInner() {
     if (googleAuthError) setError(googleAuthError);
   }, [googleAuthError]);
 
-  // After Google redirect returns and session is ready, enter the app.
+  // After welcome + profile are visible, count down then enter the app.
   useEffect(() => {
-    if (!user || authLoading || googleRedirectPending) return;
-    const returnTo =
-      (typeof window !== 'undefined' && sessionStorage.getItem('inviteo_google_return_to')) || '/app';
-    try {
-      sessionStorage.removeItem('inviteo_google_return_to');
-    } catch {
-      // ignore
+    if (!user || authLoading || googleRedirectPending) {
+      setEnterCountdown(null);
+      return;
     }
-    const t = window.setTimeout(() => router.replace(returnTo), 600);
-    return () => window.clearTimeout(t);
-  }, [user, authLoading, googleRedirectPending, router]);
+    // Wait briefly so profile upsert can land, then show 3→1 and enter.
+    setEnterCountdown(3);
+    const started = Date.now();
+    const id = window.setInterval(() => {
+      const elapsed = Math.floor((Date.now() - started) / 1000);
+      const left = Math.max(0, 3 - elapsed);
+      setEnterCountdown(left);
+      if (left <= 0) {
+        window.clearInterval(id);
+        goToApp();
+      }
+    }, 250);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- enter once per signed-in session on this page
+  }, [user?.uid, authLoading, googleRedirectPending]);
 
   if (authLoading || googleRedirectPending) {
     return (
@@ -107,53 +127,73 @@ function LoginInner() {
   }
 
   if (user) {
-    const googleEmail =
-      user.providerData.find((p) => p.providerId === 'google.com')?.email || user.email;
+    const googleProvider = user.providerData.find((p) => p.providerId === 'google.com');
+    const googleEmail = googleProvider?.email || user.email || profile?.email || null;
     const googleName =
-      user.providerData.find((p) => p.providerId === 'google.com')?.displayName ||
-      user.displayName ||
-      profile?.displayName;
-    const photo =
-      user.providerData.find((p) => p.providerId === 'google.com')?.photoURL || user.photoURL;
+      googleProvider?.displayName || user.displayName || profile?.displayName || 'Your account';
+    const photo = googleProvider?.photoURL || user.photoURL || profile?.photoURL || null;
 
     return (
       <div className="max-w-md mx-auto my-12 px-4 text-center">
         <Card>
-          {photo ? (
-            <img
-              src={photo}
-              alt=""
-              className="mx-auto mb-4 h-16 w-16 rounded-full border border-border object-cover"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/20 text-success">
-              <ShieldCheck className="h-8 w-8" />
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">Welcome</p>
+          <h2 className="mt-1 font-serif text-2xl font-bold text-foreground">You&apos;re signed in</h2>
+          <p className="mt-2 text-sm text-muted">Here is the Google account we&apos;ll use for your inviteo profile.</p>
+
+          <div className="mt-6 rounded-2xl border border-border bg-black/5 p-4 text-left dark:bg-white/5">
+            <div className="flex items-center gap-3">
+              {photo ? (
+                <img
+                  src={photo}
+                  alt=""
+                  className="h-14 w-14 shrink-0 rounded-full border border-border object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-success/20 text-success">
+                  <UserCheck className="h-7 w-7" />
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="truncate text-base font-semibold text-foreground">{googleName}</p>
+                {googleEmail && (
+                  <p className="mt-0.5 truncate text-xs text-muted" data-testid="google-verified-email">
+                    {googleEmail}
+                  </p>
+                )}
+                {isGoogleSignedIn && (
+                  <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-success">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Google account verified
+                  </p>
+                )}
+              </div>
             </div>
-          )}
-          <h2 className="font-serif text-xl font-bold text-foreground">
-            {isGoogleSignedIn ? 'Signed in with Google' : 'You are signed in'}
-          </h2>
-          {isGoogleSignedIn && (
-            <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-success/30 bg-success/10 px-3 py-1 text-xs font-semibold text-success">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Google account verified for inviteo
-            </div>
-          )}
-          <p className="mt-3 text-sm text-muted">
-            Welcome,{' '}
-            <span className="font-semibold text-foreground">{googleName || 'User'}</span>
-          </p>
-          {googleEmail && (
-            <p className="mt-1 text-xs text-muted" data-testid="google-verified-email">
-              {googleEmail}
-              {user.emailVerified || isGoogleSignedIn ? ' · verified' : ''}
-            </p>
-          )}
+            <dl className="mt-4 grid gap-2 border-t border-border pt-3 text-xs">
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">Profile name</dt>
+                <dd className="font-medium text-foreground text-right">{profile?.displayName || googleName}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">Email</dt>
+                <dd className="font-medium text-foreground text-right break-all">{googleEmail || '—'}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">Sign-in method</dt>
+                <dd className="font-medium text-foreground">{isGoogleSignedIn ? 'Google' : 'Account'}</dd>
+              </div>
+            </dl>
+          </div>
+
           <div className="mt-6 flex flex-col gap-3">
-            <Button variant="primary" onClick={() => router.push('/app')}>
-              Continue to Event Studio
+            <Button variant="primary" className="min-h-[48px] w-full" onClick={goToApp}>
+              Enter inviteo
             </Button>
+            <p className="text-[11px] text-muted">
+              {enterCountdown !== null && enterCountdown > 0
+                ? `Opening your app in ${enterCountdown}…`
+                : 'Taking you into the app…'}
+            </p>
           </div>
         </Card>
       </div>
