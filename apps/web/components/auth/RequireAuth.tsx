@@ -1,0 +1,60 @@
+'use client';
+
+import React, { useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/context/AuthContext';
+import { FeedbackState } from '@/components/feedback/FeedbackState';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import Link from 'next/link';
+
+/**
+ * Blocks host workspace routes until a real Firebase Auth session exists.
+ * Demo users are only allowed when the Firebase emulator flag is on.
+ */
+export function RequireAuth({
+  children,
+  purpose = 'continue',
+}: {
+  children: React.ReactNode;
+  purpose?: string;
+}) {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname() || '/app';
+  const emulator = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true';
+  const isDemoUser = Boolean(user?.uid?.startsWith('demo-') || user?.providerId === 'demo');
+  const signedIn = Boolean(user && (emulator || !isDemoUser));
+
+  useEffect(() => {
+    if (loading) return;
+    if (!signedIn) {
+      const next = encodeURIComponent(pathname);
+      router.replace(`/login?next=${next}`);
+    }
+  }, [loading, signedIn, pathname, router]);
+
+  if (loading) {
+    return <FeedbackState variant="loading" title="Checking your account..." />;
+  }
+
+  if (!signedIn) {
+    return (
+      <div className="max-w-md mx-auto my-12 px-4">
+        <Card className="text-center space-y-4">
+          <h1 className="text-xl font-serif font-bold text-foreground">Sign in required</h1>
+          <p className="text-sm text-muted">
+            You need an inviteo account to {purpose}. Sign in with Google or email so your events are saved in Firebase.
+          </p>
+          <Link href={`/login?next=${encodeURIComponent(pathname)}`}>
+            <Button variant="primary" className="w-full">
+              Sign in to continue
+            </Button>
+          </Link>
+        </Card>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}

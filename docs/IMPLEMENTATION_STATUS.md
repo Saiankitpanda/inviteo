@@ -74,3 +74,9 @@
 - Events list no longer clears on auth race / Firestore timeout; session cache + partial responses.
 - Shared `useMyEvents` for dashboard + calendar; calendar marks event days with titles.
 - Default dashboard tab **All** so drafts/new creates stay visible.
+
+## Auth gates for host publish + guest preview — 2026-11-27
+- Host workspace (`/app/**`) wrapped in `RequireAuth`; create/publish API rejects demo callers on Vercel.
+- Guests must Firebase-sign-in before previewing `/i/[token]` (login `?next=` returns them to the invite).
+- RSVP + contribute APIs require `verifyCaller` and store `userId` / `createdByUid` so Auth users + Firestore `users` / `events` / `guests` show in Firebase Console.
+- Guest invite UI can suggest Spotify playlists when the host left music editable; host phone/email stay stripped from public projection.

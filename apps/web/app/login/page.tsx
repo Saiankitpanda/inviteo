@@ -6,9 +6,15 @@ import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Sparkles, Phone, ShieldCheck, UserCheck, Mail } from 'lucide-react';
 import { auth } from '@/lib/firebase/client';
+
+function safeNextPath(raw: string | null): string {
+  if (!raw) return '/app';
+  if (!raw.startsWith('/') || raw.startsWith('//')) return '/app';
+  return raw;
+}
 
 function friendlyAuthError(err: any): string {
   const code = err?.code || '';
@@ -58,6 +64,8 @@ export default function LoginPage() {
   } = useAuth();
   const { dict } = useAppTheme();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = safeNextPath(searchParams.get('next'));
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -81,7 +89,7 @@ export default function LoginPage() {
         const finished = await finishGoogleRedirectIfAny();
         if (!cancelled && finished) {
           setInfo('Signed in with Google. Opening your studio…');
-          router.push('/app');
+          router.push(nextPath);
         }
       } catch (err: any) {
         if (!cancelled) setError(friendlyAuthError(err));
@@ -113,7 +121,7 @@ export default function LoginPage() {
             <p className="text-xs text-success mt-2">Photo upload Drive folder is ready for your events.</p>
           )}
           <div className="mt-6 flex flex-col gap-3">
-            <Button variant="primary" onClick={() => router.push('/app')}>
+            <Button variant="primary" onClick={() => router.push(nextPath)}>
               Go to Event Studio
             </Button>
           </div>
@@ -163,7 +171,7 @@ export default function LoginPage() {
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Incorrect OTP');
       await signInWithPhone(phone);
-      router.push('/app');
+      router.push(nextPath);
     } catch (err: any) {
       setError(err.message || 'Verification failed');
     } finally {
@@ -187,7 +195,7 @@ export default function LoginPage() {
       } else {
         await signInWithEmail(email, password);
       }
-      router.push('/app');
+      router.push(nextPath);
     } catch (err: any) {
       setError(friendlyAuthError(err));
     } finally {
@@ -204,13 +212,13 @@ export default function LoginPage() {
       // Redirect path navigates away; popup path leaves currentUser set.
       if (auth.currentUser) {
         setInfo('Creating your account and photo Drive folder…');
-        router.push('/app');
+        router.push(nextPath);
       }
     } catch (err: any) {
       console.warn(err);
       if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true') {
         await signInAsDemoUser(true);
-        router.push('/app');
+        router.push(nextPath);
         return;
       }
       setError(friendlyAuthError(err));
@@ -327,7 +335,7 @@ export default function LoginPage() {
                 size="sm"
                 onClick={async () => {
                   await signInAsDemoUser(true);
-                  router.push('/app');
+                  router.push(nextPath);
                 }}
               >
                 <UserCheck className="w-3.5 h-3.5" />
@@ -338,7 +346,7 @@ export default function LoginPage() {
                 size="sm"
                 onClick={async () => {
                   await signInAsDemoUser(false);
-                  router.push('/app');
+                  router.push(nextPath);
                 }}
               >
                 Guest Demo

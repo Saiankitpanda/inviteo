@@ -12,6 +12,7 @@ import { MapPin, Eye, Save, Share2, Music, Video, ExternalLink, Shuffle, Crown, 
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { createSharedPhotoAlbumFolder } from '@/lib/googleDriveAlbum';
+import { getSpotifyRecommendations, isValidSpotifyUrl } from '@/lib/spotifyPlaylists';
 import { authFetch } from '@/lib/authFetch';
 import { upsertEventInCache } from '@/lib/hooks/useMyEvents';
 import {
@@ -202,19 +203,33 @@ export default function NewEventPage() {
     setShowDriveHelp(true);
   };
 
-  const handleGenerateDriveAlbum = async () => {
+  const handleGenerateDriveAlbum = async (): Promise<string | null> => {
     setGeneratingDrive(true);
     try {
       const { url } = await createSharedPhotoAlbumFolder(title || selectedTemplate.title, user);
       setDriveAlbumUrl(url);
+      return url;
     } catch (err: any) {
-      const msg = err?.code === 'auth/popup-closed-by-user'
-        ? 'Google sign-in was cancelled.'
-        : err?.message || 'Could not create Drive folder.';
+      const msg =
+        err?.code === 'auth/popup-closed-by-user'
+          ? 'Google sign-in was cancelled.'
+          : err?.message || 'Could not create Drive folder.';
       alert(`${msg}\n\nTip: Allow Drive access in the Google popup, or paste a folder link manually.`);
+      return null;
     } finally {
       setGeneratingDrive(false);
     }
+  };
+
+  const ensureDriveAlbumForPublish = async (): Promise<string> => {
+    if (isValidDriveUrl(driveAlbumUrl)) return driveAlbumUrl.trim();
+    const fromProfile = String((profile as any)?.defaultDriveAlbumUrl || '').trim();
+    if (isValidDriveUrl(fromProfile)) {
+      setDriveAlbumUrl(fromProfile);
+      return fromProfile;
+    }
+    const generated = await handleGenerateDriveAlbum();
+    return generated || '';
   };
 
   const sticker = STICKERS.find((s) => s.id === stickerId);
@@ -328,11 +343,25 @@ export default function NewEventPage() {
       return;
     }
 
+    const emulator = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true';
+    const isDemoUser = Boolean(user?.uid?.startsWith('demo-') || user?.providerId === 'demo');
+    if (!user?.uid || (!emulator && isDemoUser)) {
+      setError('Please sign in to save or publish. Your account is required so events appear in Firebase.');
+      router.push(`/login?next=${encodeURIComponent('/app/events/new')}`);
+      return;
+    }
+
     setError(null);
     setLoading(true);
     saveLocalDraft();
 
     try {
+      // Auto-attach a Drive upload folder on publish so guests always get a link
+      let resolvedDrive = driveAlbumUrl;
+      if (publishNow && !isValidDriveUrl(resolvedDrive)) {
+        resolvedDrive = await ensureDriveAlbumForPublish();
+      }
+
       const isoDate = startAt ? new Date(startAt).toISOString() : new Date(Date.now() + 86400000 * 7).toISOString();
 
       const performerList = performers
@@ -380,7 +409,7 @@ export default function NewEventPage() {
           emojiDecorations,
           stickerId,
           accentColor,
-          driveAlbumUrl,
+          driveAlbumUrl: resolvedDrive || driveAlbumUrl,
           showPlaylist,
           showPhotos,
           mapsUrlOverride,
@@ -392,7 +421,7 @@ export default function NewEventPage() {
           accommodationInfo,
           guestEditableFields,
         },
-        ownerId: user?.uid || 'demo-host-1',
+        ownerId: user.uid,
         publish: publishNow,
       };
 
@@ -696,12 +725,36 @@ export default function NewEventPage() {
               />
             )}
             {showOptional.playlist && (
-              <Input
-                label="Playlist"
-                placeholder="https://open.spotify.com/playlist/..."
-                value={musicUrl}
-                onChange={(e) => setMusicUrl(e.target.value)}
-              />
+              <div className="space-y-2">
+                <Input
+                  label="Spotify playlist"
+                  placeholder="https://open.spotify.com/playlist/..."
+                  value={musicUrl}
+                  onChange={(e) => setMusicUrl(e.target.value)}
+                />
+                <p className="text-[11px] text-muted">Recommended for {category}:</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {getSpotifyRecommendations(category).map((rec) => (
+                    <button
+                      key={rec.id}
+                      type="button"
+                      onClick={() => setMusicUrl(rec.url)}
+                      className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-colors ${
+                        musicUrl === rec.url
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'border-border bg-surface text-foreground hover:border-primary/50'
+                      }`}
+                      title={rec.blurb}
+                    >
+                      <Music className="w-3 h-3 inline mr-1" />
+                      {rec.name}
+                    </button>
+                  ))}
+                </div>
+                {musicUrl && !isValidSpotifyUrl(musicUrl) && (
+                  <p className="text-[11px] text-amber-600">Use an open.spotify.com playlist link for best results.</p>
+                )}
+              </div>
             )}
             {showOptional.registry && (
               <Input

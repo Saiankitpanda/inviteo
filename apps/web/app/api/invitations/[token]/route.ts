@@ -114,8 +114,9 @@ export async function GET(
       endAt: event.endAt,
       timeZone: event.timeZone,
       hostName,
-      hostEmail,
-      hostPhone,
+      // Guests see host display name only — phone/email stay host-private unless support link used later
+      hostEmail: null,
+      hostPhone: null,
       hostBio,
       hostAvatarEmoji,
       eventsHosted,

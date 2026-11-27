@@ -3,6 +3,7 @@ import { EventService } from '@/lib/services/eventService';
 import { adminDb } from '@/lib/firebase/admin';
 import { verifyUnlockCookie } from '@/lib/server/password';
 import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
+import { verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
 
 export async function POST(
   req: NextRequest,
@@ -12,6 +13,14 @@ export async function POST(
     const { token } = await params;
     const limited = checkRateLimit(`invite:rsvp:${token}:${getClientIp(req)}`, 20, 60_000);
     if (limited) return limited;
+
+    const caller = await verifyCaller(req);
+    if (!caller) {
+      return unauthorizedResponse('Sign in to RSVP. Guest accounts appear in Firebase Authentication.');
+    }
+    if (caller.isDemo && process.env.VERCEL) {
+      return unauthorizedResponse('Sign in with Google or email to RSVP.');
+    }
 
     const body = await req.json();
 
@@ -32,7 +41,7 @@ export async function POST(
 
     const guestRecord = await EventService.submitRSVP(event.id, {
       guestName: body.guestName,
-      email: body.email || null,
+      email: body.email || caller.email || null,
       phoneNumber: body.phoneNumber || null,
       status: body.status || 'going',
       plusOnes: body.plusOnes || 0,
@@ -40,7 +49,7 @@ export async function POST(
       notes: body.notes || '',
       dietaryPreferences: body.dietaryPreferences || '',
       invitationToken: token,
-      userId: body.userId || null,
+      userId: caller.uid,
       upiId: body.upiId || '',
     });
 

@@ -140,7 +140,13 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const caller = await verifyCaller(req);
-    if (!caller) return unauthorizedResponse();
+    if (!caller) {
+      return unauthorizedResponse('Sign in required to create or publish an invitation.');
+    }
+    // Production: only real Firebase Auth users may create events (visible in Firebase Console)
+    if (caller.isDemo && process.env.VERCEL) {
+      return unauthorizedResponse('Sign in with Google or email to publish. Demo mode is disabled on production.');
+    }
 
     const body = await req.json();
     const rawEvent = body.event || {};

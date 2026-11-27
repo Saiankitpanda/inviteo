@@ -2,8 +2,12 @@
 
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
+import Link from 'next/link';
 import { useAppTheme } from '@/lib/context/ThemeContext';
+import { useAuth } from '@/lib/context/AuthContext';
 import { normalizeExternalUrl, getSpotifyEmbedUrl } from '@/lib/url';
+import { getSpotifyRecommendations, isValidSpotifyUrl } from '@/lib/spotifyPlaylists';
+import { authFetch } from '@/lib/authFetch';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -60,6 +64,10 @@ function themeFromColor(color?: string): 'amethyst' | 'emerald' | 'sapphire' | '
 export default function PublicInvitationPage() {
   const { token } = useParams<{ token: string }>();
   const { dict } = useAppTheme();
+  const { user, profile, loading: authLoading } = useAuth();
+  const emulator = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true';
+  const isDemoUser = Boolean(user?.uid?.startsWith('demo-') || user?.providerId === 'demo');
+  const guestSignedIn = Boolean(user && (emulator || !isDemoUser));
 
   const [invitation, setInvitation] = useState<any>(null);
   const [locked, setLocked] = useState(false);
@@ -105,6 +113,9 @@ export default function PublicInvitationPage() {
 
   // Invite Preview Modal / Mode
   const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [playlistSuggestUrl, setPlaylistSuggestUrl] = useState('');
+  const [playlistSuggestMsg, setPlaylistSuggestMsg] = useState<string | null>(null);
+  const [suggestingPlaylist, setSuggestingPlaylist] = useState(false);
 
   // Font size preference (persisted, scales all rem-based typography)
   useEffect(() => {
@@ -184,6 +195,23 @@ export default function PublicInvitationPage() {
     }
   }, [token]);
 
+  // Prefill RSVP / comments from the signed-in Firebase guest account
+  useEffect(() => {
+    if (!guestSignedIn) return;
+    const display =
+      profile?.displayName ||
+      user?.displayName ||
+      user?.email?.split('@')[0] ||
+      '';
+    if (display) {
+      setGuestName((prev) => prev || display);
+      setCommentAuthor((prev) => prev || display);
+      setUploadName((prev) => prev || display);
+    }
+    const mail = profile?.email || user?.email || '';
+    if (mail) setEmail((prev) => prev || mail);
+  }, [guestSignedIn, profile?.displayName, profile?.email, user?.displayName, user?.email]);
+
   // Gentle theme-colored welcome burst on first open
   useEffect(() => {
     if (!loading && invitation) {
@@ -209,12 +237,12 @@ export default function PublicInvitationPage() {
     setRsvpError(null);
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/invitations/${token}/rsvp`, {
+      const res = await authFetch(`/api/invitations/${token}/rsvp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           guestName,
-          email: email || undefined,
+          email: email || user?.email || undefined,
           phoneNumber: phoneNumber || undefined,
           status: chosenStatus,
           plusOnes,
@@ -231,6 +259,7 @@ export default function PublicInvitationPage() {
           emojiReaction,
           questionnaireAnswers,
           upiId: upiId.trim() || undefined,
+          userId: user?.uid,
         }),
       });
 
@@ -266,13 +295,14 @@ export default function PublicInvitationPage() {
   const handleCancelRsvp = async () => {
     if (!confirm('Are you sure you want to cancel your RSVP?')) return;
     try {
-      const res = await fetch(`/api/invitations/${token}/rsvp`, {
+      const res = await authFetch(`/api/invitations/${token}/rsvp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           guestName: confirmedGuest?.displayName || guestName || 'Guest',
           status: 'declined',
           plusOnes: 0,
+          userId: user?.uid,
         }),
       });
       const data = await res.json();
@@ -386,10 +416,43 @@ export default function PublicInvitationPage() {
     }
   };
 
-  if (loading) {
+  if (loading || authLoading) {
     return (
       <div className="max-w-2xl mx-auto py-12">
         <FeedbackState variant="loading" title="Loading your personal invitation..." />
+      </div>
+    );
+  }
+
+  // Guests must sign in (Firebase Auth) before previewing / RSVPing — accounts appear in Console
+  if (invitation && !guestSignedIn) {
+    const next = encodeURIComponent(`/i/${token}`);
+    return (
+      <div className="max-w-md mx-auto my-12 px-4">
+        <Card className="p-6 space-y-4 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" />
+          </div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Guest preview</p>
+          <h1 className="text-2xl font-serif font-bold text-foreground">{invitation.title}</h1>
+          <p className="text-sm text-muted">
+            Sign in to preview this invitation, RSVP, and join the photo album. Your account is saved in Firebase so the host can manage guests securely.
+          </p>
+          {invitation.coverPath && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={invitation.coverPath}
+              alt=""
+              className="w-full max-h-40 object-cover rounded-2xl border border-border"
+            />
+          )}
+          <Link href={`/login?next=${next}`}>
+            <Button variant="primary" className="w-full">
+              Sign in to preview &amp; RSVP
+            </Button>
+          </Link>
+          <p className="text-[11px] text-muted">Use Google or email — same signup hosts use.</p>
+        </Card>
       </div>
     );
   }
@@ -606,35 +669,106 @@ export default function PublicInvitationPage() {
           </div>
 
           {/* Music & Spotify Embed */}
-          {invitation.musicUrl && (
+          {(invitation.musicUrl || invitation.guestEditableFields?.music !== false) && (
             <div className="pt-2 space-y-3">
-              <div className="flex justify-center">
-                <a
-                  href={normalizeExternalUrl(invitation.musicUrl)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-primary/40 bg-primary/10 text-xs font-semibold text-foreground hover:bg-primary/20 transition-colors shadow-sm"
-                >
-                  <Music className="w-4 h-4 text-primary" />
-                  <span>
-                    {getSpotifyEmbedUrl(invitation.musicUrl)
-                      ? 'Event Soundtrack on Spotify'
-                      : 'Featured Event Soundtrack / Playlist'}
-                  </span>
-                  <span className="text-[10px] text-primary underline">Listen ▶</span>
-                </a>
-              </div>
-              {getSpotifyEmbedUrl(invitation.musicUrl) && (
-                <div className="max-w-md mx-auto overflow-hidden rounded-2xl border border-border shadow-sm">
-                  <iframe
-                    src={getSpotifyEmbedUrl(invitation.musicUrl) || undefined}
-                    width="100%"
-                    height="152"
-                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                    loading="lazy"
-                    title="Spotify Playlist"
-                    className="border-0 block"
+              {invitation.musicUrl && (
+                <>
+                  <div className="flex justify-center">
+                    <a
+                      href={normalizeExternalUrl(invitation.musicUrl)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-primary/40 bg-primary/10 text-xs font-semibold text-foreground hover:bg-primary/20 transition-colors shadow-sm"
+                    >
+                      <Music className="w-4 h-4 text-primary" />
+                      <span>
+                        {getSpotifyEmbedUrl(invitation.musicUrl)
+                          ? 'Event Soundtrack on Spotify'
+                          : 'Featured Event Soundtrack / Playlist'}
+                      </span>
+                      <span className="text-[10px] text-primary underline">Listen ▶</span>
+                    </a>
+                  </div>
+                  {getSpotifyEmbedUrl(invitation.musicUrl) && (
+                    <div className="max-w-md mx-auto overflow-hidden rounded-2xl border border-border shadow-sm">
+                      <iframe
+                        src={getSpotifyEmbedUrl(invitation.musicUrl) || undefined}
+                        width="100%"
+                        height="152"
+                        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                        loading="lazy"
+                        title="Spotify Playlist"
+                        className="border-0 block"
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+
+              {invitation.guestEditableFields?.music !== false && (
+                <div className="max-w-md mx-auto p-4 rounded-2xl border border-border bg-surface/60 space-y-3 text-left">
+                  <p className="text-xs font-semibold text-foreground flex items-center gap-2">
+                    <Music className="w-3.5 h-3.5 text-primary" />
+                    Suggest a Spotify playlist
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {getSpotifyRecommendations(invitation.category || invitation.title || '').slice(0, 3).map((rec) => (
+                      <button
+                        key={rec.url}
+                        type="button"
+                        onClick={() => setPlaylistSuggestUrl(rec.url)}
+                        className="text-[10px] px-2 py-1 rounded-lg border border-border hover:border-primary/40 text-muted hover:text-foreground transition-colors"
+                      >
+                        {rec.title}
+                      </button>
+                    ))}
+                  </div>
+                  <Input
+                    placeholder="https://open.spotify.com/playlist/..."
+                    value={playlistSuggestUrl}
+                    onChange={(e) => setPlaylistSuggestUrl(e.target.value)}
                   />
+                  {playlistSuggestUrl && !isValidSpotifyUrl(playlistSuggestUrl) && (
+                    <p className="text-[11px] text-amber-600">Paste a valid open.spotify.com link.</p>
+                  )}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    isLoading={suggestingPlaylist}
+                    disabled={!isValidSpotifyUrl(playlistSuggestUrl)}
+                    onClick={async () => {
+                      setSuggestingPlaylist(true);
+                      setPlaylistSuggestMsg(null);
+                      try {
+                        const res = await authFetch(`/api/invitations/${token}/contribute`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            type: 'music',
+                            url: playlistSuggestUrl.trim(),
+                            guestName: guestName || user?.displayName || 'Guest',
+                          }),
+                        });
+                        const data = await res.json();
+                        if (!data.success) throw new Error(data.error || 'Could not share playlist');
+                        setInvitation((prev: any) => (prev ? { ...prev, musicUrl: data.musicUrl } : prev));
+                        setPlaylistSuggestMsg('Thanks — your playlist was shared with the host.');
+                        setPlaylistSuggestUrl('');
+                      } catch (err: any) {
+                        setPlaylistSuggestMsg(err.message || 'Could not share playlist');
+                      } finally {
+                        setSuggestingPlaylist(false);
+                      }
+                    }}
+                  >
+                    Share playlist
+                  </Button>
+                  {playlistSuggestMsg && (
+                    <p role="status" className="text-[11px] text-muted">
+                      {playlistSuggestMsg}
+                    </p>
+                  )}
                 </div>
               )}
             </div>
