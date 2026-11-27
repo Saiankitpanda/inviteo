@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
@@ -10,12 +11,23 @@ import {
 } from '@/components/events/InvitationPreviewDialog';
 import { ProductDemoVideo } from '@/components/ProductDemoVideo';
 import { ProductReassurance } from '@/components/ProductReassurance';
-import {
-  InviteRingCarousel3D,
-  type InviteCarouselItem,
-} from '@/components/events/InviteRingCarousel3D';
-import { InviteFlexRow3D } from '@/components/events/InviteFlexRow3D';
+import type { InviteCarouselItem } from '@/components/events/InviteRingCarousel3D';
+import { LazyWhenVisible } from '@/components/LazyWhenVisible';
 import { ArrowRight } from 'lucide-react';
+
+const InviteRingCarousel3D = dynamic(
+  () =>
+    import('@/components/events/InviteRingCarousel3D').then(
+      (m) => m.InviteRingCarousel3D
+    ),
+  { ssr: false }
+);
+
+const InviteFlexRow3D = dynamic(
+  () =>
+    import('@/components/events/InviteFlexRow3D').then((m) => m.InviteFlexRow3D),
+  { ssr: false }
+);
 
 const INVITE_CARDS: InviteCarouselItem[] = [
   {
@@ -168,12 +180,15 @@ export default function HomePage() {
           </p>
         </div>
         <div className="rounded-3xl bg-[color-mix(in_oklab,var(--primary)_12%,var(--surface-2))] overflow-hidden">
-          <div className="relative w-full h-[460px] sm:h-[560px]">
+          <LazyWhenVisible
+            className="relative w-full h-[460px] sm:h-[560px]"
+            minHeight={460}
+          >
             <InviteRingCarousel3D
               items={INVITE_CARDS}
               onSelect={(_index, item) => openCard(item)}
             />
-          </div>
+          </LazyWhenVisible>
         </div>
       </section>
 
@@ -195,12 +210,15 @@ export default function HomePage() {
           </p>
         </div>
         <div className="rounded-3xl bg-[color-mix(in_oklab,var(--primary)_10%,var(--surface-2))] overflow-hidden">
-          <div className="relative w-full h-[460px] sm:h-[560px]">
+          <LazyWhenVisible
+            className="relative w-full h-[460px] sm:h-[560px]"
+            minHeight={460}
+          >
             <InviteFlexRow3D
               items={INVITE_CARDS}
               onSelect={(_index, item) => openCard(item)}
             />
-          </div>
+          </LazyWhenVisible>
         </div>
       </section>
 

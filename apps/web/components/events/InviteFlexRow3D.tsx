@@ -25,7 +25,9 @@ export function InviteFlexRow3D({
   const velRef = useRef(0);
   const targetRef = useRef<number | null>(null);
   const rafRef = useRef(0);
+  const lastRef = useRef(0);
   const cardWRef = useRef(188);
+  const visibleRef = useRef(true);
   const dragRef = useRef<{
     id: number;
     x: number;
@@ -56,37 +58,17 @@ export function InviteFlexRow3D({
     [clampOffset]
   );
 
-  const focusIndex = useCallback(
-    (index: number) => {
-      const i = Math.max(0, Math.min(count - 1, index));
-      targetRef.current = -i * stride();
-    },
-    [count]
-  );
-
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-    const measure = () => {
-      cardWRef.current = root.clientWidth < 640 ? 188 : 210;
-      offsetRef.current = clampOffset(offsetRef.current);
-      if (trackRef.current) {
-        trackRef.current.style.transform = `translate3d(${offsetRef.current}px, 0, 0)`;
-      }
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(root);
-    return () => ro.disconnect();
-  }, [clampOffset]);
-
-  useEffect(() => {
-    let last = performance.now();
-
-    const frame = (now: number) => {
+  const tick = useCallback(
+    (now: number) => {
       rafRef.current = 0;
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
+      if (!visibleRef.current || document.hidden) {
+        lastRef.current = 0;
+        return;
+      }
+
+      const last = lastRef.current || now;
+      const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+      lastRef.current = now;
 
       if (!dragRef.current) {
         if (targetRef.current != null) {
@@ -121,42 +103,72 @@ export function InviteFlexRow3D({
         dragRef.current != null ||
         targetRef.current != null ||
         Math.abs(velRef.current) > 1;
-      if (busy) rafRef.current = requestAnimationFrame(frame);
-      else last = 0;
-    };
+      if (busy) rafRef.current = requestAnimationFrame(tick);
+      else lastRef.current = 0;
+    },
+    [clampOffset, count, nearest]
+  );
 
-    const wake = () => {
-      if (!rafRef.current) {
-        last = performance.now();
-        rafRef.current = requestAnimationFrame(frame);
+  const wake = useCallback(() => {
+    if (rafRef.current || !visibleRef.current || document.hidden) return;
+    lastRef.current = performance.now();
+    rafRef.current = requestAnimationFrame(tick);
+  }, [tick]);
+
+  const focusIndex = useCallback(
+    (index: number) => {
+      const i = Math.max(0, Math.min(count - 1, index));
+      targetRef.current = -i * stride();
+      wake();
+    },
+    [count, wake]
+  );
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const measure = () => {
+      cardWRef.current = root.clientWidth < 640 ? 188 : 210;
+      offsetRef.current = clampOffset(offsetRef.current);
+      if (trackRef.current) {
+        trackRef.current.style.transform = `translate3d(${offsetRef.current}px, 0, 0)`;
       }
     };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(root);
 
-    // Kick a first paint.
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        visibleRef.current = entry?.isIntersecting ?? true;
+        if (visibleRef.current) wake();
+        else {
+          cancelAnimationFrame(rafRef.current);
+          rafRef.current = 0;
+          lastRef.current = 0;
+        }
+      },
+      { rootMargin: '80px', threshold: 0.05 }
+    );
+    io.observe(root);
+
+    const onVis = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+        lastRef.current = 0;
+      } else wake();
+    };
+    document.addEventListener('visibilitychange', onVis);
     wake();
-    const id = window.setInterval(() => {
-      if (
-        dragRef.current ||
-        targetRef.current != null ||
-        Math.abs(velRef.current) > 1
-      ) {
-        wake();
-      }
-    }, 120);
 
     return () => {
       cancelAnimationFrame(rafRef.current);
-      window.clearInterval(id);
+      ro.disconnect();
+      io.disconnect();
+      document.removeEventListener('visibilitychange', onVis);
     };
-  }, [clampOffset, count, nearest]);
-
-  const wake = () => {
-    if (!rafRef.current) {
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = 0;
-      });
-    }
-  };
+  }, [clampOffset, wake]);
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -221,12 +233,12 @@ export function InviteFlexRow3D({
       Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
     if (!dx) return;
     e.preventDefault();
-    targetRef.current = null;
     offsetRef.current = clampOffset(offsetRef.current - dx);
     targetRef.current = nearest(offsetRef.current);
     if (trackRef.current) {
       trackRef.current.style.transform = `translate3d(${offsetRef.current}px, 0, 0)`;
     }
+    wake();
   };
 
   const current = items[active] || items[0];
@@ -248,27 +260,50 @@ export function InviteFlexRow3D({
       onWheel={onWheel}
     >
       <div ref={trackRef} className={styles.track}>
-        {items.map((item, index) => (
-          <div
-            key={`${item.title}-${index}`}
-            className={styles.item}
-            data-active={index === active ? 'true' : 'false'}
-            style={{
-              transform: `rotateY(${Math.max(-18, Math.min(18, (index - active) * -8))}deg) ${
-                index === active ? 'translateZ(36px) scale(1.06)' : ''
-              }`,
-            }}
-          >
-            <EventPreview3D
-              {...item}
-              enlargeable
-              onEnlarge={() => {
-                focusIndex(index);
-                onSelect?.(index, item);
+        {items.map((item, index) => {
+          const delta = index - active;
+          const far = Math.abs(delta) > 2;
+          const live = Math.abs(delta) <= 1;
+          return (
+            <div
+              key={`${item.title}-${index}`}
+              className={styles.item}
+              data-active={index === active ? 'true' : 'false'}
+              style={{
+                transform: far
+                  ? undefined
+                  : `rotateY(${Math.max(-14, Math.min(14, delta * -7))}deg)${
+                      index === active ? ' translateZ(28px) scale(1.04)' : ''
+                    }`,
+                contentVisibility: far ? 'auto' : undefined,
               }}
-            />
-          </div>
-        ))}
+            >
+              {live ? (
+                <EventPreview3D
+                  {...item}
+                  enlargeable
+                  onEnlarge={() => {
+                    focusIndex(index);
+                    onSelect?.(index, item);
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  className={styles.shell}
+                  style={{ background: item.accentColor || 'var(--primary)' }}
+                  aria-label={`Show ${item.title}`}
+                  onClick={() => {
+                    focusIndex(index);
+                    onSelect?.(index, item);
+                  }}
+                >
+                  <span>{item.title}</span>
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {current && (

@@ -12,7 +12,9 @@
 | `apps/web/public/assets/brand/v2/favicon.svg` | V2 favicon path | Brand | Derived | Additive |
 | `apps/web/public/assets/brand/v2/inviteo-monochrome.svg` | Mono mark | Brand | Derived from icon | Additive |
 | `apps/web/public/assets/covers/*.svg` | Event covers | Occasions | Existing | Untouched |
-| `apps/web/public/assets/media/group-chat-demo.mp4` | Landing product demo video | Product | Provided chat animation | Served at `/assets/media/group-chat-demo.mp4` |
-| `apps/web/public/assets/previews/*.png` | Carousel invitation posters | Product | Generated local previews | Used by FlexCarousel + CircularCarousel |
+| `apps/web/public/assets/media/group-chat-demo.mp4` | Landing product demo master | Product | Provided chat animation | Full-quality fallback |
+| `apps/web/public/assets/media/group-chat-demo-720.mp4` | Landing product demo (web) | Product | Re-encoded from master | Default on ≤4GB / mobile (~2.4MB) |
+| `apps/web/public/assets/media/group-chat-demo-poster.jpg` | Demo poster for instant paint | Product | Frame extract from master | Preloaded in layout |
+| `apps/web/public/assets/previews/*.png` | Carousel invitation posters | Product | Generated local previews | Optional / legacy |
 
-Landing uses React Bits `FlexCarousel` + `CircularCarousel` with local preview posters (no CSS chat mockup).
+Landing uses EventPreview3D carousels (lazy-mounted) + adaptive SiteAtmosphere.
