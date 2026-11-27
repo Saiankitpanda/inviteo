@@ -39,23 +39,23 @@ const STEPS = [
   {
     num: '01',
     title: 'Create',
-    copy: 'Choose a theme and personalise your invitation.',
+    copy: 'Pick a look and make the invite yours.',
     href: '/app/events/new',
     action: 'Start an invite',
   },
   {
     num: '02',
     title: 'Share',
-    copy: 'Send one link and let everyone RSVP.',
+    copy: 'Send one link so everyone can RSVP.',
     href: '/sample#sample-rsvp',
     action: 'Try a sample RSVP',
   },
   {
     num: '03',
     title: 'Celebrate',
-    copy: 'Keep track of guests and enjoy the event.',
+    copy: 'See who’s coming, then go enjoy it.',
     href: '/app',
-    action: 'Open the workspace',
+    action: 'See your plans',
   },
 ];
 
@@ -81,15 +81,14 @@ export default function HomePage() {
         <div className={styles.heroCopy}>
           <p className={`${styles.kicker} ${styles.pop}`}>
             <span aria-hidden="true">✶</span>
-            Digital invitations, human plans
+            For plans you make with people
           </p>
           <h1 className={styles.headline}>
             Life happens <em>together.</em>
           </h1>
           <p className={styles.sticker}>you’re invited</p>
           <p className={styles.lede}>
-            One link for the invite, the RSVPs, and the chatter in between. No app. No group-chat
-            archaeology.
+            One link for the invite, the RSVPs and the chat in between. No app to download.
           </p>
           <div className={styles.actions}>
             <Link href="/app/events/new">
@@ -103,7 +102,7 @@ export default function HomePage() {
             </Link>
           </div>
           <p className={`${styles.fine} text-muted`}>
-            Takes about 30 seconds · Preview, then share anywhere
+            About 30 seconds. Have a look, then send it.
           </p>
         </div>
         <HomeDemoAnimation />
@@ -115,10 +114,10 @@ export default function HomePage() {
       >
         <div className={styles.galleryHead}>
           <h2 id="invite-gallery-title">
-            Invitations, not templates
-            <span className={styles.pinkMark}>four ways in</span>
+            A few ways an invite can look
+            <span className={styles.pinkMark}>open one</span>
           </h2>
-          <p className={`${styles.fine} text-muted`}>Real covers. Open any of them.</p>
+          <p className={`${styles.fine} text-muted`}>Real covers. Tap any of them.</p>
         </div>
         <div className={styles.sheets}>
           {INVITES.map((item) => {

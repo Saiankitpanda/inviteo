@@ -78,7 +78,7 @@ const MESSAGES: ChatMessage[] = [
     side: 'right',
     sender: 'Meera',
     color: '#e2d1f3',
-    text: 'doors at 7:30 — ring buzzer #12',
+    text: 'doors at 7:30, ring buzzer #12',
   },
   {
     id: 'arjun-cal',
@@ -102,7 +102,7 @@ const MESSAGES: ChatMessage[] = [
     side: 'left',
     sender: 'Riya',
     color: '#f0cdbd',
-    text: 'perfect — on my way 🫶',
+    text: 'perfect, on my way 🫶',
   },
 ];
 

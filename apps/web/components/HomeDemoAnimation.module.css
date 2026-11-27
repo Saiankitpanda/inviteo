@@ -66,7 +66,7 @@
   }
 
   .phone {
-    width: 252px;
+    width: 320px;
   }
 
   .note {
@@ -76,13 +76,13 @@
 
   .note[data-place='left'] {
     top: 18%;
-    right: calc(50% + 138px);
+    right: calc(50% + 174px);
     left: auto;
   }
 
   .note[data-place='right'] {
     top: 52%;
-    left: calc(50% + 138px);
+    left: calc(50% + 174px);
     right: auto;
   }
 
@@ -105,7 +105,7 @@
 }
 
 .phone {
-  width: min(100%, 252px);
+  width: min(100%, 320px);
   aspect-ratio: 9 / 19.2;
   flex: none;
   align-self: center;
