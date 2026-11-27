@@ -18,82 +18,100 @@ function Art({ theme }: { theme: InviteThemeConfig }) {
         <div className={styles.card}>
           <div className={styles.row}>
             <DateMark month="DEC" day="6" />
-            <span className={styles.meta}>8:00 PM</span>
+            <p className={styles.kicker}>Rooftop</p>
           </div>
           <p className={`${styles.serif} ${styles.title}`}>Supper</p>
           <div className={styles.rule} />
-          <p className={styles.meta}>Rooftop table for eight. Bring a bottle.</p>
+          <div className={styles.skyline} aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+          <p className={styles.meta}>Table for eight. 8pm. Bring a bottle.</p>
         </div>
       );
     case 'birthday':
       return (
-        <div className={styles.card}>
+        <div className={`${styles.card} ${styles.birthday}`}>
+          <i className={styles.sparkA} aria-hidden="true" />
+          <i className={styles.sparkB} aria-hidden="true" />
+          <i className={styles.sparkC} aria-hidden="true" />
           <DateMark month="DEC" day="12" />
-          <p className={`${styles.sans} ${styles.titleSm}`}>Birthday riot</p>
-          <div className={styles.confetti} aria-hidden="true">
-            <i />
-            <i />
-            <i />
+          <p className={`${styles.sans} ${styles.titleSm}`}>Riot</p>
+          <div className={styles.cake} aria-hidden="true">
+            <span />
+            <span />
+            <span />
           </div>
           <p className={styles.sticker}>you’re invited</p>
-          <p className={styles.meta}>Cake at 7. Stay as long as you like.</p>
+          <p className={styles.meta}>Cake at 7. Stay as late as you like.</p>
         </div>
       );
     case 'house-party':
       return (
-        <div className={`${styles.card} ${styles.ink}`}>
+        <div className={`${styles.card} ${styles.ink} ${styles.party}`}>
+          <p className={styles.door}>doors 10</p>
+          <p className={`${styles.sans} ${styles.house}`}>HOUSE</p>
+          <div className={styles.lights} aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
           <DateMark month="DEC" day="27" />
-          <p className={`${styles.sans} ${styles.title}`}>HOUSE</p>
-          <p className={`${styles.sticker} ${styles.lime}`}>doors at 10</p>
-          <p className={styles.meta}>One link. The whole floor.</p>
+          <p className={styles.meta}>One floor. The playlist is already on.</p>
         </div>
       );
     case 'festival':
       return (
-        <div className={styles.card}>
+        <div className={`${styles.card} ${styles.sangeet}`}>
+          <p className={styles.band}>Sangeet</p>
+          <p className={styles.bandAlt}>night</p>
           <DateMark month="DEC" day="14" />
-          <p className={`${styles.sans} ${styles.titleSm}`}>SANGEET</p>
-          <div className={styles.blocks} aria-hidden="true">
-            <span />
-            <span />
-          </div>
-          <p className={styles.meta}>Mehendi colours. Loud music.</p>
+          <p className={styles.meta}>Mehendi first. Dancing after dark.</p>
         </div>
       );
     case 'wedding':
       return (
-        <div className={styles.card}>
-          <DateMark month="JAN" day="4" />
+        <div className={`${styles.card} ${styles.wedding}`}>
+          <p className={styles.when}>4 January</p>
           <div className={styles.fine} />
-          <p className={`${styles.serif} ${styles.names}`}>A &amp; K</p>
-          <div className={styles.dot} aria-hidden="true" />
+          <p className={`${styles.serif} ${styles.names}`}>Anaya</p>
+          <p className={styles.amp}>&amp;</p>
+          <p className={`${styles.serif} ${styles.names}`}>Kabir</p>
           <div className={styles.fine} />
-          <p className={styles.meta}>Ivory hall. Six thirty.</p>
+          <p className={styles.meta}>Ivory hall. Half past six.</p>
         </div>
       );
     case 'garden-brunch':
       return (
-        <div className={styles.card}>
-          <DateMark month="DEC" day="8" />
-          <p className={`${styles.serif} ${styles.titleSm}`}>Brunch</p>
-          <svg className={styles.leaf} viewBox="0 0 54 36" aria-hidden="true">
+        <div className={`${styles.card} ${styles.garden}`}>
+          <svg className={styles.leaf} viewBox="0 0 120 48" aria-hidden="true">
+            <ellipse cx="28" cy="24" rx="22" ry="14" fill="#8cffcb" />
             <path
-              d="M4 28c12-18 28-22 46-24-4 14-8 22-20 28-8 3-18 2-26-4z"
+              d="M18 30c16-20 48-26 92-28-8 16-18 28-42 34-16 4-36 2-50-6z"
               fill="none"
               stroke="#151515"
-              strokeWidth="1.5"
+              strokeWidth="1.6"
             />
-            <path d="M10 26c8-6 16-10 28-14" fill="none" stroke="#8cffcb" strokeWidth="3" />
+            <path d="M24 28c14-8 36-14 62-18" fill="none" stroke="#151515" strokeWidth="1.2" />
           </svg>
-          <p className={styles.meta}>Garden table. Come hungry.</p>
+          <p className={`${styles.serif} ${styles.titleSm}`}>Brunch</p>
+          <DateMark month="DEC" day="8" />
+          <p className={styles.meta}>In the garden. Come hungry.</p>
         </div>
       );
     case 'beach-bonfire':
       return (
-        <div className={`${styles.card} ${styles.ink} ${styles.grain}`}>
-          <DateMark month="DEC" day="20" />
+        <div className={`${styles.card} ${styles.ink} ${styles.shore}`}>
           <div className={styles.sun} aria-hidden="true" />
+          <div className={styles.waves} aria-hidden="true">
+            <i />
+            <i />
+          </div>
           <p className={`${styles.sans} ${styles.titleSm}`}>Bonfire</p>
+          <DateMark month="DEC" day="20" />
           <p className={styles.meta}>Blankets on the sand. After sunset.</p>
         </div>
       );
@@ -101,18 +119,18 @@ function Art({ theme }: { theme: InviteThemeConfig }) {
       return (
         <div className={styles.card}>
           <div className={styles.row}>
-            <p className={styles.blueLabel}>FRIDAY</p>
+            <p className={styles.fri}>Fri</p>
             <DateMark month="DEC" day="6" />
           </div>
           <p className={`${styles.sans} ${styles.titleSm}`}>Plans</p>
-          <p className={styles.meta}>First round is on the group. 7pm.</p>
+          <div className={styles.blueRule} />
+          <p className={styles.meta}>The usual spot. First round is on us.</p>
         </div>
       );
     case 'graduation':
       return (
         <div className={styles.card}>
-          <DateMark month="DEC" day="18" />
-          <p className={`${styles.sans} ${styles.titleSm}`}>Game night</p>
+          <p className={styles.kicker}>Your turn</p>
           <div className={styles.dice} aria-hidden="true">
             <span className={styles.die}>
               <i />
@@ -127,16 +145,21 @@ function Art({ theme }: { theme: InviteThemeConfig }) {
               <i />
             </span>
           </div>
-          <p className={styles.meta}>Bring a game or just bring yourself.</p>
+          <p className={`${styles.sans} ${styles.titleSm}`}>Game night</p>
+          <DateMark month="DEC" day="18" />
+          <p className={styles.meta}>Bring a game. Or just show up.</p>
         </div>
       );
     case 'studio-loft':
       return (
-        <div className={`${styles.card} ${styles.ink}`}>
-          <DateMark month="DEC" day="11" />
-          <p className={`${styles.sans} ${styles.title}`}>OPEN</p>
-          <p className={styles.launch}>studio launch</p>
-          <p className={styles.meta}>White walls. Lime light. 6pm.</p>
+        <div className={`${styles.card} ${styles.ink} ${styles.studio}`}>
+          <p className={styles.gallery}>Gallery</p>
+          <p className={`${styles.sans} ${styles.house}`}>OPEN</p>
+          <div className={styles.launch}>
+            <span>6pm</span>
+            <DateMark month="DEC" day="11" />
+          </div>
+          <p className={styles.meta}>White walls. Lime light.</p>
         </div>
       );
     default:

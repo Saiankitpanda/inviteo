@@ -37,7 +37,22 @@ export function ThemeOrbit({
   const lastRef = useRef(0);
   const swipeRef = useRef<number | null>(null);
   const heldRef = useRef<number | null>(null);
+  const growRef = useRef<number[]>([]);
   const themesKey = themes.map((theme) => theme.id).join('|');
+
+  const easeGrow = (dt: number) => {
+    const count = themes.length;
+    let moving = false;
+    const step = reducedRef.current ? 1 : 1 - Math.exp(-dt * 8);
+    for (let index = 0; index < count; index += 1) {
+      const current = growRef.current[index] ?? 0;
+      const target = heldRef.current === index ? 1 : 0;
+      const next = current + (target - current) * step;
+      growRef.current[index] = Math.abs(target - next) < 0.01 ? target : next;
+      if (growRef.current[index] !== target) moving = true;
+    }
+    return moving;
+  };
 
   const apply = (angle: number) => {
     const stage = stageRef.current;
@@ -59,11 +74,12 @@ export function ThemeOrbit({
     spots.forEach((spot, index) => {
       const node = cardsRef.current[index];
       if (!node || !spot) return;
-      const hidden = compact && spot.depth < 0.42 && heldRef.current !== index;
-      const scale = heldRef.current === index ? spot.scale * 1.1 : spot.scale;
+      const grow = growRef.current[index] ?? 0;
+      const hidden = compact && spot.depth < 0.42 && grow < 0.2;
+      const scale = spot.scale * (1 + grow * 0.1);
       node.style.transform = `translate(-50%, -50%) translate(${spot.x}px, ${spot.y}px) rotate(${spot.tilt}deg) scale(${scale})`;
-      node.style.opacity = hidden ? '0' : String(spot.opacity);
-      node.style.zIndex = String(heldRef.current === index ? 200 : spot.z + (index === frontIndex ? 1 : 0));
+      node.style.opacity = hidden ? '0' : '1';
+      node.style.zIndex = String(Math.round(spot.z + grow * 120) + (index === frontIndex ? 1 : 0));
       node.dataset.front = index === frontIndex ? 'true' : 'false';
       node.style.pointerEvents = hidden ? 'none' : 'auto';
     });
@@ -88,6 +104,7 @@ export function ThemeOrbit({
       angleRef.current += SPEED * dt;
       moving = true;
     }
+    if (easeGrow(dt)) moving = true;
     apply(angleRef.current);
     rafRef.current = moving ? window.requestAnimationFrame(tick) : 0;
   };
@@ -119,6 +136,7 @@ export function ThemeOrbit({
   useLayoutEffect(() => {
     angleRef.current = 0;
     targetRef.current = null;
+    growRef.current = [];
     apply(0);
     const node = stageRef.current;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -228,7 +246,7 @@ export function ThemeOrbit({
                 if (event.pointerType !== 'mouse') return;
                 heldRef.current = index;
                 pausedRef.current = true;
-                apply(angleRef.current);
+                start();
               }}
               onPointerLeave={(event) => {
                 if (event.pointerType !== 'mouse') return;
@@ -238,8 +256,7 @@ export function ThemeOrbit({
                   next instanceof Element ? next.closest('[data-orbit-card]') : null;
                 heldRef.current = null;
                 if (!nextCard) pausedRef.current = false;
-                apply(angleRef.current);
-                if (!nextCard && !reducedRef.current && visibleRef.current) start();
+                start();
               }}
               onFocusCapture={() => {
                 heldRef.current = index;
