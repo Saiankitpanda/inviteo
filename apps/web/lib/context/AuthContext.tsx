@@ -5,6 +5,7 @@ import {
   User,
   onAuthStateChanged,
   signOut as fbSignOut,
+  signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
   GoogleAuthProvider,
@@ -64,6 +65,15 @@ function isGoogleUser(user: User | null): boolean {
   return user.providerData.some((p) => p.providerId === 'google.com');
 }
 
+function preferRedirectSignIn(): boolean {
+  if (typeof window === 'undefined') return false;
+  // iOS / in-app browsers often block or break popups; use full-page redirect there.
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const isInApp = /FBAN|FBAV|Instagram|Line\//i.test(ua);
+  return isIOS || isInApp;
+}
+
 function mapGoogleAuthError(err: { code?: string; message?: string } | null | undefined): string | null {
   if (!err) return null;
   const code = err.code || '';
@@ -72,10 +82,14 @@ function mapGoogleAuthError(err: { code?: string; message?: string } | null | un
     return 'Google sign-in is not enabled yet. In Firebase Console → Authentication → Sign-in method, enable Google.';
   }
   if (code === 'auth/unauthorized-domain') {
-    return 'This site is not an authorized domain. Add inviteo-gules.vercel.app (and your custom domain) in Firebase Authentication → Settings → Authorized domains.';
+    return 'This site is not an authorized domain. Add inviteo-gules.vercel.app in Firebase Authentication → Settings → Authorized domains.';
   }
-  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-    return 'Google sign-in was cancelled. Tap Continue with Google to try again.';
+  if (
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request' ||
+    code === 'auth/user-cancelled'
+  ) {
+    return null; // quiet cancel — user can tap again
   }
   if (code === 'auth/account-exists-with-different-credential') {
     return 'An account already exists with this email using a different sign-in method.';
@@ -87,6 +101,14 @@ function mapGoogleAuthError(err: { code?: string; message?: string } | null | un
     return 'Network error during Google sign-in. Check your connection and try again.';
   }
   return message || 'Google sign-in failed. Please try again.';
+}
+
+function makeGoogleProvider() {
+  const provider = new GoogleAuthProvider();
+  provider.addScope('email');
+  provider.addScope('profile');
+  provider.setCustomParameters({ prompt: 'select_account' });
+  return provider;
 }
 
 // Server-side profile upsert: demo logins have no real Firebase Auth session,
@@ -136,31 +158,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       typeof window !== 'undefined' && sessionStorage.getItem(GOOGLE_REDIRECT_PENDING_KEY) === '1';
     if (pending) setGoogleRedirectPending(true);
 
-    // Complete Google redirect sign-in (avoids COOP/popup failures on Vercel)
     (async () => {
       try {
         const result = await getRedirectResult(auth);
         if (cancelled) return;
-        if (typeof window !== 'undefined') {
-          sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
-          sessionStorage.removeItem('inviteo_google_autostart');
-        }
+
         if (result?.user) {
           setGoogleAuthError(null);
-        } else if (pending) {
-          // Returned from Google without a credential (user cancelled back-button, etc.)
-          setGoogleAuthError('Google sign-in did not finish. Tap Continue with Google to try again.');
+          if (typeof window !== 'undefined') {
+            sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+          }
+          return;
+        }
+
+        // No redirect credential. Auth may still land via onAuthStateChanged — wait briefly.
+        if (pending) {
+          await new Promise((r) => setTimeout(r, 1200));
+          if (cancelled) return;
+          if (auth.currentUser) {
+            setGoogleAuthError(null);
+          }
+          // Do NOT invent "did not finish" — cancels and back-gestures are common.
+          // Only real thrown errors (below) should surface.
         }
       } catch (err: any) {
         console.warn('Google redirect result:', err?.code || err);
         if (!cancelled) {
-          setGoogleAuthError(mapGoogleAuthError(err));
-        }
-        if (typeof window !== 'undefined') {
-          sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
-          sessionStorage.removeItem('inviteo_google_autostart');
+          const mapped = mapGoogleAuthError(err);
+          if (mapped) setGoogleAuthError(mapped);
         }
       } finally {
+        if (typeof window !== 'undefined') {
+          sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+        }
         if (!cancelled) setGoogleRedirectPending(false);
       }
     })();
@@ -178,9 +208,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           localStorage.removeItem(DEMO_SESSION_KEY);
           if (typeof window !== 'undefined') {
             sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
-            sessionStorage.removeItem('inviteo_google_autostart');
           }
           setGoogleAuthError(null);
+          setGoogleRedirectPending(false);
           const cacheKey = `inviteo_profile_${currentUser.uid}`;
           try {
             const cached = sessionStorage.getItem(cacheKey);
@@ -232,22 +262,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signInWithGoogle = async () => {
     setGoogleAuthError(null);
-    const provider = new GoogleAuthProvider();
-    provider.addScope('email');
-    provider.addScope('profile');
-    provider.setCustomParameters({ prompt: 'select_account' });
+    const provider = makeGoogleProvider();
 
-    // Always use redirect: Vercel/Next COOP breaks Firebase popup's window.closed handshake,
-    // which leaves "Continue with Google" spinning forever after the Google window closes.
-    if (typeof window !== 'undefined') {
-      sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, '1');
+    // iOS / in-app: redirect. Elsewhere: popup (COOP is same-origin-allow-popups on Vercel).
+    if (preferRedirectSignIn()) {
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, '1');
+      }
+      setGoogleRedirectPending(true);
+      await signInWithRedirect(auth, provider);
+      return;
     }
-    setGoogleRedirectPending(true);
-    await signInWithRedirect(auth, provider);
+
+    try {
+      await signInWithPopup(auth, provider);
+      setGoogleAuthError(null);
+    } catch (err: any) {
+      // Popup blocked / broken → full-page redirect so sign-in can still finish
+      if (
+        err?.code === 'auth/popup-blocked' ||
+        err?.code === 'auth/popup-closed-by-user' ||
+        err?.code === 'auth/cancelled-popup-request' ||
+        err?.code === 'auth/internal-error'
+      ) {
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, '1');
+        }
+        setGoogleRedirectPending(true);
+        await signInWithRedirect(auth, provider);
+        return;
+      }
+      const mapped = mapGoogleAuthError(err);
+      if (mapped) setGoogleAuthError(mapped);
+      throw err;
+    }
   };
 
-  // Email/password authentication against the configured Firebase project.
-  // After sign-in, onAuthStateChanged loads/creates the profile server-side.
   const signUpWithEmail = async (email: string, password: string) => {
     await createUserWithEmailAndPassword(auth, email.trim(), password);
   };
@@ -256,8 +306,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await signInWithEmailAndPassword(auth, email.trim(), password);
   };
 
-  // Phone session after MSG91 OTP verification. A production-grade version
-  // will mint a Firebase custom token once the Admin SDK credential is added.
   const signInWithPhone = async (phone: string) => {
     const digits = phone.replace(/\D/g, '');
     const uid = `phone_${digits}`;
@@ -332,7 +380,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (uid) sessionStorage.removeItem(`inviteo_profile_${uid}`);
       sessionStorage.removeItem('inviteo_notifications_cache');
       sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
-      sessionStorage.removeItem('inviteo_google_autostart');
     } catch {
       // ignore
     }
@@ -348,7 +395,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...data,
       updatedAt: new Date().toISOString(),
     };
-    const profileId = profile.id || profile.uid || 'demo-host-1';
+    const profileId = profile.id || (profile as { uid?: string }).uid || 'demo-host-1';
     await upsertProfile(profileId, updated);
     setProfile(updated);
   };

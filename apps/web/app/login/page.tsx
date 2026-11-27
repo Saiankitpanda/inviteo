@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Card } from '@/components/ui/Card';
@@ -8,8 +8,6 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Sparkles, Phone, ShieldCheck, UserCheck, Mail } from 'lucide-react';
-
-const GOOGLE_AUTOSTART_KEY = 'inviteo_google_autostart';
 
 function LoginInner() {
   const {
@@ -42,50 +40,48 @@ function LoginInner() {
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Home Sign in lands on ?google=1 — keep Google as the only primary CTA (no auto-redirect).
   const [showMore, setShowMore] = useState(false);
-  const autoStartedRef = useRef(false);
 
-  const handleGoogle = async (opts?: { fromAutostart?: boolean }) => {
+  const handleGoogle = async () => {
     setError(null);
     clearGoogleAuthError();
     setGoogleLoading(true);
     setShowMore(false);
     try {
-      if (opts?.fromAutostart && typeof window !== 'undefined') {
-        sessionStorage.setItem(GOOGLE_AUTOSTART_KEY, '1');
-      }
-      // Redirect-based Google auth — navigation leaves this page; no router.push here.
       await signInWithGoogle();
+      // Popup completes here. Redirect leaves the page before this runs.
+      router.replace('/app');
     } catch (err: any) {
       console.warn(err);
       if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true') {
         await signInAsDemoUser(true);
-        if (typeof window !== 'undefined') {
-          sessionStorage.removeItem(GOOGLE_AUTOSTART_KEY);
-        }
-        router.push('/app');
+        router.replace('/app');
         return;
       }
       setError(err?.message || 'Google sign-in failed. Please try again.');
+    } finally {
       setGoogleLoading(false);
     }
   };
 
-  // Home Sign in / dock → /login?google=1 uses the same Google redirect as the CTA.
   useEffect(() => {
-    if (authLoading || user || googleRedirectPending || !googleEntry || autoStartedRef.current) return;
-    setShowMore(false);
-    if (typeof window !== 'undefined' && sessionStorage.getItem(GOOGLE_AUTOSTART_KEY) === '1') {
-      return;
-    }
-    autoStartedRef.current = true;
-    void handleGoogle({ fromAutostart: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional one-shot on entry
-  }, [authLoading, user, googleEntry, googleRedirectPending]);
+    if (googleEntry) setShowMore(false);
+  }, [googleEntry]);
 
   useEffect(() => {
     if (googleAuthError) setError(googleAuthError);
   }, [googleAuthError]);
+
+  // After a successful popup/redirect, move into the app from the verified card or auto-continue.
+  useEffect(() => {
+    if (!user || authLoading || googleRedirectPending) return;
+    if (googleEntry) {
+      // Stay on login briefly so the verified Google card can show, then go to studio.
+      const t = window.setTimeout(() => router.replace('/app'), 900);
+      return () => window.clearTimeout(t);
+    }
+  }, [user, authLoading, googleRedirectPending, googleEntry, router]);
 
   if (authLoading || googleRedirectPending) {
     return (
@@ -292,7 +288,7 @@ function LoginInner() {
             {googleLoading ? 'Opening Google…' : 'Continue with Google'}
           </Button>
           <p className="text-[11px] text-muted">
-            Same path as home Sign in — Google verifies your account, then returns you to inviteo.
+            Tap once to verify with Google, then you&apos;ll return signed in to inviteo.
           </p>
         </div>
 

@@ -1,5 +1,13 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
-import { getAuth, connectAuthEmulator, Auth } from 'firebase/auth';
+import {
+  getAuth,
+  initializeAuth,
+  connectAuthEmulator,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  Auth,
+} from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator, Firestore } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator, FirebaseStorage } from 'firebase/storage';
 
@@ -23,7 +31,22 @@ if (!getApps().length) {
   app = getApp();
 }
 
-auth = getAuth(app);
+// Browser: initialize Auth with redirect/popup resolver + durable persistence.
+// Without this, getRedirectResult often returns null after Google returns (Next.js / mobile).
+if (typeof window !== 'undefined') {
+  try {
+    auth = initializeAuth(app, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch {
+    // Hot reload / already initialized
+    auth = getAuth(app);
+  }
+} else {
+  auth = getAuth(app);
+}
+
 db = getFirestore(app);
 storage = getStorage(app);
 

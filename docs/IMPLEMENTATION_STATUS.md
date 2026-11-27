@@ -56,4 +56,4 @@
 - Cache headers for `/assets` + `/_next/static`; optional `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` for Search Console.
 - Mobile CSS: disable heavy backdrop-blur under 768px to reduce RAM/GPU.
 - Google OAuth trust: `docs/GOOGLE_OAUTH_VERIFICATION.md` — brand consent screen as inviteo, publish to Production, optional custom auth domain so sign-up does not surface the owner’s personal developer identity / “unsafe” interstitial.
-- Google sign-in reliability (2026-11-27): always use `signInWithRedirect` (Vercel COOP breaks popup `window.closed`); COOP `same-origin-allow-popups`; login shows **Signed in with Google / Google account verified for inviteo** after auth.
+- Google sign-in reliability (2026-11-27): COOP `same-origin-allow-popups`; Auth init with `browserPopupRedirectResolver` + indexedDB persistence; popup first (iOS/in-app → redirect); no false “did not finish” on cancel; login shows **Signed in with Google / Google account verified for inviteo**.
