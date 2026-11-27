@@ -74,3 +74,5 @@
 - Isolated editorial homepage with clear invitation CTA, image-led 3D theme previews, transparent edge conversation surrounding a persistent 3D invitation, three existing 3D workflow cards and final CTA. Preserved app-wide appearance tokens, assets, authentication and event APIs.
 - Responsive grid, reduced-motion support, pause-on-scroll/hover/offscreen, keyboard controls and real sample routes. All conversation content is illustrative.
 - Verification pending: authenticated checkout unavailable for local full-suite commands; GitHub PR CI and Vercel preview checks must pass before production. Real pilot and name-clearance remain release gates.
+
+- First PR CI run #14: npm ci and lint passed (existing warnings); web typecheck passed, domain test fixture typecheck failed because three fixtures omitted required plusOneNames. Added valid fixture names only; rerun required. Vercel preview deployment succeeded. npm audit reported 30 vulnerabilities (20 moderate, 7 high, 3 critical), including an old Next.js version: investigate production dependency exposure and patch before promotion. No production deployment.
