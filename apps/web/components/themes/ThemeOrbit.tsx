@@ -36,6 +36,7 @@ export function ThemeOrbit({
   const rafRef = useRef(0);
   const lastRef = useRef(0);
   const swipeRef = useRef<number | null>(null);
+  const heldRef = useRef<number | null>(null);
   const themesKey = themes.map((theme) => theme.id).join('|');
 
   const apply = (angle: number) => {
@@ -58,10 +59,11 @@ export function ThemeOrbit({
     spots.forEach((spot, index) => {
       const node = cardsRef.current[index];
       if (!node || !spot) return;
-      const hidden = compact && spot.depth < 0.42;
-      node.style.transform = `translate(-50%, -50%) translate(${spot.x}px, ${spot.y}px) rotate(${spot.tilt}deg) scale(${spot.scale})`;
+      const hidden = compact && spot.depth < 0.42 && heldRef.current !== index;
+      const scale = heldRef.current === index ? spot.scale * 1.1 : spot.scale;
+      node.style.transform = `translate(-50%, -50%) translate(${spot.x}px, ${spot.y}px) rotate(${spot.tilt}deg) scale(${scale})`;
       node.style.opacity = hidden ? '0' : String(spot.opacity);
-      node.style.zIndex = String(spot.z + (index === frontIndex ? 1 : 0));
+      node.style.zIndex = String(heldRef.current === index ? 200 : spot.z + (index === frontIndex ? 1 : 0));
       node.dataset.front = index === frontIndex ? 'true' : 'false';
       node.style.pointerEvents = hidden ? 'none' : 'auto';
     });
@@ -176,11 +178,11 @@ export function ThemeOrbit({
       <div
         ref={stageRef}
         className={styles.stage}
-        onPointerEnter={(event) => {
-          if (event.pointerType === 'mouse') pausedRef.current = true;
-        }}
         onPointerLeave={(event) => {
-          if (event.pointerType === 'mouse') pausedRef.current = false;
+          if (event.pointerType !== 'mouse') return;
+          heldRef.current = null;
+          pausedRef.current = false;
+          apply(angleRef.current);
           if (!reducedRef.current && visibleRef.current) start();
         }}
         onFocusCapture={() => {
@@ -189,7 +191,9 @@ export function ThemeOrbit({
         onBlurCapture={(event) => {
           const next = event.relatedTarget as Node | null;
           if (!stageRef.current?.contains(next)) {
+            heldRef.current = null;
             pausedRef.current = false;
+            apply(angleRef.current);
             if (!reducedRef.current && visibleRef.current) start();
           }
         }}
@@ -218,8 +222,30 @@ export function ThemeOrbit({
               ref={(node) => {
                 cardsRef.current[index] = node;
               }}
+              data-orbit-card=""
               className={`${styles.card} ${selectedThemeId === theme.id ? styles.selected : ''}`}
-              onFocusCapture={() => bringToFront(index)}
+              onPointerEnter={(event) => {
+                if (event.pointerType !== 'mouse') return;
+                heldRef.current = index;
+                pausedRef.current = true;
+                apply(angleRef.current);
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType !== 'mouse') return;
+                if (heldRef.current !== index) return;
+                const next = event.relatedTarget;
+                const nextCard =
+                  next instanceof Element ? next.closest('[data-orbit-card]') : null;
+                heldRef.current = null;
+                if (!nextCard) pausedRef.current = false;
+                apply(angleRef.current);
+                if (!nextCard && !reducedRef.current && visibleRef.current) start();
+              }}
+              onFocusCapture={() => {
+                heldRef.current = index;
+                pausedRef.current = true;
+                bringToFront(index);
+              }}
             >
               {previewTo ? (
                 <Link
