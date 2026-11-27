@@ -19,8 +19,8 @@
   gap: 4px;
   padding: 6px;
   border-radius: 9999px;
-  background: var(--solid, #ffffff);
-  border: 1px solid var(--border, #777777);
+  background: var(--paper, #f5f2ea);
+  border: 1px solid var(--concrete, #777777);
 }
 
 .item {
@@ -32,7 +32,7 @@
   min-height: 44px;
   padding: 6px 4px;
   border-radius: 9999px;
-  color: var(--text, #151515);
+  color: var(--ink, #151515);
   font-size: 11px;
   font-weight: 600;
   text-decoration: none;
@@ -43,7 +43,7 @@
 }
 
 .item:hover {
-  color: var(--text, #151515);
+  color: var(--ink, #151515);
   background: color-mix(in srgb, var(--lime, #d7ff00) 22%, transparent);
 }
 

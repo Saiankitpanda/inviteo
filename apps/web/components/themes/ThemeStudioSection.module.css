@@ -1,0 +1,140 @@
+.studio {
+  overflow-x: clip;
+}
+
+.banded {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-top: -1.5rem;
+}
+
+.paper,
+.ink {
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+}
+
+.paper {
+  background: #f5f2ea;
+  color: #151515;
+  padding: 36px 1rem 28px;
+}
+
+.ink {
+  background: #151515;
+  color: #f5f2ea;
+  padding: 28px 1rem 2.5rem;
+}
+
+.banded .ink {
+  padding-bottom: 7.5rem;
+}
+
+.head {
+  max-width: 40rem;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5e5e5e;
+}
+
+.heading {
+  margin: 10px 0 0;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  color: #151515;
+}
+
+.sub {
+  max-width: 36rem;
+  margin: 12px auto 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #5e5e5e;
+}
+
+.filters {
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  max-width: 80rem;
+  margin: 22px auto 0;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+@media (min-width: 640px) {
+  .paper,
+  .ink {
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+
+  .filters {
+    justify-content: center;
+  }
+}
+
+@media (min-width: 1024px) {
+  .paper,
+  .ink {
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+}
+
+.pill {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #151515;
+  background: transparent;
+  color: #151515;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.pill:focus-visible {
+  outline: 3px solid #151515;
+  outline-offset: 2px;
+}
+
+.pillOn {
+  background: #d7ff00;
+  border-color: #d7ff00;
+  color: #151515;
+}
+
+.orbitWrap {
+  position: relative;
+  max-width: 80rem;
+  margin: 0 auto;
+}
+
+.sticker {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  background: #d7ff00;
+  color: #151515;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  transform: rotate(-6deg);
+}

@@ -91,6 +91,11 @@
 - `/login` wrapped in `Suspense` for `useSearchParams` so Next.js production build (Vercel) succeeds.
 - Hosts still must sign in to publish; guests must sign in to preview; Drive/Meet auto-generate remain on publish.
 
+## Theme Studio orbit — 2026-11-28
+- `/app/templates` shows 10 occasion themes as invitation miniatures on a pausing orbit. Filters, Preview (`/sample?theme=`) and Use Theme (`/app/events/new?template=` or the builder `onSelectTheme`) stay in place.
+- The other 10 theme records stay in the engine. Every theme colour now comes from the Experimental Pop palette.
+- Reduced motion keeps the arc still and moves it with the arrows. Narrow screens use a smaller ring and hide the back cards.
+
 ## One-time Google OAuth + Manage + faster redirects — 2026-11-27
 - Shared `lib/googleOAuth.ts`: Drive+Calendar scopes once; session token cache; no forced `consent`/`select_account` on every generate.
 - Login redirects with `router.replace` immediately; Drive album creation runs in background after sign-in.

@@ -1,0 +1,242 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 12px 12px 14px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid #151515;
+  background: #f5f2ea;
+  color: #151515;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+}
+
+.ink {
+  background: #151515;
+  color: #f5f2ea;
+  border-color: rgba(245, 242, 234, 0.45);
+}
+
+.date {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1;
+  letter-spacing: 0.08em;
+}
+
+.date b {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.date span {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.serif {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+}
+
+.sans {
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.92;
+}
+
+.meta {
+  margin-top: auto;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #6e6e6e;
+}
+
+.ink .meta {
+  color: #d5d5d5;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rule {
+  height: 3px;
+  margin: 10px 0;
+  background: #d7ff00;
+}
+
+.fine {
+  height: 1px;
+  margin: 8px 0;
+  background: #151515;
+}
+
+.card > .sticker {
+  margin-top: 10px;
+  width: fit-content;
+}
+
+.sticker {
+  display: inline-block;
+  padding: 3px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  background: #ff3d9a;
+  color: #151515;
+}
+
+.lime {
+  background: #d7ff00;
+}
+
+.blueLabel {
+  margin: 0;
+  padding: 4px 8px;
+  border: 2px solid #5b6cff;
+  background: #ffffff;
+  color: #151515;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tangerine {
+  background: #ff764a;
+  color: #151515;
+}
+
+.confetti {
+  display: flex;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.confetti i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  background: #d7ff00;
+}
+
+.confetti i:nth-child(2) {
+  background: #ff3d9a;
+  border-radius: 99px;
+}
+
+.confetti i:nth-child(3) {
+  width: 10px;
+  background: #151515;
+}
+
+.blocks {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 6px;
+  margin-top: 10px;
+  flex: 1;
+}
+
+.blocks span {
+  display: block;
+}
+
+.blocks span:first-child {
+  background: #ff3d9a;
+}
+
+.blocks span:last-child {
+  background: #ff764a;
+}
+
+.leaf {
+  width: 54px;
+  height: 36px;
+  margin-top: 8px;
+}
+
+.sun {
+  width: 46px;
+  height: 46px;
+  margin-top: 12px;
+  border-radius: 99px;
+  background: #ff764a;
+}
+
+.grain {
+  background-image: radial-gradient(#ff764a 0.6px, transparent 0.6px);
+  background-size: 7px 7px;
+}
+
+.dice {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.die {
+  display: grid;
+  grid-template-columns: repeat(2, 6px);
+  gap: 4px;
+  padding: 7px;
+  background: #5b6cff;
+}
+
+.die i {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: #d7ff00;
+}
+
+.dieAlt {
+  background: #d7ff00;
+}
+
+.dieAlt i {
+  background: #151515;
+}
+
+.launch {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 6px 8px;
+  background: #d7ff00;
+  color: #151515;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.names {
+  margin-top: 8px;
+  font-size: 22px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 99px;
+  background: #ff764a;
+}
+
+.title {
+  margin-top: 8px;
+  font-size: 28px;
+}
+
+.titleSm {
+  margin-top: 8px;
+  font-size: 22px;
+}

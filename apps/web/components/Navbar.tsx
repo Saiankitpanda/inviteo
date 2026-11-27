@@ -48,7 +48,10 @@ export const Navbar: React.FC = () => {
             className="w-9 h-9 rounded-xl group-hover:scale-105 transition-transform shrink-0"
           />
           <div className="flex flex-col leading-none">
-            <span className="text-xl font-bold tracking-tight text-foreground font-serif">
+            <span
+              className="text-xl font-bold tracking-tight text-foreground"
+              style={{ fontFamily: "'Space Grotesk', Inter, sans-serif" }}
+            >
               inviteo
             </span>
             <span className="text-[10px] text-muted hidden sm:inline tracking-wider font-sans uppercase mt-0.5">
@@ -61,10 +64,11 @@ export const Navbar: React.FC = () => {
         <div className="flex items-center gap-2 sm:gap-3">
           <Link
             href="/app"
+            aria-label="My Events"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border text-xs font-semibold text-foreground hover:border-foreground transition-colors"
           >
             <CalendarDays className="w-3.5 h-3.5" />
-            <span>My Events</span>
+            <span className="hidden sm:inline">My Events</span>
           </Link>
           {user ? (
             <div className="flex items-center gap-2">
@@ -76,7 +80,7 @@ export const Navbar: React.FC = () => {
                 >
                   <Bell className="w-4 h-4" />
                   {notifications.length > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-declined" />
+                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-pink" />
                   )}
                 </button>
                 {notifOpen && (
@@ -109,7 +113,7 @@ export const Navbar: React.FC = () => {
                   <Settings className="w-4 h-4" />
                 </Button>
               </Link>
-              <Button variant="outline" size="sm" onClick={() => signOut()}>
+              <Button variant="primary" size="sm" onClick={() => signOut()}>
                 <LogOut className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{dict.nav.signOut}</span>
               </Button>
