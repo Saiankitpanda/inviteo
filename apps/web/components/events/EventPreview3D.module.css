@@ -1,6 +1,6 @@
 /* From Uiverse.io by Smit-Prajapati - https://uiverse.io/Smit-Prajapati/tricky-lionfish-78
    MIT License, Copyright (c) Smit-Prajapati (Smit Prajapati)
-   Adapted for Inviteo V4 compact 3D invitation preview — mobile-visible tilt. */
+   Adapted for Inviteo V4 compact 3D invitation preview specification. */
 
 .previewShell {
   width: 100%;
@@ -8,7 +8,7 @@
   min-width: 144px;
   padding: 14px;
   box-sizing: border-box;
-  perspective: 900px;
+  perspective: 1000px;
   overflow: visible;
 }
 
@@ -22,48 +22,28 @@
     linear-gradient(135deg, #0000 18.75%, #f3f3f3 0 31.25%, #0000 0),
     repeating-linear-gradient(45deg, #f3f3f3 -6.25% 6.25%, #ffffff 0 18.75%);
   background-size: 60px 60px;
-  background-position: 0 0, 0 0;
+  background-position:
+    0 0,
+    0 0;
   background-color: #ffffff;
-  box-shadow:
-    0 18px 28px -12px rgba(15, 23, 42, 0.35),
-    0 8px 12px -8px rgba(15, 23, 42, 0.2);
-  transform: rotateY(-14deg) rotateX(8deg) translateZ(0);
-  transition: transform 0.45s ease-in-out, background-position 0.45s ease-in-out, box-shadow 0.45s ease;
-  will-change: transform;
-  backface-visibility: hidden;
-}
-
-/* Idle float so phones (no hover) still read as 3D */
-@media (hover: none), (pointer: coarse) {
-  .previewCard {
-    animation: cardFloat 4.8s ease-in-out infinite alternate;
-  }
-
-  .previewCard:active {
-    animation: none;
-    transform: rotateY(10deg) rotateX(4deg) scale(0.98);
-  }
+  box-shadow: 0 22px 25px -10px rgba(142, 142, 142, 0.38);
+  transform: rotateY(-9deg) rotateX(5deg);
+  transition:
+    transform 0.5s ease-in-out,
+    background-position 0.5s ease-in-out;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .previewCard:hover {
-    transform: rotate3d(0.5, 1, 0, 28deg);
-    background-position: -100px 100px, -100px 100px;
-    box-shadow: 0 28px 36px -14px rgba(15, 23, 42, 0.4);
+    transform: rotate3d(0.5, 1, 0, 30deg);
+    background-position:
+      -100px 100px,
+      -100px 100px;
   }
 }
 
 .previewCard:focus-within {
-  transform: rotate3d(0.45, 0.9, 0, 18deg);
-}
-
-@keyframes cardFloat {
-  from {
-    transform: rotateY(-14deg) rotateX(8deg) translateY(0);
-  }
-  to {
-    transform: rotateY(-6deg) rotateX(4deg) translateY(-4px);
-  }
+  transform: rotate3d(0.5, 1, 0, 20deg);
 }
 
 .coverPlane {
@@ -73,7 +53,6 @@
   overflow: hidden;
   border-radius: 13px 13px 0 0;
   z-index: 0;
-  transform: translateZ(8px);
 }
 
 .coverPlane img {
@@ -85,13 +64,12 @@
 
 .previewCard[data-has-cover='true'] {
   padding-top: 0;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.55) 42%, #ffffff 42%),
-    #ffffff;
+  background: #f5f2ea;
 }
 
 .previewCard[data-has-cover='true'] .previewDate {
   top: 14px;
+  z-index: 1;
 }
 
 .previewCard[data-has-cover='true'] .previewContent {
@@ -116,7 +94,7 @@
   font-size: 16px;
   font-weight: 900;
   line-height: 1.2;
-  transform: translateZ(28px);
+  transform: translateZ(25px);
 }
 
 .previewDescription {
@@ -128,7 +106,7 @@
   font-size: 11px;
   line-height: 1.35;
   opacity: 0.92;
-  transform: translateZ(16px);
+  transform: translateZ(15px);
 }
 
 .previewMeta {
@@ -136,7 +114,7 @@
   font-size: 10px;
   font-weight: 600;
   opacity: 0.85;
-  transform: translateZ(14px);
+  transform: translateZ(15px);
 }
 
 .previewAction {
@@ -152,12 +130,12 @@
   font-size: 11px;
   font-weight: 800;
   text-decoration: none;
-  transform: translateZ(12px);
+  transform: translateZ(10px);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
 }
 
 .previewAction:focus-visible {
-  outline: 3px solid #ffffff;
+  outline: 3px solid var(--event-card-fg, #ffffff);
   outline-offset: 2px;
 }
 
@@ -172,9 +150,9 @@
   place-content: center;
   text-align: center;
   background: #ffffff;
-  color: var(--event-card-bg, #176582);
-  border: 1px solid var(--event-card-bg, #07b9ff);
-  transform: translateZ(42px);
+  color: var(--event-card-badge, var(--event-card-bg, #176582));
+  border: 1px solid var(--event-card-badge-border, var(--event-card-bg, #151515));
+  transform: translateZ(40px);
   box-shadow: 0 12px 10px -7px rgba(100, 100, 111, 0.35);
 }
 
@@ -194,33 +172,15 @@
 @media (max-width: 480px) {
   .previewShell {
     max-width: 168px;
-    padding: 12px;
-    perspective: 720px;
-  }
-
-  .previewCard {
-    transform: rotateY(-16deg) rotateX(10deg);
-    box-shadow:
-      0 16px 24px -10px rgba(15, 23, 42, 0.42),
-      6px 8px 0 -2px rgba(255, 255, 255, 0.35);
-  }
-
-  .previewTitle {
-    font-size: 14px;
-  }
-
-  .previewDescription {
-    font-size: 10px;
+    padding: 10px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .previewCard,
   .previewCard:hover,
-  .previewCard:focus-within,
-  .previewCard:active {
+  .previewCard:focus-within {
     transition: none;
-    animation: none !important;
     transform: none;
   }
 }
@@ -254,6 +214,11 @@
   min-height: 44px;
 }
 @media (max-width: 480px) {
-  .featureShell { max-width: 240px; padding: 14px; }
-  .featureCard .previewContent { min-height: 0; }
+  .featureShell {
+    max-width: 240px;
+    padding: 14px;
+  }
+  .featureCard .previewContent {
+    min-height: 0;
+  }
 }

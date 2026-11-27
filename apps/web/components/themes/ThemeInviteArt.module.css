@@ -1,0 +1,423 @@
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 12px 12px 14px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid #151515;
+  background: #f5f2ea;
+  color: #151515;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+}
+
+.ink {
+  background: #151515;
+  color: #f5f2ea;
+  border-color: #f5f2ea;
+}
+
+.date {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0;
+  line-height: 1;
+}
+
+.date b {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.date span {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.serif {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+}
+
+.sans {
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.92;
+}
+
+.kicker,
+.when,
+.gallery,
+.amp {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.meta {
+  margin: auto 0 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #5e5e5e;
+}
+
+.ink .meta {
+  color: #f5f2ea;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rule,
+.blueRule {
+  height: 4px;
+  margin: 8px 0 10px;
+  background: #d7ff00;
+}
+
+.blueRule {
+  width: 42%;
+  background: #5b6cff;
+}
+
+.fine {
+  height: 1px;
+  margin: 6px 0;
+  background: #151515;
+}
+
+.title {
+  margin: 10px 0 0;
+  font-size: 32px;
+}
+
+.titleSm {
+  margin: 8px 0 0;
+  font-size: 26px;
+}
+
+.skyline {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 36px;
+  margin-top: 8px;
+}
+
+.skyline i {
+  display: block;
+  width: 18px;
+  background: #151515;
+}
+
+.skyline i:nth-child(1) {
+  height: 18px;
+}
+
+.skyline i:nth-child(2) {
+  height: 32px;
+  background: #d7ff00;
+}
+
+.skyline i:nth-child(3) {
+  height: 24px;
+}
+
+.skyline i:nth-child(4) {
+  height: 14px;
+}
+
+.sleep {
+  background: #ffffff;
+}
+
+.blanket {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 22px;
+  margin-top: 12px;
+}
+
+.blanket i {
+  display: block;
+  width: 16px;
+  height: 22px;
+  background: #ff3d9a;
+}
+
+.blanket i:nth-child(2) {
+  background: #d7ff00;
+}
+
+.blanket i:nth-child(3) {
+  height: 14px;
+  background: #151515;
+}
+
+.blanket i:nth-child(4) {
+  height: 18px;
+  background: #ff3d9a;
+}
+
+.sparkA,
+.sparkB,
+.sparkC {
+  position: absolute;
+  display: block;
+}
+
+.sparkA {
+  top: 14px;
+  right: 16px;
+  width: 10px;
+  height: 10px;
+  background: #d7ff00;
+}
+
+.sparkB {
+  top: 36px;
+  right: 28px;
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: #ff3d9a;
+}
+
+.sparkC {
+  right: 12px;
+  bottom: 46px;
+  width: 14px;
+  height: 6px;
+  background: #151515;
+}
+
+.cake {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 28px;
+  margin-top: 10px;
+}
+
+.cake span {
+  width: 8px;
+  height: 22px;
+  background: #ff3d9a;
+}
+
+.cake span:nth-child(2) {
+  height: 28px;
+  background: #d7ff00;
+}
+
+.sticker,
+.door,
+.fri {
+  display: inline-block;
+  width: fit-content;
+  margin: 8px 0 0;
+  padding: 4px 7px;
+  background: #ff3d9a;
+  color: #151515;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.door {
+  margin: 0;
+  background: #d7ff00;
+}
+
+.party .house,
+.studio .house {
+  margin: 8px 0 0;
+  font-size: 34px;
+  color: #d7ff00;
+}
+
+.lights {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.lights i {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: #ff3d9a;
+}
+
+.lights i:nth-child(2),
+.lights i:nth-child(4) {
+  background: #d7ff00;
+}
+
+.sangeet {
+  padding: 0;
+  background: #ff3d9a;
+}
+
+.band,
+.bandAlt {
+  margin: 0;
+  padding: 14px 12px 8px;
+  color: #151515;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+}
+
+.bandAlt {
+  padding: 8px 12px 12px;
+  background: #ff764a;
+}
+
+.sangeet .date,
+.sangeet .meta {
+  padding: 0 12px;
+  color: #151515;
+}
+
+.sangeet .date {
+  margin-top: 10px;
+}
+
+.wedding {
+  align-items: center;
+  text-align: center;
+  background: #ffffff;
+}
+
+.wedding .fine {
+  width: 70%;
+}
+
+.names {
+  margin: 2px 0;
+  font-size: 26px;
+}
+
+.amp {
+  color: #ff764a;
+}
+
+.wedding .meta {
+  color: #5e5e5e;
+}
+
+.leaf {
+  width: 100%;
+  height: 42px;
+  margin-top: 2px;
+}
+
+.garden {
+  background: #f5f2ea;
+}
+
+.sun {
+  width: 54px;
+  height: 54px;
+  margin-top: 4px;
+  border-radius: 99px;
+  background: #ff764a;
+}
+
+.waves {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.waves i {
+  height: 2px;
+  background: #f5f2ea;
+}
+
+.waves i:last-child {
+  width: 68%;
+}
+
+.shore {
+  background-color: #151515;
+  background-image: radial-gradient(#ff764a 0.7px, #151515 0.7px);
+  background-size: 8px 8px;
+}
+
+.fri {
+  margin: 0;
+  border: 2px solid #5b6cff;
+  background: #ffffff;
+}
+
+.dice {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.die {
+  display: grid;
+  grid-template-columns: repeat(2, 7px);
+  gap: 5px;
+  padding: 8px;
+  background: #5b6cff;
+}
+
+.die i {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: #d7ff00;
+}
+
+.dieAlt {
+  background: #d7ff00;
+}
+
+.dieAlt i {
+  background: #151515;
+}
+
+.studio .gallery {
+  color: #ffffff;
+}
+
+.launch {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding: 8px;
+  background: #d7ff00;
+  color: #151515;
+}
+
+.launch span {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.launch .date b,
+.launch .date span {
+  color: #151515;
+}

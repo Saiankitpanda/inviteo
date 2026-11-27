@@ -6,10 +6,10 @@ If that screen is still in **Testing** or unverified, Google shows **“This app
 inviteo only uses the public Firebase web config in the browser. It does **not** leak service-account keys.  
 Do **not** paste private keys or service-account JSON into chat or git.
 
-**Production host:** `https://inviteo-gules.vercel.app`  
+**Production host:** `https://www.inviteo.me`  
 **Firebase / Cloud project:** `inviteo-2411`  
-**Privacy:** `https://inviteo-gules.vercel.app/legal/privacy`  
-**Terms:** `https://inviteo-gules.vercel.app/legal/terms`
+**Privacy:** `https://www.inviteo.me/legal/privacy`  
+**Terms:** `https://www.inviteo.me/legal/terms`
 
 ---
 
@@ -29,9 +29,9 @@ These steps are done in **Google Cloud / Firebase Console** (code cannot publish
    - **App name:** `inviteo`  
    - **User support email:** brand inbox if you have one (else your Google account)  
    - **App logo:** inviteo icon  
-   - **Application home page:** `https://inviteo-gules.vercel.app`  
-   - **Privacy policy:** `https://inviteo-gules.vercel.app/legal/privacy`  
-   - **Terms of service:** `https://inviteo-gules.vercel.app/legal/terms`  
+   - **Application home page:** `https://www.inviteo.me`  
+   - **Privacy policy:** `https://www.inviteo.me/legal/privacy`  
+   - **Terms of service:** `https://www.inviteo.me/legal/terms`  
    - **Developer contact:** same support email  
 3. **Scopes:** only `openid`, `email`, `profile` (non-sensitive). Remove anything else.  
 4. Save.
@@ -54,22 +54,27 @@ Do this:
 Firebase → Authentication → Settings → **Authorized domains** — must include:
 
 - `localhost`  
-- `inviteo-gules.vercel.app`  
-- any custom domain you use  
+- `inviteo.me`
+- `www.inviteo.me`
+- `inviteo-gules.vercel.app` (legacy)
 
 Google Cloud → **Credentials** → Web client
 (`284008052369-nft03ip5do41nln00g3nnbfe8bpevsqn`):
 
 - Authorized JavaScript origins (required for popup sign-in):  
+  - `https://www.inviteo.me`  
+  - `https://inviteo.me`  
   - `https://inviteo-gules.vercel.app`  
   - `https://inviteo-2411.firebaseapp.com`  
   - `http://localhost`  
   - `http://localhost:3000`  
 - Authorized redirect URIs (required):  
   - `https://inviteo-2411.firebaseapp.com/__/auth/handler`  
+  - `https://www.inviteo.me/__/auth/handler`  
+  - `https://inviteo.me/__/auth/handler`  
   - `https://inviteo-gules.vercel.app/__/auth/handler` (needed for same-origin / mobile redirect)
 
-inviteo prefers **Google popup** on desktop so the session stays on `inviteo-gules.vercel.app`, then shows Welcome → account/profile → Enter inviteo (`/app`).
+inviteo prefers **Google popup** on desktop so the session stays on `www.inviteo.me`, then shows Welcome → account/profile → Enter inviteo (`/app`).
 
 If Google shows **Error 400: redirect_uri_mismatch**, add the missing redirect URI above and Save.
 
@@ -111,8 +116,9 @@ So Google says “continue to inviteo…” instead of `inviteo-2411.firebaseapp
 - [ ] Privacy + Terms URLs live on HTTPS (above)  
 - [ ] Publishing status = **In production**  
 - [ ] Only openid / email / profile scopes  
-- [ ] `inviteo-gules.vercel.app` in Authorized domains  
-- [ ] `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=false` on Vercel  
+- [ ] `www.inviteo.me` and `inviteo.me` in Authorized domains  
+- [ ] `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=false` on Vercel
+- [ ] `NEXT_PUBLIC_APP_ORIGIN=https://www.inviteo.me` on Vercel  
 - [ ] (If still warned) Submit Google verification  
 
 After **Publish → Production** + branding, new users should get a normal Google account picker for **inviteo** and can proceed without your personal credential being the focus of an “unsafe” screen.

@@ -8,7 +8,20 @@ body {
   background-color: var(--canvas);
   color: var(--text);
   min-height: 100vh;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+/*
+  --primary is Acid Lime, a fill. These utilities are used as labels and
+  icons on paper, where lime type is 1.03:1. Resolve them to the mode text
+  and border colours so they stay readable.
+*/
+.text-primary {
+  color: var(--text);
+}
+
+.border-primary {
+  border-color: var(--text);
 }
 
 /* Phones: prefer solid surfaces over heavy backdrop-blur (RAM/GPU) */

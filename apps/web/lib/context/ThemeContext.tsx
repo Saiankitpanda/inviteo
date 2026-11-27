@@ -18,29 +18,6 @@ interface AppThemeContextType {
 
 const AppThemeContext = createContext<AppThemeContextType | null>(null);
 
-const THEME_ACCENTS: Record<Theme, { primary: string; onPrimary: string; border: string }> = {
-  amethyst: {
-    primary: '#6d28d9',
-    onPrimary: '#ffffff',
-    border: 'rgba(109, 40, 217, 0.18)',
-  },
-  emerald: {
-    primary: '#059669',
-    onPrimary: '#ffffff',
-    border: 'rgba(5, 150, 105, 0.18)',
-  },
-  sapphire: {
-    primary: '#2563eb',
-    onPrimary: '#ffffff',
-    border: 'rgba(37, 99, 235, 0.18)',
-  },
-  ruby: {
-    primary: '#e11d48',
-    onPrimary: '#ffffff',
-    border: 'rgba(225, 29, 72, 0.18)',
-  },
-};
-
 export const AppThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [locale, setLocaleState] = useState<Locale>('en');
   const [theme, setThemeState] = useState<Theme>('amethyst');
@@ -82,17 +59,6 @@ export const AppThemeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     }
   }, [appearance]);
-
-  useEffect(() => {
-    // Apply theme accents to CSS variables
-    const root = document.documentElement;
-    const accent = THEME_ACCENTS[theme];
-    if (accent) {
-      root.style.setProperty('--primary', accent.primary);
-      root.style.setProperty('--on-primary', accent.onPrimary);
-      root.style.setProperty('--border', accent.border);
-    }
-  }, [theme]);
 
   const setLocale = (l: Locale) => {
     setLocaleState(l);

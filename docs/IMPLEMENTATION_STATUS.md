@@ -59,3 +59,60 @@
 - Google sign-in reliability (2026-11-27): COOP `same-origin-allow-popups`; Auth init with `browserPopupRedirectResolver` + indexedDB persistence; popup first (iOS/in-app → redirect); no false “did not finish” on cancel; login shows **Signed in with Google / Google account verified for inviteo**.
 - Google “unsafe / unverified” signup: app requests only default non-sensitive scopes; login links Privacy/Terms; owner must **Publish OAuth consent as inviteo (Production)** — see `docs/GOOGLE_OAUTH_VERIFICATION.md` (project `inviteo-2411`, host `inviteo-gules.vercel.app`).
 - Google signup redirect repair: `/__/auth` proxy kept for future custom authDomain; login uses registered `inviteo-2411.firebaseapp.com` authDomain (avoids redirect_uri_mismatch); basic scopes only; Drive/Calendar OAuth popup-only.
+
+## Autofill / effects / publish fixes — 2026-11-26
+- Autofill: single active suggestion field (no stacked duplicate dropdowns), deduped results, mousedown-safe selection.
+- Effects: particles render across the full Cover Studio stage (not cover-only).
+- Save/Preview/Publish: Firestore emulator timeout + local `.inviteo-local` store fallback so create/publish/invite preview work without Java emulators; Preview invite opens `/i/[token]`.
+- Invitation GET skips hanging Firestore host/reminder lookups for local-store events.
+
+## Guest list / contacts / Drive / Google auth — 2026-11-26
+- Guest List tab: empty state, inline add form, **Import from contacts** (Contacts Picker), Google Drive album card.
+- Guests / events APIs: Firestore timeout + local-store CRUD so guest list works without emulators.
+- Login: **Sign up with Google** label in signup mode; Google popup already wired.
+- Verification: `tsc --noEmit` passed.
+
+## Vercel invitation fix — 2026-11-26
+- Stop writing `.inviteo-local` under `/var/task` (read-only on Vercel); memory-only if ever needed; local store **off** on Vercel.
+- Admin SDK never uses Firestore emulator on serverless; invitation create/get use real Firestore with longer cold-start timeout.
+- Drive: **Generate upload link** creates a shared Drive folder guests can upload into.
+
+## Signup + auto Drive — 2026-11-26
+- Login: Google signup primary; clearer auth errors; popup→redirect fallback.
+- Google signup requests Drive scope and auto-creates a shared photo folder (`defaultDriveAlbumUrl` on user profile).
+- Create event prefills Drive album from that profile default.
+
+## My Events stability + calendar — 2026-11-27
+- Events list no longer clears on auth race / Firestore timeout; session cache + partial responses.
+- Shared `useMyEvents` for dashboard + calendar; calendar marks event days with titles.
+- Default dashboard tab **All** so drafts/new creates stay visible.
+
+## Auth gates for host publish + guest preview — 2026-11-27
+- Host workspace (`/app/**`) wrapped in `RequireAuth`; create/publish API rejects demo callers on Vercel.
+- Guests must Firebase-sign-in before previewing `/i/[token]` (login `?next=` returns them to the invite).
+- RSVP + contribute APIs require `verifyCaller` and store `userId` / `createdByUid` so Auth users + Firestore `users` / `events` / `guests` show in Firebase Console.
+- Guest invite UI can suggest Spotify playlists when the host left music editable; host phone/email stay stripped from public projection.
+
+## Auto Google Meet links — 2026-11-27
+- `lib/googleMeet.ts` creates a Calendar event with Hangouts Meet via OAuth `calendar.events` scope.
+- Create + manage: **Generate Google Meet** button; publishing an online event with an empty link auto-creates Meet.
+- Google signup/Drive consent also requests Calendar so Meet can reuse granted scopes when possible.
+
+## Theme Spotify + Vercel build fix — 2026-11-27
+- Spotify recommendations are theme-aware (`themeId` + theme mood + category); **Auto-generate from theme** + auto-apply on publish when empty.
+- `/login` wrapped in `Suspense` for `useSearchParams` so Next.js production build (Vercel) succeeds.
+- Hosts still must sign in to publish; guests must sign in to preview; Drive/Meet auto-generate remain on publish.
+
+## Theme Studio orbit — 2026-11-28
+- `/app/templates` shows 10 occasion themes as invitation miniatures on a pausing orbit. Filters, Preview (`/sample?theme=`) and Use Theme (`/app/events/new?template=` or the builder `onSelectTheme`) stay in place.
+- The other 10 theme records stay in the engine. Every theme colour now comes from the Experimental Pop palette.
+- Reduced motion keeps the arc still and moves it with the arrows. Narrow screens use a smaller ring and hide the back cards.
+- The ring parks under the top bar when the page scrolls, so the invitations no longer cover the logo or Sign Out. The studio bands run the full width of the page.
+- Filters are All, Meal, Cultural, Nightlife, Outdoor, Minimal and Night-in. Sleepover and game night are night-in. Supper and brunch are meals.
+
+## One-time Google OAuth + Manage + faster redirects — 2026-11-27
+- Shared `lib/googleOAuth.ts`: Drive+Calendar scopes once; session token cache; no forced `consent`/`select_account` on every generate.
+- Login redirects with `router.replace` immediately; Drive album creation runs in background after sign-in.
+- Invite page shows **Manage** for hosts/co-hosts (`canManage` from auth); opens `/app/events/[id]?edit=1` with edit form open.
+- Manage page loads event first (then extras) for lower-RAM devices.
+- OAuth branding / hide personal email: see `docs/GOOGLE_OAUTH_TRUST.md` (Cloud Console consent screen).

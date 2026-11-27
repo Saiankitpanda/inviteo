@@ -5,14 +5,40 @@ import { AuthProvider } from '@/lib/context/AuthContext';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { GlassDock } from '@/components/navigation/GlassDock';
+import { Analytics } from '@vercel/analytics/next';
 
 const googleSiteVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
 
 export const metadata: Metadata = {
   title: 'inviteo — Bring people together.',
-  description: 'Premium event invitations, RSVP management, and collaborative spaces.',
+  description: 'Create beautiful event invitations, manage RSVPs, and collaborate with guests. Perfect for weddings, birthdays, parties, and all celebrations.',
+  keywords: ['event invitation', 'RSVP', 'event management', 'party invitation', 'wedding invitation', 'birthday invitation', 'event planning', 'guest management'],
+  authors: [{ name: 'inviteo' }],
+  creator: 'inviteo',
+  publisher: 'inviteo',
   icons: {
     icon: '/assets/brand/favicon.svg',
+  },
+  openGraph: {
+    title: 'inviteo — Bring people together',
+    description: 'Create beautiful event invitations, manage RSVPs, and collaborate with guests',
+    url: 'https://www.inviteo.me',
+    siteName: 'inviteo',
+    locale: 'en_US',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'inviteo — Bring people together',
+    description: 'Create beautiful event invitations, manage RSVPs, and collaborate with guests',
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+    },
   },
   ...(googleSiteVerification
     ? { verification: { google: googleSiteVerification } }
@@ -30,7 +56,7 @@ export default function RootLayout({
         {/* Fewer weights = lower RAM/network on phones; display=swap avoids FOIT flashes */}
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@600;700&family=Space+Grotesk:wght@700&family=Fraunces:wght@700&family=JetBrains+Mono:wght@500&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@600;700&family=Space+Grotesk:wght@500;700&family=Fraunces:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;700&display=swap"
         />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
       </head>
@@ -38,13 +64,14 @@ export default function RootLayout({
         <AppThemeProvider>
           <AuthProvider>
             <Navbar />
-            <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24">
+            <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-32">
               {children}
             </main>
             <Footer />
             <GlassDock />
           </AuthProvider>
         </AppThemeProvider>
+        <Analytics />
       </body>
     </html>
   );

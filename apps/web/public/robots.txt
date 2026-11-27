@@ -1,0 +1,17 @@
+# robots.txt for inviteo.me
+
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /sample
+Allow: /legal/*
+Allow: /help
+Allow: /support
+
+# Disallow private/authenticated pages
+Disallow: /app/*
+Disallow: /i/*
+Disallow: /api/*
+
+# Sitemap
+Sitemap: https://www.inviteo.me/sitemap.xml

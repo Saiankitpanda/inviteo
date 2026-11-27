@@ -1,90 +1,191 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw, Sparkles, UserPlus } from 'lucide-react';
-import { EventPreview3D } from '@/components/events/EventPreview3D';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import styles from './HomeDemoAnimation.module.css';
 
-type Bubble =
-  | { kind: 'text'; from: 'them' | 'me'; name: string; text: string; time: string }
-  | { kind: 'system'; text: string }
-  | { kind: 'invite'; from: 'me'; name: string; time: string; caption: string };
-
-type Scene = {
-  title: string;
-  status: string;
-  bubbles: Bubble[];
+type Side = 'left' | 'right';
+type ChatMessage = {
+  id: string;
+  kind: 'text' | 'link';
+  side: Side;
+  sender: string;
+  color: string;
+  text?: string;
 };
 
-const SCENES: Scene[] = [
+const MESSAGES: ChatMessage[] = [
   {
-    title: 'Saturday Club',
-    status: 'Meera is typing…',
-    bubbles: [
-      { kind: 'text', from: 'them', name: 'Riya', text: 'guys, Saturday dinner is still on right? 👀', time: '8:10 PM' },
-      { kind: 'text', from: 'them', name: 'Arjun', text: 'yes! someone pick a spot and send the invite', time: '8:10 PM' },
-      { kind: 'text', from: 'me', name: 'Meera', text: 'on it — making a rooftop supper card now', time: '8:11 PM' },
-      { kind: 'system', text: 'Meera added Kabir to the conversation' },
-      { kind: 'text', from: 'me', name: 'Meera', text: 'Kabir, you in? dropping the invite link 👇', time: '8:11 PM' },
-      {
-        kind: 'invite',
-        from: 'me',
-        name: 'Meera',
-        time: '8:11 PM',
-        caption: 'inviteo.app/i/rooftop · Tap to RSVP',
-      },
-    ],
+    id: 'riya-friday',
+    kind: 'text',
+    side: 'left',
+    sender: 'Riya',
+    color: '#f0cdbd',
+    text: "what's happening friday???",
   },
   {
-    title: 'Saturday Club',
-    status: '4 people signed up',
-    bubbles: [
-      { kind: 'text', from: 'them', name: 'Kabir', text: 'signed up! +1 for me, bringing the guitar 🎸', time: '8:12 PM' },
-      { kind: 'text', from: 'them', name: 'Riya', text: "i'm in too — added veggie preference in the invite", time: '8:12 PM' },
-      { kind: 'text', from: 'them', name: 'Arjun', text: 'just RSVP’d Going — putting drinks on the list 🥂', time: '8:13 PM' },
-      { kind: 'text', from: 'me', name: 'Meera', text: '4/4 signed up!! see everyone Saturday at 7:30 🎉', time: '8:13 PM' },
-      {
-        kind: 'invite',
-        from: 'me',
-        name: 'Meera',
-        time: '8:13 PM',
-        caption: 'Live RSVP · 4 Going',
-      },
-    ],
+    id: 'kabir-nothing',
+    kind: 'text',
+    side: 'left',
+    sender: 'Kabir',
+    color: '#cbdcc9',
+    text: 'nothing yet lol',
   },
   {
-    title: 'Saturday Club',
-    status: 'Reminders & calendar live',
-    bubbles: [
-      { kind: 'text', from: 'them', name: 'Arjun', text: 'added to Google Calendar — directions are clear', time: '8:14 PM' },
-      { kind: 'text', from: 'them', name: 'Kabir', text: 'dropped songs in the shared playlist 🎶', time: '8:14 PM' },
-      { kind: 'system', text: 'Meera scheduled a reminder · email + web notification' },
-      { kind: 'text', from: 'me', name: 'Meera', text: 'updates & menu are live in the event room!', time: '8:15 PM' },
-      { kind: 'text', from: 'them', name: 'Riya', text: 'this is gonna be such a good night 🫶', time: '8:15 PM' },
-    ],
+    id: 'meera-party',
+    kind: 'text',
+    side: 'right',
+    sender: 'Meera',
+    color: '#e2d1f3',
+    text: 'party @ mine?',
+  },
+  { id: 'meera-link', kind: 'link', side: 'right', sender: 'Meera', color: '#e2d1f3' },
+  {
+    id: 'kabir-signed',
+    kind: 'text',
+    side: 'left',
+    sender: 'Kabir',
+    color: '#cbdcc9',
+    text: 'signed up! +1 for me 🎸',
+  },
+  {
+    id: 'riya-in',
+    kind: 'text',
+    side: 'left',
+    sender: 'Riya',
+    color: '#f0cdbd',
+    text: "i'm in too! added my veggie note",
+  },
+  {
+    id: 'arjun-going',
+    kind: 'text',
+    side: 'right',
+    sender: 'Arjun',
+    color: '#e8d9af',
+    text: "just RSVP'd Going 🥂",
+  },
+  {
+    id: 'riya-saturday',
+    kind: 'text',
+    side: 'left',
+    sender: 'Riya',
+    color: '#f0cdbd',
+    text: 'see you saturday!!',
+  },
+  {
+    id: 'meera-reminder',
+    kind: 'text',
+    side: 'right',
+    sender: 'Meera',
+    color: '#e2d1f3',
+    text: 'doors at 7:30, ring buzzer #12',
+  },
+  {
+    id: 'arjun-cal',
+    kind: 'text',
+    side: 'left',
+    sender: 'Arjun',
+    color: '#e8d9af',
+    text: 'added to Google Calendar ✓',
+  },
+  {
+    id: 'kabir-ping',
+    kind: 'text',
+    side: 'left',
+    sender: 'Kabir',
+    color: '#cbdcc9',
+    text: 'got the email + web ping too',
+  },
+  {
+    id: 'riya-way',
+    kind: 'text',
+    side: 'left',
+    sender: 'Riya',
+    color: '#f0cdbd',
+    text: 'perfect, on my way 🫶',
   },
 ];
 
+const NOTES: Array<{
+  after: number;
+  text: string;
+  tone: 'noteLime' | 'notePink' | 'noteInk';
+  place: 'left' | 'right';
+}> = [
+  { after: 1, text: 'Plans are taking shape...', tone: 'noteLime', place: 'left' },
+  { after: 4, text: "One link. Everyone's invited.", tone: 'noteInk', place: 'right' },
+  { after: 6, text: 'Another one on the list!', tone: 'notePink', place: 'left' },
+  { after: 8, text: 'No downloads. Just RSVP.', tone: 'noteLime', place: 'right' },
+  { after: 10, text: 'Never lose track of a plan.', tone: 'noteInk', place: 'left' },
+];
+
+const STEP_MS = 1150;
+const RESTART_MS = 2800;
+
+function Avatar({ name, color }: { name: string; color: string }) {
+  return (
+    <span className={styles.avatar} style={{ backgroundColor: color }} aria-hidden="true">
+      {name[0]}
+    </span>
+  );
+}
+
+function LinkPreview() {
+  return (
+    <Link href="/sample?theme=rooftop-sunset" className={styles.linkCard}>
+      <div className={styles.linkHero} aria-hidden="true">
+        <span className={styles.linkBrand}>inviteo.app</span>
+        <strong>Rooftop Supper</strong>
+        <span>Sat · 7:30 PM · Indiranagar</span>
+      </div>
+      <div className={styles.linkMeta}>
+        <span className={styles.linkIcon}>🎉</span>
+        <div>
+          <p>RSVP to Rooftop Supper</p>
+          <small>inviteo</small>
+        </div>
+        <span className={styles.viewBtn}>View</span>
+      </div>
+    </Link>
+  );
+}
+
+function NoteArrow() {
+  return (
+    <svg className={styles.noteArrow} viewBox="0 0 42 16" aria-hidden="true">
+      <path
+        d="M1 8h32M28 2l8 6-8 6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function notesFor(count: number) {
+  const passed = NOTES.filter((note) => count >= note.after);
+  const left = [...passed].reverse().find((note) => note.place === 'left');
+  const right = [...passed].reverse().find((note) => note.place === 'right');
+  return [left, right].filter((note): note is (typeof NOTES)[number] => Boolean(note));
+}
+
 export function HomeDemoAnimation() {
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(true);
-  const [visible, setVisible] = useState(false);
+  const [count, setCount] = useState(0);
+  const [cycle, setCycle] = useState(0);
   const [reduced, setReduced] = useState(false);
-  const [scrolling, setScrolling] = useState(false);
-  const [hovered, setHovered] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
-  const [composeStep, setComposeStep] = useState(0);
   const sectionRef = useRef<HTMLElement | null>(null);
   const threadRef = useRef<HTMLDivElement | null>(null);
-  const active = playing && visible && !reduced && !scrolling && !hovered && tabVisible;
-  const scene = SCENES[index];
+  const running = !reduced && visible && tabVisible;
+  const visibleMessages = reduced ? MESSAGES : MESSAGES.slice(0, count);
 
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => {
-      setReduced(query.matches);
-      if (query.matches) setPlaying(false);
-    };
+    const update = () => setReduced(query.matches);
     update();
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
@@ -100,201 +201,112 @@ export function HomeDemoAnimation() {
       ([entry]) => {
         setVisible(Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.25));
       },
-      { threshold: [0, 0.25] }
+      { threshold: [0, 0.25] },
     );
     observer.observe(sectionRef.current);
     return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
-    let timer: number | undefined;
-    const onScroll = () => {
-      setScrolling(true);
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setScrolling(false), 220);
-    };
     const onVisibility = () => setTabVisible(!document.hidden);
     onVisibility();
-    window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('scroll', onScroll);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
   useEffect(() => {
-    setComposeStep(0);
-  }, [index]);
-
-  useEffect(() => {
-    if (!active) return;
-    if (composeStep < scene.bubbles.length) {
-      const timer = window.setTimeout(() => setComposeStep((s) => s + 1), composeStep === 0 ? 350 : 900);
-      return () => window.clearTimeout(timer);
-    }
-    const timer = window.setTimeout(() => setIndex((i) => (i + 1) % SCENES.length), 4200);
+    if (!running) return;
+    const wait = count >= MESSAGES.length ? RESTART_MS : count === 0 ? 700 : STEP_MS;
+    const timer = window.setTimeout(() => {
+      if (count >= MESSAGES.length) {
+        setCount(0);
+        setCycle((value) => value + 1);
+        return;
+      }
+      setCount((value) => value + 1);
+    }, wait);
     return () => window.clearTimeout(timer);
-  }, [active, composeStep, index, scene.bubbles.length]);
+  }, [running, count]);
 
-  useEffect(() => {
-    if (!threadRef.current) return;
-    threadRef.current.scrollTop = threadRef.current.scrollHeight;
-  }, [composeStep, index]);
-
-  const navigate = (next: number) => {
-    setPlaying(false);
-    setIndex((next + SCENES.length) % SCENES.length);
-  };
-
-  const visibleBubbles = reduced ? scene.bubbles : scene.bubbles.slice(0, composeStep);
+  useLayoutEffect(() => {
+    const thread = threadRef.current;
+    if (!thread) return;
+    thread.scrollTo({
+      top: count === 0 ? 0 : thread.scrollHeight,
+      behavior: reduced || count === 0 ? 'auto' : 'smooth',
+    });
+  }, [count, cycle, reduced]);
 
   return (
     <section
       ref={sectionRef}
       className={styles.section}
-      aria-label="Illustrative Inviteo iMessage conversation"
-      data-running={active}
+      aria-label="Illustrative Inviteo group chat"
     >
-      <header className={styles.header}>
-        <span className={styles.eyebrow}>NATURAL GROUP CHAT · SHARE THE INVITE</span>
-        <h2 className={styles.heading}>Chat like iMessage. Add friends. Send the link.</h2>
-        <p className={styles.subhead}>
-          Illustrative demo — Meera adds Kabir, drops an inviteo link, and everyone RSVPs in the same thread.
-        </p>
-      </header>
+      <div className={styles.phoneStage}>
+        {notesFor(reduced ? MESSAGES.length : count).map((note) => (
+          <p
+            key={`${cycle}-${note.text}`}
+            className={`${styles.note} ${styles[note.tone]} ${note.tone === 'notePink' ? styles.noteFloat : ''}`}
+            data-place={note.place}
+          >
+            <span>
+              <NoteArrow />
+              {note.text}
+            </span>
+          </p>
+        ))}
 
-      <div
-        className={styles.phone}
-        onPointerEnter={(e) => {
-          if (e.pointerType === 'mouse') setHovered(true);
-        }}
-        onPointerLeave={() => setHovered(false)}
-        onFocusCapture={() => setPlaying(false)}
-      >
-        <div className={styles.notch} aria-hidden="true" />
-        <div className={styles.chatHeader}>
-          <div className={styles.avatars} aria-hidden="true">
-            <span style={{ background: '#f0cdbd' }}>R</span>
-            <span style={{ background: '#e2d1f3' }}>M</span>
-            <span style={{ background: '#e8d9af' }}>A</span>
-            <span style={{ background: '#cbdcc9' }}>K</span>
-          </div>
-          <div className={styles.chatMeta}>
-            <strong>{scene.title}</strong>
-            <span>{scene.status}</span>
-          </div>
-          <span className={styles.addHint} title="Add person">
-            <UserPlus size={16} aria-hidden="true" />
-          </span>
-        </div>
+        <div className={styles.phone}>
+          <div className={styles.screen}>
+            <div className={styles.phoneChrome} aria-hidden="true">
+              <span className={styles.island} />
+              <span>Messages</span>
+            </div>
 
-        <div ref={threadRef} className={styles.thread} role="log" aria-live="polite">
-          {visibleBubbles.map((bubble, i) => {
-            if (bubble.kind === 'system') {
-              return (
-                <div key={`${index}-sys-${i}`} className={styles.system} data-enter={active}>
-                  {bubble.text}
-                </div>
-              );
-            }
-
-            if (bubble.kind === 'invite') {
-              return (
-                <div
-                  key={`${index}-invite-${i}`}
-                  className={`${styles.row} ${styles.me}`}
-                  data-enter={active}
-                >
-                  <div className={styles.stack}>
-                    <span className={styles.name}>{bubble.name}</span>
-                    <div className={`${styles.bubble} ${styles.blue} ${styles.inviteBubble}`}>
-                      <p className={styles.inviteCaption}>{bubble.caption}</p>
-                      <div className={styles.inviteCard}>
-                        <EventPreview3D
-                          title="Rooftop Supper"
-                          description="Sat · 7:30 PM · Indiranagar"
-                          startAt="2026-12-12T19:30:00+05:30"
-                          accentColor="#3f513b"
-                          textColor="#fff4d9"
-                          coverImage="/assets/covers/dinner.svg"
-                          href="/sample?theme=rooftop-sunset"
-                          actionLabel="Open invite"
-                        />
+            <div className={styles.thread} ref={threadRef} role="log" aria-live="polite">
+              {visibleMessages.map((message) => {
+                if (message.kind === 'link') {
+                  return (
+                    <div key={`${cycle}-${message.id}`} className={`${styles.row} ${styles.right}`}>
+                      <div className={styles.stack}>
+                        <LinkPreview />
                       </div>
+                      <Avatar name={message.sender} color={message.color} />
                     </div>
-                    <time className={styles.time}>{bubble.time} · Delivered</time>
+                  );
+                }
+
+                return (
+                  <div
+                    key={`${cycle}-${message.id}`}
+                    className={`${styles.row} ${message.side === 'right' ? styles.right : styles.left}`}
+                  >
+                    {message.side === 'left' && (
+                      <Avatar name={message.sender} color={message.color} />
+                    )}
+                    <p
+                      className={`${styles.bubble} ${
+                        message.side === 'right' ? styles.outgoing : styles.incoming
+                      }`}
+                    >
+                      {message.text}
+                    </p>
+                    {message.side === 'right' && (
+                      <Avatar name={message.sender} color={message.color} />
+                    )}
                   </div>
-                </div>
-              );
-            }
+                );
+              })}
+            </div>
 
-            return (
-              <div
-                key={`${index}-msg-${i}`}
-                className={`${styles.row} ${bubble.from === 'me' ? styles.me : styles.them}`}
-                data-enter={active}
-              >
-                <div className={styles.stack}>
-                  <span className={styles.name}>{bubble.name}</span>
-                  <p className={`${styles.bubble} ${bubble.from === 'me' ? styles.blue : styles.gray}`}>
-                    {bubble.text}
-                  </p>
-                  <time className={styles.time}>{bubble.time}</time>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className={styles.composer} aria-hidden="true">
-          <span className={styles.plus}>+</span>
-          <div className={styles.composerField}>
-            <Sparkles size={12} />
-            iMessage · invite link ready
+            <div className={styles.composer} aria-hidden="true">
+              <span className={styles.plus}>+</span>
+              <span className={styles.inputFake}>iMessage</span>
+            </div>
           </div>
-          <span className={styles.send}>↑</span>
         </div>
       </div>
-
-      <footer className={styles.footer}>
-        <div className={styles.progress} aria-label={`Scene ${index + 1} of ${SCENES.length}`}>
-          {SCENES.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={`Show scene ${i + 1}`}
-              aria-current={i === index ? 'step' : undefined}
-              onClick={() => navigate(i)}
-              className={i === index ? styles.current : ''}
-            >
-              <span />
-            </button>
-          ))}
-        </div>
-        <div className={styles.controls}>
-          <button type="button" onClick={() => navigate(0)} aria-label="Replay conversation">
-            <RotateCcw size={15} />
-          </button>
-          <button type="button" onClick={() => navigate(index - 1)} aria-label="Previous scene">
-            <ArrowLeft size={15} />
-          </button>
-          {!reduced && (
-            <button
-              type="button"
-              onClick={() => setPlaying((p) => !p)}
-              aria-label={playing ? 'Pause conversation' : 'Play conversation'}
-            >
-              {playing ? <Pause size={14} /> : <Play size={14} />}
-              {playing ? 'Pause' : 'Play'}
-            </button>
-          )}
-          <button type="button" onClick={() => navigate(index + 1)} aria-label="Next scene">
-            <ArrowRight size={15} />
-          </button>
-        </div>
-      </footer>
     </section>
   );
 }
