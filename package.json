@@ -24,6 +24,10 @@
     "test:rules": "npm run test:rules -w @inviteo/web",
     "emulators": "firebase emulators:start --only auth,firestore,storage --project demo-inviteo --import=./firebase/emulator-data --export-on-exit=./firebase/emulator-data",
     "emulators:exec": "firebase emulators:exec --only auth,firestore,storage --project demo-inviteo",
+    "firebase": "firebase",
+    "firebase:login": "firebase login",
+    "firebase:login:ci": "firebase login:ci",
+    "firebase:use": "firebase use",
     "seed": "node --import tsx ./firebase/emulator-seed/seed.ts",
     "format": "prettier --check .",
     "format:write": "prettier --write ."
