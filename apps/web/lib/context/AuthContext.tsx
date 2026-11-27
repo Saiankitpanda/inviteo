@@ -23,7 +23,7 @@ interface AuthContextType {
   googleAuthError: string | null;
   clearGoogleAuthError: () => void;
   isGoogleSignedIn: boolean;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: (opts?: { forceRedirect?: boolean }) => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signInWithPhone: (phone: string) => Promise<void>;
@@ -243,7 +243,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => unsubscribe();
   }, []);
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = async (opts?: { forceRedirect?: boolean }) => {
     setGoogleAuthError(null);
     const provider = makeLoginGoogleProvider();
 
@@ -258,9 +258,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // On Vercel, full-page redirect via firebaseapp.com often loses the session
     // (third-party storage). Popup keeps auth on this origin when COOP allows it.
-    // Fall back to redirect only when the popup is blocked / unsupported.
+    // Fall back to redirect when popup is blocked, on iOS/in-app, or when the
+    // caller requests redirect (e.g. auto-start after a navigation loses gesture).
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
     const preferRedirect =
+      Boolean(opts?.forceRedirect) ||
       /iPhone|iPad|iPod/i.test(ua) ||
       /FBAN|FBAV|Instagram|Line\//i.test(ua) ||
       /Android.+wv\)/i.test(ua);

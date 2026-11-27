@@ -70,13 +70,13 @@ function LoginInner() {
     router.replace(returnTo);
   };
 
-  const handleGoogle = async () => {
+  const handleGoogle = async (opts?: { forceRedirect?: boolean }) => {
     setError(null);
     clearGoogleAuthError();
     setGoogleLoading(true);
     setShowMore(false);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle(opts);
       // Popup path resolves here with a live session; redirect path navigates away.
       setGoogleLoading(false);
     } catch (err: any) {
@@ -105,11 +105,12 @@ function LoginInner() {
     }
   }, [nextParam]);
 
-  // Home "Sign In" (?google=1) starts the same Google flow automatically.
+  // Home "Sign In" (?google=1) starts Google automatically via redirect
+  // (popup would be blocked after a navigation loses the user gesture).
   useEffect(() => {
     if (!googleEntry || googleAutoStarted || authLoading || user || googleRedirectPending) return;
     setGoogleAutoStarted(true);
-    void handleGoogle();
+    void handleGoogle({ forceRedirect: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [googleEntry, googleAutoStarted, authLoading, user, googleRedirectPending]);
 
