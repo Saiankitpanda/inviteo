@@ -22,17 +22,23 @@
     linear-gradient(135deg, #0000 18.75%, #f3f3f3 0 31.25%, #0000 0),
     repeating-linear-gradient(45deg, #f3f3f3 -6.25% 6.25%, #ffffff 0 18.75%);
   background-size: 60px 60px;
-  background-position: 0 0, 0 0;
+  background-position:
+    0 0,
+    0 0;
   background-color: #ffffff;
   box-shadow: 0 22px 25px -10px rgba(142, 142, 142, 0.38);
   transform: rotateY(-9deg) rotateX(5deg);
-  transition: transform 0.5s ease-in-out, background-position 0.5s ease-in-out;
+  transition:
+    transform 0.5s ease-in-out,
+    background-position 0.5s ease-in-out;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .previewCard:hover {
     transform: rotate3d(0.5, 1, 0, 30deg);
-    background-position: -100px 100px, -100px 100px;
+    background-position:
+      -100px 100px,
+      -100px 100px;
   }
 }
 
@@ -97,7 +103,7 @@
 }
 
 .previewAction:focus-visible {
-  outline: 3px solid #ffffff;
+  outline: 3px solid var(--event-card-fg, #ffffff);
   outline-offset: 2px;
 }
 
@@ -112,8 +118,8 @@
   place-content: center;
   text-align: center;
   background: #ffffff;
-  color: var(--event-card-bg, #176582);
-  border: 1px solid var(--event-card-bg, #07b9ff);
+  color: var(--event-card-badge, var(--event-card-bg, #176582));
+  border: 1px solid var(--event-card-badge-border, var(--event-card-bg, #151515));
   transform: translateZ(40px);
   box-shadow: 0 12px 10px -7px rgba(100, 100, 111, 0.35);
 }
@@ -176,6 +182,11 @@
   min-height: 44px;
 }
 @media (max-width: 480px) {
-  .featureShell { max-width: 240px; padding: 14px; }
-  .featureCard .previewContent { min-height: 0; }
+  .featureShell {
+    max-width: 240px;
+    padding: 14px;
+  }
+  .featureCard .previewContent {
+    min-height: 0;
+  }
 }

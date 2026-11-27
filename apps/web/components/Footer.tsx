@@ -1,21 +1,27 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Globe, Moon, Sun } from 'lucide-react';
 
 export const Footer: React.FC = () => {
-  const { locale, setLocale, appearance, setAppearance, theme, setTheme } = useAppTheme();
+  const { locale, setLocale, appearance, setAppearance } = useAppTheme();
+  const [systemDark, setSystemDark] = useState(false);
 
-  const cycleTheme = () => {
-    const themes: Array<'amethyst' | 'emerald' | 'sapphire' | 'ruby'> = [
-      'amethyst',
-      'emerald',
-      'sapphire',
-      'ruby',
-    ];
-    setTheme(themes[(themes.indexOf(theme) + 1) % themes.length]);
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => setSystemDark(media.matches);
+    apply();
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, []);
+
+  const isAfterHours = appearance === 'dark' || (appearance === 'system' && systemDark);
+  const modeLabel = isAfterHours ? 'After Hours' : 'Day';
+
+  const toggleMode = () => {
+    setAppearance(isAfterHours ? 'light' : 'dark');
   };
 
   const legalLinks = [
@@ -33,7 +39,9 @@ export const Footer: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_auto] items-center gap-4 lg:gap-6">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 justify-center lg:justify-start">
-            <span className="font-serif font-bold text-sm text-foreground leading-none">inviteo</span>
+            <span className="font-serif font-bold text-sm text-foreground leading-none">
+              inviteo
+            </span>
             <span className="leading-none">— Bring people together.</span>
           </div>
 
@@ -55,30 +63,22 @@ export const Footer: React.FC = () => {
           <div className="flex items-center justify-center lg:justify-end gap-2">
             <button
               type="button"
-              onClick={cycleTheme}
-              title={`Color Theme: ${theme}`}
-              className="h-9 px-2.5 rounded-xl border border-border bg-surface/60 flex items-center gap-1.5 text-xs font-medium text-foreground hover:border-primary/50 transition-colors"
+              onClick={toggleMode}
+              title={`Colour mode: ${modeLabel}`}
+              aria-pressed={isAfterHours}
+              className="h-9 px-2.5 rounded-xl border border-border bg-surface flex items-center gap-1.5 text-xs font-medium text-foreground hover:border-foreground transition-colors"
             >
               <span
-                className="w-3.5 h-3.5 rounded-full shrink-0"
-                style={{
-                  backgroundColor:
-                    theme === 'amethyst'
-                      ? '#6d28d9'
-                      : theme === 'emerald'
-                        ? '#059669'
-                        : theme === 'sapphire'
-                          ? '#2563eb'
-                          : '#e11d48',
-                }}
+                className="w-3.5 h-3.5 rounded-full shrink-0 border border-ink"
+                style={{ backgroundColor: isAfterHours ? '#FF3D9A' : '#D7FF00' }}
               />
-              <span className="capitalize">{theme}</span>
+              <span>{modeLabel}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setLocale(locale === 'en' ? 'hi' : 'en')}
-              className="h-9 px-2.5 rounded-xl border border-border bg-surface/60 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors flex items-center gap-1"
+              className="h-9 px-2.5 rounded-xl border border-border bg-surface text-xs font-semibold text-foreground hover:border-foreground transition-colors flex items-center gap-1"
               title="Switch Language (English / हिन्दी)"
             >
               <Globe className="w-3.5 h-3.5" />
@@ -88,10 +88,14 @@ export const Footer: React.FC = () => {
             <button
               type="button"
               onClick={() => setAppearance(appearance === 'dark' ? 'light' : 'dark')}
-              className="h-9 px-2.5 rounded-xl border border-border bg-surface/60 text-foreground hover:border-primary/50 transition-colors flex items-center gap-1"
+              className="h-9 px-2.5 rounded-xl border border-border bg-surface text-foreground hover:border-foreground transition-colors flex items-center gap-1"
               title="Toggle Light / Dark mode"
             >
-              {appearance === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              {appearance === 'dark' ? (
+                <Sun className="w-3.5 h-3.5" />
+              ) : (
+                <Moon className="w-3.5 h-3.5" />
+              )}
               <span className="capitalize">{appearance === 'dark' ? 'Dark' : 'Light'}</span>
             </button>
           </div>

@@ -32,7 +32,7 @@ export function EventPreview3D({
   startAt,
   href,
   actionLabel = 'Open Event',
-  accentColor = '#6d28d9',
+  accentColor = '#151515',
   textColor = '#ffffff',
   hostName,
   metaText,
@@ -43,16 +43,15 @@ export function EventPreview3D({
   selected,
 }: EventPreview3DProps) {
   const isFeature = featureStep !== undefined;
+  const inkText = textColor.replace(/\s/g, '').toLowerCase() === '#151515';
   const parsed = startAt ? new Date(startAt) : null;
   const month =
     parsed && !isNaN(parsed.getTime())
       ? parsed.toLocaleString(undefined, { month: 'short' })
       : 'TBA';
-  const day =
-    parsed && !isNaN(parsed.getTime()) ? String(parsed.getDate()) : '--';
+  const day = parsed && !isNaN(parsed.getTime()) ? String(parsed.getDate()) : '--';
   const cornerTop = badgeTop ?? (isFeature ? 'STEP' : month);
-  const cornerBottom =
-    badgeBottom ?? (isFeature ? String(featureStep).padStart(2, '0') : day);
+  const cornerBottom = badgeBottom ?? (isFeature ? String(featureStep).padStart(2, '0') : day);
 
   return (
     <div
@@ -61,17 +60,24 @@ export function EventPreview3D({
         {
           '--event-card-bg': accentColor,
           '--event-card-fg': textColor,
+          ...(inkText
+            ? { '--event-card-badge': '#151515', '--event-card-badge-border': '#151515' }
+            : {}),
         } as React.CSSProperties
       }
     >
-      <div className={isFeature ? `${styles.previewCard} ${styles.featureCard}` : styles.previewCard}>
+      <div
+        className={isFeature ? `${styles.previewCard} ${styles.featureCard}` : styles.previewCard}
+      >
         <div className={styles.previewDate} aria-hidden="true">
           <span className={styles.month}>{cornerTop}</span>
           <span className={styles.day}>{cornerBottom}</span>
         </div>
         <div className={styles.previewContent}>
           {isFeature ? (
-            <h3 className={styles.previewTitle}>{featureStep}. {title}</h3>
+            <h3 className={styles.previewTitle}>
+              {featureStep}. {title}
+            </h3>
           ) : (
             <span className={styles.previewTitle}>{title || 'Untitled Event'}</span>
           )}
@@ -90,7 +96,11 @@ export function EventPreview3D({
               {actionLabel}
             </button>
           ) : (
-            <Link href={href} className={styles.previewAction} aria-label={`${actionLabel}: ${title}`}>
+            <Link
+              href={href}
+              className={styles.previewAction}
+              aria-label={`${actionLabel}: ${title}`}
+            >
               {actionLabel}
             </Link>
           )}

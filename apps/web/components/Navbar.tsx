@@ -22,7 +22,7 @@ export const Navbar: React.FC = () => {
         .then((d) => {
           if (d.success) setNotifications(d.notifications);
         })
-        .catch(() => { });
+        .catch(() => {});
     };
     load();
     const id = setInterval(load, 30000);
@@ -38,14 +38,14 @@ export const Navbar: React.FC = () => {
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 w-full backdrop-blur-xl bg-canvas/80 border-b border-border transition-colors">
+    <header className="sticky top-0 z-50 w-full bg-canvas border-b border-border transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand Logo (Cleanly aligned, zero overlap) */}
         <Link href="/" className="flex items-center gap-3 group shrink-0">
           <img
             src="/assets/brand/icon.svg"
             alt="inviteo"
-            className="w-9 h-9 rounded-xl shadow-sm group-hover:scale-105 transition-transform shrink-0"
+            className="w-9 h-9 rounded-xl group-hover:scale-105 transition-transform shrink-0"
           />
           <div className="flex flex-col leading-none">
             <span className="text-xl font-bold tracking-tight text-foreground font-serif">
@@ -61,9 +61,9 @@ export const Navbar: React.FC = () => {
         <div className="flex items-center gap-2 sm:gap-3">
           <Link
             href="/app"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border text-xs font-semibold text-foreground hover:border-primary/50 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border text-xs font-semibold text-foreground hover:border-foreground transition-colors"
           >
-            <CalendarDays className="w-3.5 h-3.5 text-primary" />
+            <CalendarDays className="w-3.5 h-3.5" />
             <span>My Events</span>
           </Link>
           {user ? (
@@ -71,7 +71,7 @@ export const Navbar: React.FC = () => {
               <div className="relative" ref={notifRef}>
                 <button
                   onClick={() => setNotifOpen((o) => !o)}
-                  className="p-2 rounded-lg border border-border text-muted hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5 transition-colors relative"
+                  className="p-2 rounded-lg border border-border text-muted hover:text-foreground hover:bg-surface transition-colors relative"
                   title={dict.nav.notifications}
                 >
                   <Bell className="w-4 h-4" />
@@ -80,7 +80,7 @@ export const Navbar: React.FC = () => {
                   )}
                 </button>
                 {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 max-h-96 overflow-y-auto rounded-2xl border border-border bg-surface shadow-2xl p-2 z-50">
+                  <div className="absolute right-0 mt-2 w-80 max-h-96 overflow-y-auto rounded-2xl border border-border bg-surface p-2 z-50">
                     <p className="px-3 py-2 text-xs font-bold text-foreground uppercase tracking-wider">
                       {dict.nav.notifications}
                     </p>
@@ -92,9 +92,11 @@ export const Navbar: React.FC = () => {
                           key={n.id}
                           href={`/app/events/${n.eventId}`}
                           onClick={() => setNotifOpen(false)}
-                          className="block px-3 py-2.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                          className="block px-3 py-2.5 rounded-xl hover:bg-canvas transition-colors"
                         >
-                          <p className="text-xs font-semibold text-foreground leading-snug">{n.text}</p>
+                          <p className="text-xs font-semibold text-foreground leading-snug">
+                            {n.text}
+                          </p>
                           <p className="text-[10px] text-muted mt-0.5 truncate">{n.eventTitle}</p>
                         </Link>
                       ))
