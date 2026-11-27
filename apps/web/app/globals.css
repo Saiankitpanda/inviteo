@@ -4,8 +4,12 @@
 
 @import '../../../packages/tokens/theme.css';
 
-body {
+html {
   background-color: var(--canvas);
+}
+
+body {
+  background-color: transparent;
   color: var(--text);
   min-height: 100vh;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";

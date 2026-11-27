@@ -13,5 +13,6 @@
 | `apps/web/public/assets/brand/v2/inviteo-monochrome.svg` | Mono mark | Brand | Derived from icon | Additive |
 | `apps/web/public/assets/covers/*.svg` | Event covers | Occasions | Existing | Untouched |
 | `apps/web/public/assets/media/group-chat-demo.mp4` | Landing product demo video | Product | Provided chat animation | Served at `/assets/media/group-chat-demo.mp4` |
+| `apps/web/public/assets/previews/*.png` | Carousel invitation posters | Product | Generated local previews | Used by FlexCarousel + CircularCarousel |
 
-Landing product demo uses `/assets/media/group-chat-demo.mp4` (no CSS chat mockup).
+Landing uses React Bits `FlexCarousel` + `CircularCarousel` with local preview posters (no CSS chat mockup).

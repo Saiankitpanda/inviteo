@@ -4,16 +4,20 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
-import { EventPreview3D } from '@/components/events/EventPreview3D';
 import {
   InvitationPreviewDialog,
   type InvitationPreviewData,
 } from '@/components/events/InvitationPreviewDialog';
 import { ProductDemoVideo } from '@/components/ProductDemoVideo';
 import { ProductReassurance } from '@/components/ProductReassurance';
+import {
+  InviteRingCarousel3D,
+  type InviteCarouselItem,
+} from '@/components/events/InviteRingCarousel3D';
+import { InviteFlexRow3D } from '@/components/events/InviteFlexRow3D';
 import { ArrowRight } from 'lucide-react';
 
-const THEME_INVITES: InvitationPreviewData[] = [
+const INVITE_CARDS: InviteCarouselItem[] = [
   {
     title: 'Birthday Soirée',
     description: 'Confetti, music & cake.',
@@ -21,6 +25,8 @@ const THEME_INVITES: InvitationPreviewData[] = [
     accentColor: '#6240b4',
     href: '/sample?theme=birthday',
     actionLabel: 'Preview',
+    subtitle: 'Celebration',
+    hostName: 'Meera',
   },
   {
     title: 'Sangeet & Wedding',
@@ -29,6 +35,7 @@ const THEME_INVITES: InvitationPreviewData[] = [
     accentColor: '#9a6b2f',
     href: '/sample?theme=wedding',
     actionLabel: 'Preview',
+    subtitle: 'Cultural',
   },
   {
     title: 'Candlelit Dinner',
@@ -37,6 +44,7 @@ const THEME_INVITES: InvitationPreviewData[] = [
     accentColor: '#63725b',
     href: '/sample?theme=candlelit',
     actionLabel: 'Preview',
+    subtitle: 'Editorial',
   },
   {
     title: 'Neon House Party',
@@ -45,6 +53,43 @@ const THEME_INVITES: InvitationPreviewData[] = [
     accentColor: '#69466d',
     href: '/sample?theme=midnight-disco',
     actionLabel: 'Preview',
+    subtitle: 'Nightlife',
+  },
+  {
+    title: 'Studio Meetup',
+    description: 'Community gathering.',
+    startAt: '2026-12-10T18:00:00Z',
+    accentColor: '#2563eb',
+    href: '/sample?theme=meetup',
+    actionLabel: 'Preview',
+    subtitle: 'Minimal',
+  },
+  {
+    title: 'Festival Gala',
+    description: 'Lights, music & color.',
+    startAt: '2026-12-18T19:00:00Z',
+    accentColor: '#ca8a04',
+    href: '/sample?theme=festival',
+    actionLabel: 'Preview',
+    subtitle: 'Cultural',
+  },
+  {
+    title: 'Graduation',
+    description: 'Celebrate the milestone.',
+    startAt: '2026-12-22T17:00:00Z',
+    accentColor: '#059669',
+    href: '/sample?theme=graduation',
+    actionLabel: 'Preview',
+    subtitle: 'Milestone',
+  },
+  {
+    title: 'Group Getaway',
+    description: 'Pack light, bring stories.',
+    startAt: '2027-01-05T09:00:00Z',
+    accentColor: '#0ea5e9',
+    href: '/sample?theme=trip',
+    actionLabel: 'Preview',
+    subtitle: 'Travel',
   },
 ];
 
@@ -57,6 +102,10 @@ const STEP_TONES = [
 export default function HomePage() {
   const router = useRouter();
   const [preview, setPreview] = useState<InvitationPreviewData | null>(null);
+
+  const openCard = (item: InviteCarouselItem) => {
+    setPreview(item);
+  };
 
   return (
     <div className="relative py-6 sm:py-10 space-y-16 sm:space-y-24">
@@ -101,29 +150,56 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Templates */}
+      {/* 3D circular invite ring */}
+      <section
+        id="preview-3d"
+        className="max-w-[1120px] mx-auto px-4 sm:px-6 scroll-mt-24 space-y-5"
+        aria-labelledby="preview-3d-heading"
+      >
+        <div className="text-left space-y-2 max-w-2xl">
+          <h2
+            id="preview-3d-heading"
+            className="text-[clamp(1.5rem,3vw,2.25rem)] font-serif font-bold text-foreground"
+          >
+            Spin through dimensional invites
+          </h2>
+          <p className="text-sm sm:text-base text-muted">
+            Drag the ring of real 3D invitations — tap one to enlarge the same card guests receive.
+          </p>
+        </div>
+        <div className="rounded-3xl bg-[color-mix(in_oklab,var(--primary)_12%,var(--surface-2))] overflow-hidden">
+          <div className="relative w-full h-[460px] sm:h-[560px]">
+            <InviteRingCarousel3D
+              items={INVITE_CARDS}
+              onSelect={(_index, item) => openCard(item)}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* 3D flex template row */}
       <section
         id="templates"
-        className="max-w-[1120px] mx-auto px-4 sm:px-6 space-y-6 scroll-mt-24"
+        className="max-w-[1120px] mx-auto px-4 sm:px-6 space-y-5 scroll-mt-24"
+        aria-labelledby="templates-heading"
       >
-        <div className="rounded-3xl bg-[color-mix(in_oklab,var(--primary)_10%,var(--surface-2))] p-6 sm:p-8 space-y-6 text-left">
-          <div className="space-y-2 max-w-2xl">
-            <h2 className="text-[clamp(1.5rem,3vw,2.25rem)] font-serif font-bold text-foreground">
-              Templates for every occasion
-            </h2>
-            <p className="text-sm sm:text-base text-muted">
-              Tap a card to enlarge the same invitation you’ll share with guests.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-5 justify-items-start">
-            {THEME_INVITES.map((item) => (
-              <EventPreview3D
-                key={item.title}
-                {...item}
-                enlargeable
-                onEnlarge={() => setPreview(item)}
-              />
-            ))}
+        <div className="text-left space-y-2 max-w-2xl">
+          <h2
+            id="templates-heading"
+            className="text-[clamp(1.5rem,3vw,2.25rem)] font-serif font-bold text-foreground"
+          >
+            Templates for every occasion
+          </h2>
+          <p className="text-sm sm:text-base text-muted">
+            Swipe the dimensional row — each card is the live 3D invite preview.
+          </p>
+        </div>
+        <div className="rounded-3xl bg-[color-mix(in_oklab,var(--primary)_10%,var(--surface-2))] overflow-hidden">
+          <div className="relative w-full h-[460px] sm:h-[560px]">
+            <InviteFlexRow3D
+              items={INVITE_CARDS}
+              onSelect={(_index, item) => openCard(item)}
+            />
           </div>
         </div>
       </section>
