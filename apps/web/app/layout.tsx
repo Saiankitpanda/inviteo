@@ -11,9 +11,34 @@ const googleSiteVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
 
 export const metadata: Metadata = {
   title: 'inviteo — Bring people together.',
-  description: 'Premium event invitations, RSVP management, and collaborative spaces.',
+  description: 'Create beautiful event invitations, manage RSVPs, and collaborate with guests. Perfect for weddings, birthdays, parties, and all celebrations.',
+  keywords: ['event invitation', 'RSVP', 'event management', 'party invitation', 'wedding invitation', 'birthday invitation', 'event planning', 'guest management'],
+  authors: [{ name: 'inviteo' }],
+  creator: 'inviteo',
+  publisher: 'inviteo',
   icons: {
     icon: '/assets/brand/favicon.svg',
+  },
+  openGraph: {
+    title: 'inviteo — Bring people together',
+    description: 'Create beautiful event invitations, manage RSVPs, and collaborate with guests',
+    url: 'https://www.inviteo.me',
+    siteName: 'inviteo',
+    locale: 'en_US',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'inviteo — Bring people together',
+    description: 'Create beautiful event invitations, manage RSVPs, and collaborate with guests',
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+    },
   },
   ...(googleSiteVerification
     ? { verification: { google: googleSiteVerification } }
