@@ -7,6 +7,24 @@
   position: relative;
 }
 
+.embedded {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 400px;
+}
+
+@media (min-width: 1024px) {
+  .embedded {
+    margin-right: 0;
+    margin-left: auto;
+  }
+
+  .embedded .header {
+    display: none;
+  }
+}
+
 .header {
   display: flex;
   flex-direction: column;

@@ -10,24 +10,24 @@ import { Sparkles, ArrowRight } from 'lucide-react';
 export default function HomePage() {
   return (
     <div className="relative py-6 sm:py-10">
-      {/* Hero Section */}
-      <section className="band-paper pt-4 sm:pt-8 pb-16 sm:pb-24">
-        <div className="text-center max-w-4xl mx-auto space-y-6">
+      {/* Hero: copy on the left, phone on the right, on the page background */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center pt-6 sm:pt-10 pb-16 sm:pb-24">
+        <div className="max-w-xl space-y-6 text-left">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-ink bg-primary text-xs text-ink font-medium">
             <Sparkles className="w-3.5 h-3.5" />
             <span>The next generation of digital event invitations</span>
           </div>
 
-          <h1 className="text-4xl sm:text-7xl font-serif font-bold text-foreground tracking-tight leading-[1.1]">
+          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-serif font-bold text-foreground tracking-tight leading-[1.05]">
             Life happens together.
           </h1>
 
-          <p className="text-base sm:text-xl text-muted max-w-2xl mx-auto font-light leading-relaxed">
+          <p className="text-base sm:text-xl text-muted max-w-lg font-light leading-relaxed">
             Create breathtaking invitations, track RSVPs seamlessly, and collaborate with your
             guests before, during, and after your celebration.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-start gap-4 pt-2">
             <Link href="/app/events/new" className="w-full sm:w-auto">
               <Button variant="primary" size="lg" className="w-full sm:w-auto min-h-[44px]">
                 Create an Invitation
@@ -35,7 +35,15 @@ export default function HomePage() {
               </Button>
             </Link>
             <Link href="/sample" className="w-full sm:w-auto">
-              <Button variant="secondary" size="lg" className="w-full sm:w-auto min-h-[44px]">
+              <Button
+                variant="secondary"
+                size="lg"
+                className="w-full sm:w-auto min-h-[44px]"
+                style={{
+                  ['--btn-fill' as string]: 'var(--white)',
+                  ['--btn-text' as string]: 'var(--ink)',
+                }}
+              >
                 Open Sample Event
               </Button>
             </Link>
@@ -44,12 +52,9 @@ export default function HomePage() {
             Takes about 30 seconds · Preview, then share anywhere
           </p>
         </div>
-      </section>
 
-      {/* Looping Illustrative Demonstration */}
-      <div className="pb-10 sm:pb-14">
-        <HomeDemoAnimation />
-      </div>
+        <HomeDemoAnimation embedded />
+      </section>
 
       {/* Featured Templates Showcase */}
       <section className="band-ink pt-6 sm:pt-10 pb-10 sm:pb-14">

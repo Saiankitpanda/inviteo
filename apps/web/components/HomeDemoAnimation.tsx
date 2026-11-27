@@ -22,9 +22,30 @@ const SCENES: Scene[] = [
     label: 'Friday plans',
     status: 'Meera shared the invite',
     bubbles: [
-      { kind: 'text', side: 'left', sender: 'Riya', color: '#f0cdbd', text: "what's happening friday???", delay: 0 },
-      { kind: 'text', side: 'left', sender: 'Kabir', color: '#cbdcc9', text: 'nothing yet lol', delay: 0.55 },
-      { kind: 'text', side: 'right', sender: 'Meera', color: '#e2d1f3', text: 'party @ mine?', delay: 1.1 },
+      {
+        kind: 'text',
+        side: 'left',
+        sender: 'Riya',
+        color: '#f0cdbd',
+        text: "what's happening friday???",
+        delay: 0,
+      },
+      {
+        kind: 'text',
+        side: 'left',
+        sender: 'Kabir',
+        color: '#cbdcc9',
+        text: 'nothing yet lol',
+        delay: 0.55,
+      },
+      {
+        kind: 'text',
+        side: 'right',
+        sender: 'Meera',
+        color: '#e2d1f3',
+        text: 'party @ mine?',
+        delay: 1.1,
+      },
       { kind: 'link', side: 'right', sender: 'Meera', color: '#e2d1f3', delay: 1.65 },
       { kind: 'typing', side: 'left', sender: 'Riya', color: '#f0cdbd', delay: 2.35 },
     ],
@@ -33,22 +54,78 @@ const SCENES: Scene[] = [
     label: 'Everyone RSVPs',
     status: '4/4 friends signed up · Going',
     bubbles: [
-      { kind: 'text', side: 'left', sender: 'Kabir', color: '#cbdcc9', text: 'signed up! +1 for me 🎸', delay: 0 },
-      { kind: 'text', side: 'left', sender: 'Riya', color: '#f0cdbd', text: "i'm in too! added my veggie note", delay: 0.55 },
-      { kind: 'text', side: 'right', sender: 'Arjun', color: '#e8d9af', text: "just RSVP'd Going 🥂", delay: 1.1 },
+      {
+        kind: 'text',
+        side: 'left',
+        sender: 'Kabir',
+        color: '#cbdcc9',
+        text: 'signed up! +1 for me 🎸',
+        delay: 0,
+      },
+      {
+        kind: 'text',
+        side: 'left',
+        sender: 'Riya',
+        color: '#f0cdbd',
+        text: "i'm in too! added my veggie note",
+        delay: 0.55,
+      },
+      {
+        kind: 'text',
+        side: 'right',
+        sender: 'Arjun',
+        color: '#e8d9af',
+        text: "just RSVP'd Going 🥂",
+        delay: 1.1,
+      },
       { kind: 'link', side: 'right', sender: 'Meera', color: '#e2d1f3', delay: 1.65 },
-      { kind: 'text', side: 'left', sender: 'Riya', color: '#f0cdbd', text: 'see you saturday!!', delay: 2.25 },
+      {
+        kind: 'text',
+        side: 'left',
+        sender: 'Riya',
+        color: '#f0cdbd',
+        text: 'see you saturday!!',
+        delay: 2.25,
+      },
     ],
   },
   {
     label: 'Reminders land',
     status: 'Email · Web · Calendar synced',
     bubbles: [
-      { kind: 'text', side: 'right', sender: 'Meera', color: '#e2d1f3', text: '📣 Reminder: doors at 7:30 — ring buzzer #12', delay: 0 },
+      {
+        kind: 'text',
+        side: 'right',
+        sender: 'Meera',
+        color: '#e2d1f3',
+        text: '📣 Reminder: doors at 7:30 — ring buzzer #12',
+        delay: 0,
+      },
       { kind: 'link', side: 'right', sender: 'Meera', color: '#e2d1f3', delay: 0.7 },
-      { kind: 'text', side: 'left', sender: 'Arjun', color: '#e8d9af', text: 'added to Google Calendar ✓', delay: 1.35 },
-      { kind: 'text', side: 'left', sender: 'Kabir', color: '#cbdcc9', text: 'got the email + web ping too', delay: 1.9 },
-      { kind: 'text', side: 'left', sender: 'Riya', color: '#f0cdbd', text: 'perfect — on my way 🫶', delay: 2.45 },
+      {
+        kind: 'text',
+        side: 'left',
+        sender: 'Arjun',
+        color: '#e8d9af',
+        text: 'added to Google Calendar ✓',
+        delay: 1.35,
+      },
+      {
+        kind: 'text',
+        side: 'left',
+        sender: 'Kabir',
+        color: '#cbdcc9',
+        text: 'got the email + web ping too',
+        delay: 1.9,
+      },
+      {
+        kind: 'text',
+        side: 'left',
+        sender: 'Riya',
+        color: '#f0cdbd',
+        text: 'perfect — on my way 🫶',
+        delay: 2.45,
+      },
     ],
   },
 ];
@@ -81,7 +158,7 @@ function LinkPreview() {
   );
 }
 
-export function HomeDemoAnimation() {
+export function HomeDemoAnimation({ embedded = false }: { embedded?: boolean }) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [visible, setVisible] = useState(false);
@@ -114,7 +191,7 @@ export function HomeDemoAnimation() {
       ([entry]) => {
         setVisible(Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.25));
       },
-      { threshold: [0, 0.25] }
+      { threshold: [0, 0.25] },
     );
     observer.observe(sectionRef.current);
     return () => observer.disconnect();
@@ -152,7 +229,7 @@ export function HomeDemoAnimation() {
   return (
     <section
       ref={sectionRef}
-      className={styles.section}
+      className={embedded ? `${styles.section} ${styles.embedded}` : styles.section}
       aria-label="Illustrative Inviteo iMessage conversation"
       data-running={active}
     >
