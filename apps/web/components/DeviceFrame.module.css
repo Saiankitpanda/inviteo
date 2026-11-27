@@ -1,0 +1,60 @@
+.frame {
+  --frame-w: 280px;
+  position: relative;
+  width: var(--frame-w);
+  max-width: 100%;
+  aspect-ratio: 9 / 19.5;
+  border-radius: 36px;
+  padding: 4px;
+  background: linear-gradient(160deg, #3a3a3c 0%, #1c1c1e 55%, #0a0a0a 100%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.18) inset,
+    0 28px 48px -28px rgba(15, 23, 42, 0.55);
+}
+
+.bezel {
+  position: absolute;
+  inset: 4px;
+  border-radius: 32px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.sensor {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: 72px;
+  height: 8px;
+  border-radius: 99px;
+  background: #0a0a0a;
+  transform: translateX(-50%);
+  opacity: 0.85;
+}
+
+.sideBtn {
+  position: absolute;
+  right: -3px;
+  top: 96px;
+  width: 3px;
+  height: 36px;
+  border-radius: 2px;
+  background: #2c2c2e;
+}
+
+.screen {
+  position: absolute;
+  inset: 8px;
+  border-radius: 28px;
+  overflow: hidden;
+  background: #f7f7f8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  .frame {
+    --frame-w: 240px;
+  }
+}

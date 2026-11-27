@@ -69,3 +69,15 @@
 - Login: Google signup primary; clearer auth errors; popup→redirect fallback.
 - Google signup requests Drive scope and auto-creates a shared photo folder (`defaultDriveAlbumUrl` on user profile).
 - Create event prefills Drive album from that profile default.
+
+## 3D invitation click-to-enlarge — 2026-11-27
+- Preserved original `EventPreview3D` artwork/layers; added `InvitationPreviewDialog` for immersive enlarge.
+- Wired on homepage hero, theme gallery, and `HomeDemoAnimation` chat invite (same 3D card).
+- A11y: Escape, focus restore, scroll lock, keyboard activate, reduced-motion; closing preview does not restart the conversation.
+
+## Inviteo V2 P0 landing pass — 2026-11-27
+- Branch: `feat/inviteo-v2-refinement` (no production deploy).
+- Tokens V2 in `packages/tokens/theme.css`; Navbar/hero copy per contract; GlassDock app-only.
+- `DeviceFrame`, `ProductReassurance`, HomeDemo once-per-mount rewrite with edge art freeze.
+- Traceability: `docs/REQUIREMENT_TRACEABILITY_V2.md`; assets: `docs/ASSET_MANIFEST.md`.
+- Browser: enlarge dialog verified locally at `http://127.0.0.1:3000/`.

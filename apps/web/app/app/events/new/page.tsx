@@ -119,6 +119,10 @@ export default function NewEventPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const prefill = params.get('prefill');
+    if (prefill) {
+      setTitle((current) => current || prefill.slice(0, 80));
+    }
     const tpl = params.get('template');
     if (!tpl) return;
     const matched = getThemeById(tpl);
