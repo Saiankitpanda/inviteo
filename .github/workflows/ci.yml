@@ -25,8 +25,12 @@ jobs:
         run: npm run lint
       - name: Typecheck
         run: npm run typecheck
-      - name: Unit tests
-        run: npm run test:unit
+      - name: Unit and Firebase emulator integration tests
+        env:
+          FIREBASE_USE_EMULATOR: 'true'
+          FIREBASE_PROJECT_ID: demo-inviteo
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: demo-inviteo
+        run: npm run emulators:exec -- "npm run test:unit"
       - name: Build
         run: npm run build
       # Integration/rules/e2e can be enabled once emulator and Playwright browser deps are stable in CI.

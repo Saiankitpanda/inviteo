@@ -75,4 +75,6 @@
 - Responsive grid, reduced-motion support, pause-on-scroll/hover/offscreen, keyboard controls and real sample routes. All conversation content is illustrative.
 - Verification pending: authenticated checkout unavailable for local full-suite commands; GitHub PR CI and Vercel preview checks must pass before production. Real pilot and name-clearance remain release gates.
 
-- First PR CI run #14: npm ci and lint passed (existing warnings); web typecheck passed, domain test fixture typecheck failed because three fixtures omitted required plusOneNames. Added valid fixture names only; rerun required. Vercel preview deployment succeeded. npm audit reported 30 vulnerabilities (20 moderate, 7 high, 3 critical), including an old Next.js version: investigate production dependency exposure and patch before promotion. No production deployment.
+- PR CI run #14: npm ci and lint passed; web typecheck passed; old domain fixtures failed typecheck. Fixed fixtures.
+- PR CI run #15: lint, web/domain typecheck and 21 pure unit tests passed. Five existing integration tests failed because the Firebase emulator was not started. Configure CI to execute the existing unit/integration suite in the demo emulator; do not use production credentials.
+- Both Vercel preview builds succeeded. Production-only npm audit of the unchanged lockfile found 16 findings (8 moderate, 7 high, 1 critical); dependency remediation, full integration/build, actual viewport checks and pilot remain release gates. Production not promoted.
