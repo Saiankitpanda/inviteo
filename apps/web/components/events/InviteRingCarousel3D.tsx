@@ -27,13 +27,10 @@ export function InviteRingCarousel3D({
   className = '',
 }: InviteRingCarousel3DProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const ringRef = useRef<HTMLDivElement>(null);
   const angleRef = useRef(0);
   const velRef = useRef(0);
   const targetRef = useRef<number | null>(null);
   const rafRef = useRef(0);
-  const visibleRef = useRef(true);
-  const wakeRef = useRef<() => void>(() => {});
   const dragRef = useRef<{
     id: number;
     x: number;
@@ -59,7 +56,6 @@ export function InviteRingCarousel3D({
       let target = -i * step;
       target += 360 * Math.round((angleRef.current - target) / 360);
       targetRef.current = target;
-      wakeRef.current();
     },
     [count, step]
   );
@@ -67,14 +63,7 @@ export function InviteRingCarousel3D({
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const update = () => {
-      const saveData = Boolean(
-        (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
-          ?.saveData
-      );
-      const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-      const lowMem = (typeof mem === 'number' && mem <= 4) || (navigator.hardwareConcurrency || 4) <= 4;
-      // Cruise autoplay is expensive on phones — keep interaction-driven motion only.
-      reducedRef.current = mq.matches || saveData || lowMem;
+      reducedRef.current = mq.matches;
     };
     update();
     mq.addEventListener('change', update);
@@ -98,14 +87,11 @@ export function InviteRingCarousel3D({
 
   useEffect(() => {
     let last = performance.now();
+    let visible = true;
 
     const frame = (now: number) => {
       rafRef.current = 0;
-      if (!visibleRef.current || document.hidden) {
-        last = 0;
-        return;
-      }
-      const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+      const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
 
       if (!dragRef.current) {
@@ -127,56 +113,41 @@ export function InviteRingCarousel3D({
         }
       }
 
-      if (ringRef.current) {
-        ringRef.current.style.transform = `rotateY(${angleRef.current}deg)`;
+      const ring = rootRef.current?.querySelector(`.${styles.ring}`) as HTMLElement | null;
+      if (ring) {
+        ring.style.transform = `rotateY(${angleRef.current}deg)`;
       }
 
       const index = ((Math.round(-angleRef.current / step) % count) + count) % count;
       setActive((prev) => (prev === index ? prev : index));
 
       const busy =
-        dragRef.current != null ||
-        targetRef.current != null ||
-        Math.abs(velRef.current) > 0.05 ||
-        (autoplay && !reducedRef.current);
+        visible &&
+        (dragRef.current != null ||
+          targetRef.current != null ||
+          Math.abs(velRef.current) > 0.05 ||
+          (autoplay && !reducedRef.current));
       if (busy) rafRef.current = requestAnimationFrame(frame);
       else last = 0;
     };
 
     const wake = () => {
-      if (!rafRef.current && visibleRef.current && !document.hidden) {
+      if (!rafRef.current) {
         last = performance.now();
         rafRef.current = requestAnimationFrame(frame);
       }
     };
-    wakeRef.current = wake;
 
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        visibleRef.current = entry?.isIntersecting ?? true;
-        if (visibleRef.current) wake();
-        else {
-          cancelAnimationFrame(rafRef.current);
-          rafRef.current = 0;
-        }
-      },
-      { rootMargin: '80px', threshold: 0.05 }
-    );
+    const io = new IntersectionObserver(([entry]) => {
+      visible = entry?.isIntersecting ?? true;
+      if (visible) wake();
+    });
     if (rootRef.current) io.observe(rootRef.current);
-
-    const onVis = () => {
-      if (document.hidden) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = 0;
-      } else wake();
-    };
-    document.addEventListener('visibilitychange', onVis);
     wake();
 
     return () => {
       cancelAnimationFrame(rafRef.current);
       io.disconnect();
-      document.removeEventListener('visibilitychange', onVis);
     };
   }, [autoplay, count, nearest, speed, step]);
 
@@ -209,9 +180,6 @@ export function InviteRingCarousel3D({
     const perPx = 180 / (Math.PI * radius);
     angleRef.current = drag.startAngle + dx * perPx;
     velRef.current = 0;
-    if (ringRef.current) {
-      ringRef.current.style.transform = `rotateY(${angleRef.current}deg)`;
-    }
   };
 
   const endDrag = (e: React.PointerEvent) => {
@@ -221,7 +189,6 @@ export function InviteRingCarousel3D({
     setDragging(false);
     if (drag.moved) {
       targetRef.current = nearest(angleRef.current);
-      wakeRef.current();
     }
   };
 
@@ -258,15 +225,9 @@ export function InviteRingCarousel3D({
       onKeyDown={onKeyDown}
     >
       <div className={styles.stage}>
-        <div ref={ringRef} className={styles.ring}>
+        <div className={styles.ring}>
           {slots.map((index) => {
             const item = items[index];
-            const delta = Math.min(
-              (index - active + count) % count,
-              (active - index + count) % count
-            );
-            // Only hydrate nearby 3D cards — far faces stay cheap colored shells.
-            const live = delta <= 1;
             return (
               <div
                 key={`${item.title}-${index}`}
@@ -277,29 +238,14 @@ export function InviteRingCarousel3D({
                   className={styles.cardWrap}
                   data-active={index === active ? 'true' : 'false'}
                 >
-                  {live ? (
-                    <EventPreview3D
-                      {...item}
-                      enlargeable
-                      onEnlarge={() => {
-                        focusIndex(index);
-                        onSelect?.(index, item);
-                      }}
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      className={styles.shell}
-                      style={{ background: item.accentColor || 'var(--primary)' }}
-                      aria-label={`Show ${item.title}`}
-                      onClick={() => {
-                        focusIndex(index);
-                        onSelect?.(index, item);
-                      }}
-                    >
-                      <span>{item.title}</span>
-                    </button>
-                  )}
+                  <EventPreview3D
+                    {...item}
+                    enlargeable
+                    onEnlarge={() => {
+                      focusIndex(index);
+                      onSelect?.(index, item);
+                    }}
+                  />
                 </div>
               </div>
             );

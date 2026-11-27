@@ -7,7 +7,6 @@
   overflow: hidden;
   pointer-events: none;
   isolation: isolate;
-  contain: strict;
 }
 
 .canvas {
