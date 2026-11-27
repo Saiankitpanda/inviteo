@@ -41,7 +41,7 @@ export interface BackgroundEffectOption {
 export interface InviteThemeConfig {
   id: string;
   name: string;
-  category: 'celebration' | 'minimal' | 'editorial' | 'nightlife' | 'cultural' | 'outdoor';
+  category: 'celebration' | 'minimal' | 'meal' | 'nightlife' | 'cultural' | 'outdoor' | 'night-in';
   isDark: boolean;
   coverPath: string;
   defaultFont: FontOptionId;
@@ -140,8 +140,8 @@ export const BACKGROUND_EFFECTS: BackgroundEffectOption[] = [
 export const INVITE_THEMES: InviteThemeConfig[] = [
   {
     id: 'birthday',
-    name: 'Birthday Riot',
-    category: 'celebration',
+    name: 'Sleepover',
+    category: 'night-in',
     isDark: false,
     coverPath: '/assets/covers/birthday.svg',
     defaultFont: 'playful',
@@ -181,7 +181,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
   {
     id: 'dinner',
     name: 'Rooftop Supper',
-    category: 'editorial',
+    category: 'meal',
     isDark: false,
     coverPath: '/assets/covers/dinner.svg',
     defaultFont: 'editorial',
@@ -401,7 +401,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
   {
     id: 'garden-brunch',
     name: 'Garden Brunch',
-    category: 'outdoor',
+    category: 'meal',
     isDark: false,
     coverPath: '/assets/covers/trip.svg',
     defaultFont: 'serif-luxe',
@@ -441,7 +441,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
   {
     id: 'monsoon-jazz',
     name: 'Monsoon Jazz',
-    category: 'editorial',
+    category: 'meal',
     isDark: true,
     coverPath: '/assets/covers/dinner.svg',
     defaultFont: 'editorial',
@@ -461,7 +461,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
   {
     id: 'retro-polaroid',
     name: 'Retro Polaroid',
-    category: 'editorial',
+    category: 'meal',
     isDark: false,
     coverPath: '/assets/covers/birthday.svg',
     defaultFont: 'playful',

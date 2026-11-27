@@ -203,8 +203,10 @@ const THEME_CATEGORY_TO_SET: Record<string, string> = {
   nightlife: 'house-party',
   cultural: 'festival',
   editorial: 'dinner',
+  meal: 'dinner',
   outdoor: 'trip',
   minimal: 'meetup',
+  'night-in': 'birthday',
 };
 
 const FALLBACK: SpotifyRec[] = [

@@ -5,14 +5,15 @@ import { INVITE_THEMES, STUDIO_THEME_IDS, InviteThemeConfig } from '@/lib/themes
 import { ThemeOrbit } from './ThemeOrbit';
 import styles from './ThemeStudioSection.module.css';
 
-const CATEGORIES: Array<'all' | InviteThemeConfig['category']> = [
-  'all',
-  'celebration',
-  'editorial',
-  'cultural',
-  'nightlife',
-  'outdoor',
-  'minimal',
+const FILTERS: Array<{ id: 'all' | InviteThemeConfig['category']; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'celebration', label: 'Celebration' },
+  { id: 'meal', label: 'Meal' },
+  { id: 'cultural', label: 'Cultural' },
+  { id: 'nightlife', label: 'Nightlife' },
+  { id: 'outdoor', label: 'Outdoor' },
+  { id: 'minimal', label: 'Minimal' },
+  { id: 'night-in', label: 'Night-in' },
 ];
 
 const STUDIO_THEMES = STUDIO_THEME_IDS.map(
@@ -63,15 +64,15 @@ export function ThemeStudioSection({
           </p>
         </div>
         <div className={styles.filters} role="group" aria-label="Theme filters">
-          {CATEGORIES.map((cat) => (
+          {FILTERS.map((filter) => (
             <button
-              key={cat}
+              key={filter.id}
               type="button"
-              aria-pressed={category === cat}
-              onClick={() => setCategory(cat)}
-              className={`${styles.pill} ${category === cat ? styles.pillOn : ''}`}
+              aria-pressed={category === filter.id}
+              onClick={() => setCategory(filter.id)}
+              className={`${styles.pill} ${category === filter.id ? styles.pillOn : ''}`}
             >
-              {cat}
+              {filter.label}
             </button>
           ))}
         </div>

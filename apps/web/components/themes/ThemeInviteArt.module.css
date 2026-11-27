@@ -141,8 +141,37 @@
   height: 14px;
 }
 
-.birthday {
+.sleep {
   background: #ffffff;
+}
+
+.blanket {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 22px;
+  margin-top: 12px;
+}
+
+.blanket i {
+  display: block;
+  width: 16px;
+  height: 22px;
+  background: #ff3d9a;
+}
+
+.blanket i:nth-child(2) {
+  background: #d7ff00;
+}
+
+.blanket i:nth-child(3) {
+  height: 14px;
+  background: #151515;
+}
+
+.blanket i:nth-child(4) {
+  height: 18px;
+  background: #ff3d9a;
 }
 
 .sparkA,

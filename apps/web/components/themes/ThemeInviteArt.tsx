@@ -33,25 +33,23 @@ function Art({ theme }: { theme: InviteThemeConfig }) {
       );
     case 'birthday':
       return (
-        <div className={`${styles.card} ${styles.birthday}`}>
-          <i className={styles.sparkA} aria-hidden="true" />
-          <i className={styles.sparkB} aria-hidden="true" />
-          <i className={styles.sparkC} aria-hidden="true" />
+        <div className={`${styles.card} ${styles.sleep}`}>
           <DateMark month="DEC" day="12" />
-          <p className={`${styles.sans} ${styles.titleSm}`}>Riot</p>
-          <div className={styles.cake} aria-hidden="true">
-            <span />
-            <span />
-            <span />
+          <p className={`${styles.sans} ${styles.titleSm}`}>Sleepover</p>
+          <div className={styles.blanket} aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
           </div>
-          <p className={styles.sticker}>you’re invited</p>
-          <p className={styles.meta}>Cake at 7. Stay as late as you like.</p>
+          <p className={styles.sticker}>bring a pillow</p>
+          <p className={styles.meta}>Lights out late. Stay the night.</p>
         </div>
       );
     case 'house-party':
       return (
         <div className={`${styles.card} ${styles.ink} ${styles.party}`}>
-          <p className={styles.door}>doors 10</p>
+          <p className={styles.door}>party</p>
           <p className={`${styles.sans} ${styles.house}`}>HOUSE</p>
           <div className={styles.lights} aria-hidden="true">
             <i />

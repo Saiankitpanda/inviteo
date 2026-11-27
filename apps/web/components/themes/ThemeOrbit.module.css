@@ -10,7 +10,7 @@
   --card-h: 248px;
   position: relative;
   z-index: 0;
-  height: 380px;
+  height: 340px;
   overflow: hidden;
   touch-action: pan-y;
   isolation: isolate;
@@ -19,7 +19,7 @@
 .card {
   position: absolute;
   left: 50%;
-  top: 54%;
+  top: 50%;
   width: var(--card-w);
   height: var(--card-h);
   transform: translate(-50%, -50%);
