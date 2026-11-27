@@ -47,3 +47,12 @@
 - Host tools: edit guest details from contacts, co-host invite-via-link, multi-channel reminders (email + web notification + push) with Google Calendar quick-add, guest comments on host Space tab, cross-platform share actions.
 - Invite cards: motion-safe moving aurora/orbs/starfield/shimmer effects.
 - Verification: `tsc --noEmit`, `npm run lint` (pre-existing warnings only), Vitest 18/18, `npm run build`.
+
+## Mobile 3D, Google auth, cache & RAM — 2026-11-27
+- EventPreview3D: stronger phone-visible tilt + coarse-pointer idle float (3D no longer hover-only).
+- Auth: Google is primary login CTA; mobile uses `signInWithRedirect`; popup blocked falls back to redirect; profile/notifications session cache.
+- Navbar: emoji 🚪 sign-out confirmation dialog; Sign in deep-links `/login?google=1`; lighter navbar blur on phones; slower notif poll on coarse pointers.
+- GlassDock Profile becomes Sign in (Google) when logged out.
+- Cache headers for `/assets` + `/_next/static`; optional `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` for Search Console.
+- Mobile CSS: disable heavy backdrop-blur under 768px to reduce RAM/GPU.
+- Google OAuth trust: `docs/GOOGLE_OAUTH_VERIFICATION.md` — brand consent screen as inviteo, publish to Production, optional custom auth domain so sign-up does not surface the owner’s personal developer identity / “unsafe” interstitial.

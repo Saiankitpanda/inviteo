@@ -1,6 +1,6 @@
 /* From Uiverse.io by Smit-Prajapati - https://uiverse.io/Smit-Prajapati/tricky-lionfish-78
    MIT License, Copyright (c) Smit-Prajapati (Smit Prajapati)
-   Adapted for Inviteo V4 compact 3D invitation preview specification. */
+   Adapted for Inviteo V4 compact 3D invitation preview — mobile-visible tilt. */
 
 .previewShell {
   width: 100%;
@@ -8,7 +8,7 @@
   min-width: 144px;
   padding: 14px;
   box-sizing: border-box;
-  perspective: 1000px;
+  perspective: 900px;
   overflow: visible;
 }
 
@@ -24,20 +24,46 @@
   background-size: 60px 60px;
   background-position: 0 0, 0 0;
   background-color: #ffffff;
-  box-shadow: 0 22px 25px -10px rgba(142, 142, 142, 0.38);
-  transform: rotateY(-9deg) rotateX(5deg);
-  transition: transform 0.5s ease-in-out, background-position 0.5s ease-in-out;
+  box-shadow:
+    0 18px 28px -12px rgba(15, 23, 42, 0.35),
+    0 8px 12px -8px rgba(15, 23, 42, 0.2);
+  transform: rotateY(-14deg) rotateX(8deg) translateZ(0);
+  transition: transform 0.45s ease-in-out, background-position 0.45s ease-in-out, box-shadow 0.45s ease;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+/* Idle float so phones (no hover) still read as 3D */
+@media (hover: none), (pointer: coarse) {
+  .previewCard {
+    animation: cardFloat 4.8s ease-in-out infinite alternate;
+  }
+
+  .previewCard:active {
+    animation: none;
+    transform: rotateY(10deg) rotateX(4deg) scale(0.98);
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
   .previewCard:hover {
-    transform: rotate3d(0.5, 1, 0, 30deg);
+    transform: rotate3d(0.5, 1, 0, 28deg);
     background-position: -100px 100px, -100px 100px;
+    box-shadow: 0 28px 36px -14px rgba(15, 23, 42, 0.4);
   }
 }
 
 .previewCard:focus-within {
-  transform: rotate3d(0.5, 1, 0, 20deg);
+  transform: rotate3d(0.45, 0.9, 0, 18deg);
+}
+
+@keyframes cardFloat {
+  from {
+    transform: rotateY(-14deg) rotateX(8deg) translateY(0);
+  }
+  to {
+    transform: rotateY(-6deg) rotateX(4deg) translateY(-4px);
+  }
 }
 
 .coverPlane {
@@ -47,6 +73,7 @@
   overflow: hidden;
   border-radius: 13px 13px 0 0;
   z-index: 0;
+  transform: translateZ(8px);
 }
 
 .coverPlane img {
@@ -89,7 +116,7 @@
   font-size: 16px;
   font-weight: 900;
   line-height: 1.2;
-  transform: translateZ(25px);
+  transform: translateZ(28px);
 }
 
 .previewDescription {
@@ -101,7 +128,7 @@
   font-size: 11px;
   line-height: 1.35;
   opacity: 0.92;
-  transform: translateZ(15px);
+  transform: translateZ(16px);
 }
 
 .previewMeta {
@@ -109,7 +136,7 @@
   font-size: 10px;
   font-weight: 600;
   opacity: 0.85;
-  transform: translateZ(15px);
+  transform: translateZ(14px);
 }
 
 .previewAction {
@@ -125,7 +152,7 @@
   font-size: 11px;
   font-weight: 800;
   text-decoration: none;
-  transform: translateZ(10px);
+  transform: translateZ(12px);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
 }
 
@@ -147,7 +174,7 @@
   background: #ffffff;
   color: var(--event-card-bg, #176582);
   border: 1px solid var(--event-card-bg, #07b9ff);
-  transform: translateZ(40px);
+  transform: translateZ(42px);
   box-shadow: 0 12px 10px -7px rgba(100, 100, 111, 0.35);
 }
 
@@ -167,15 +194,33 @@
 @media (max-width: 480px) {
   .previewShell {
     max-width: 168px;
-    padding: 10px;
+    padding: 12px;
+    perspective: 720px;
+  }
+
+  .previewCard {
+    transform: rotateY(-16deg) rotateX(10deg);
+    box-shadow:
+      0 16px 24px -10px rgba(15, 23, 42, 0.42),
+      6px 8px 0 -2px rgba(255, 255, 255, 0.35);
+  }
+
+  .previewTitle {
+    font-size: 14px;
+  }
+
+  .previewDescription {
+    font-size: 10px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .previewCard,
   .previewCard:hover,
-  .previewCard:focus-within {
+  .previewCard:focus-within,
+  .previewCard:active {
     transition: none;
+    animation: none !important;
     transform: none;
   }
 }

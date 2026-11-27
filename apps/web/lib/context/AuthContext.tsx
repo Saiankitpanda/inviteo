@@ -6,6 +6,8 @@ import {
   onAuthStateChanged,
   signOut as fbSignOut,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -91,14 +93,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    // Complete Google redirect sign-in (mobile Safari / in-app browsers)
+    getRedirectResult(auth).catch((err) => {
+      console.warn('Google redirect result:', err?.code || err);
+    });
+  }, []);
+
+  useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
         try {
+          localStorage.removeItem(DEMO_SESSION_KEY);
+          const cacheKey = `inviteo_profile_${currentUser.uid}`;
+          try {
+            const cached = sessionStorage.getItem(cacheKey);
+            if (cached) setProfile(JSON.parse(cached) as UserProfile);
+          } catch {
+            // ignore cache parse errors
+          }
           const res = await fetch(`/api/users/upsert?uid=${encodeURIComponent(currentUser.uid)}`);
           const data = await res.json();
           if (data.success && data.profile) {
             setProfile(data.profile);
+            try {
+              sessionStorage.setItem(cacheKey, JSON.stringify(data.profile));
+            } catch {
+              // ignore quota
+            }
           } else {
             const initialProfile: UserProfile = {
               id: currentUser.uid,
@@ -114,6 +136,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             };
             await upsertProfile(currentUser.uid, initialProfile);
             setProfile(initialProfile);
+            try {
+              sessionStorage.setItem(cacheKey, JSON.stringify(initialProfile));
+            } catch {
+              // ignore
+            }
           }
         } catch (e) {
           console.error('Failed to load user profile:', e);
@@ -129,7 +156,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    await signInWithPopup(auth, provider);
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const coarse =
+      typeof window !== 'undefined' &&
+      (window.matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent));
+    try {
+      if (coarse) {
+        await signInWithRedirect(auth, provider);
+        return;
+      }
+      await signInWithPopup(auth, provider);
+    } catch (err: any) {
+      // Popup blocked / cancelled → fall back to redirect so Google still works
+      if (
+        err?.code === 'auth/popup-blocked' ||
+        err?.code === 'auth/popup-closed-by-user' ||
+        err?.code === 'auth/cancelled-popup-request'
+      ) {
+        await signInWithRedirect(auth, provider);
+        return;
+      }
+      throw err;
+    }
   };
 
   // Email/password authentication against the configured Firebase project.
@@ -210,6 +258,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOut = async () => {
+    const uid = user?.uid;
     try {
       await fbSignOut(auth);
     } catch {
@@ -217,6 +266,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     try {
       localStorage.removeItem(DEMO_SESSION_KEY);
+      if (uid) sessionStorage.removeItem(`inviteo_profile_${uid}`);
+      sessionStorage.removeItem('inviteo_notifications_cache');
     } catch {
       // ignore
     }
