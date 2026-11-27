@@ -47,3 +47,28 @@ export function buildGoogleMapsSearchUrl(query?: string | null): string {
   if (!trimmed) return '';
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(trimmed)}`;
 }
+
+/** Builds a Google Calendar “quick add” URL for the given event window. */
+export function buildGoogleCalendarUrl(input: {
+  title: string;
+  startAt: string;
+  endAt?: string | null;
+  details?: string;
+  location?: string;
+}): string {
+  const start = new Date(input.startAt);
+  const end = input.endAt ? new Date(input.endAt) : new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  const fmt = (d: Date) =>
+    d
+      .toISOString()
+      .replace(/[-:]/g, '')
+      .replace(/\.\d{3}Z$/, 'Z');
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: input.title,
+    dates: `${fmt(start)}/${fmt(end)}`,
+    details: input.details || '',
+    location: input.location || '',
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}

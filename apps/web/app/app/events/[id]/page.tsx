@@ -9,9 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } from '@inviteo/domain';
-import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
-import { createSharedPhotoAlbumFolder } from '@/lib/googleDriveAlbum';
-import { createGoogleMeetLink, isValidMeetUrl } from '@/lib/googleMeet';
+import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl, buildGoogleCalendarUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
 import {
   Calendar,
@@ -38,9 +36,7 @@ import {
   CreditCard,
   Video,
   Pencil,
-  CalendarPlus,
   Link2,
-  AlarmClock,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { PhotoDoc } from '@/app/api/events/[eventId]/photos/route';
@@ -96,31 +92,34 @@ export default function ManageEventPage() {
   const [cohostName, setCohostName] = useState('');
   const [cohostPhone, setCohostPhone] = useState('');
   const [cohostEmail, setCohostEmail] = useState('');
-  const [cohostViaLink, setCohostViaLink] = useState(false);
-  const [cohostInviteUrl, setCohostInviteUrl] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [isPhotoPrivate, setIsPhotoPrivate] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [reminderSubject, setReminderSubject] = useState('');
   const [reminderMessage, setReminderMessage] = useState('');
-  const [reminderChannel, setReminderChannel] = useState<'email' | 'in_app' | 'push'>('email');
+  const [reminderChannels, setReminderChannels] = useState<{ email: boolean; in_app: boolean; push: boolean }>({
+    email: true,
+    in_app: true,
+    push: false,
+  });
   const [reminderAudience, setReminderAudience] = useState<'all' | 'going' | 'maybe' | 'pending'>('all');
   const [editingGuestId, setEditingGuestId] = useState<string | null>(null);
-  const [guestEditForm, setGuestEditForm] = useState({
+  const [editGuestForm, setEditGuestForm] = useState({
     displayName: '',
     email: '',
     phoneNumber: '',
     notes: '',
     dietaryPreferences: '',
   });
+  const [cohostInviteLink, setCohostInviteLink] = useState('');
+  const [cohostLinkCopied, setCohostLinkCopied] = useState(false);
+  const [hostComments, setHostComments] = useState<any[]>([]);
 
   // Google Drive Album link & on-demand help
   const [driveAlbumUrl, setDriveAlbumUrl] = useState('');
   const [savingDrive, setSavingDrive] = useState(false);
-  const [generatingDrive, setGeneratingDrive] = useState(false);
   const [showDriveHelp, setShowDriveHelp] = useState(false);
   const [driveSuccess, setDriveSuccess] = useState(false);
-  const [generatingMeet, setGeneratingMeet] = useState(false);
 
   const [statusFilter, setStatusFilter] = useState<'all' | 'going' | 'maybe' | 'declined'>('all');
 
@@ -144,18 +143,8 @@ export default function ManageEventPage() {
 
   const loadData = async () => {
     try {
-      // Event first so Manage/Edit can paint quickly on 4GB devices
-      const resEvent = await authFetch(`/api/events/${id}`);
-      const dataEvent = await resEvent.json();
-      if (dataEvent.success) {
-        setEvent(dataEvent.event);
-        if (dataEvent.event?.driveAlbumUrl) {
-          setDriveAlbumUrl(dataEvent.event.driveAlbumUrl);
-        }
-      }
-      setLoading(false);
-
-      const [resGuests, resPolls, resAnnounce, resLinks, resReminders, resPhotos, resMembers] = await Promise.all([
+      const [resEvent, resGuests, resPolls, resAnnounce, resLinks, resReminders, resPhotos, resMembers] = await Promise.all([
+        authFetch(`/api/events/${id}`),
         authFetch(`/api/events/${id}/guests`),
         authFetch(`/api/events/${id}/polls`),
         authFetch(`/api/events/${id}/announcements`),
@@ -164,6 +153,14 @@ export default function ManageEventPage() {
         authFetch(`/api/events/${id}/photos?includeHidden=true`),
         authFetch(`/api/events/${id}/members`),
       ]);
+
+      const dataEvent = await resEvent.json();
+      if (dataEvent.success) {
+        setEvent(dataEvent.event);
+        if (dataEvent.event?.driveAlbumUrl) {
+          setDriveAlbumUrl(dataEvent.event.driveAlbumUrl);
+        }
+      }
 
       const dataGuests = await resGuests.json();
       if (dataGuests.success) setGuests(dataGuests.guests);
@@ -187,6 +184,7 @@ export default function ManageEventPage() {
       if (dataMembers.success) setMembers(dataMembers.members);
     } catch (e) {
       console.error('Failed to load event data:', e);
+    } finally {
       setLoading(false);
     }
   };
@@ -197,26 +195,23 @@ export default function ManageEventPage() {
     }
   }, [id]);
 
-  // Deep-link from invite "Manage" → open the edit form immediately
   useEffect(() => {
-    if (!event || searchParams.get('edit') !== '1' || editing) return;
-    setEditForm({
-      title: event.title || '',
-      description: event.description || '',
-      startAt: event.startAt ? new Date(event.startAt).toISOString().slice(0, 16) : '',
-      locationName: event.location?.name || '',
-      address: event.location?.address || '',
-      costPerPerson: event.costPerPerson ? String(event.costPerPerson) : '',
-      onlineUrl: event.location?.onlineUrl || '',
-      dressCode: (event as any).dressCode || '',
-      foodInfo: (event as any).foodInfo || '',
-      parkingInfo: (event as any).parkingInfo || '',
-      accommodationInfo: (event as any).accommodationInfo || '',
-    });
-    setEditing(true);
-    setSavedMsg(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [event?.id, searchParams]);
+    const token = event?.invitationToken;
+    if (!token) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/invitations/${token}/comments`);
+        const data = await res.json();
+        if (!cancelled && data.success) setHostComments(data.comments || []);
+      } catch {
+        // comments are optional for host overview
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [event?.invitationToken]);
 
   // Auto-draft reminder
   useEffect(() => {
@@ -234,91 +229,28 @@ export default function ManageEventPage() {
     setShowDriveHelp(true);
   };
 
-  const persistDriveAlbumUrl = async (url: string) => {
-    const res = await authFetch(`/api/events/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ driveAlbumUrl: url.trim() }),
-    });
-    const data = await res.json();
-    if (!data.success) throw new Error(data.error || 'Failed to update Drive album link');
-    setEvent(data.event);
-    setDriveAlbumUrl(url.trim());
-    setDriveSuccess(true);
-    setTimeout(() => setDriveSuccess(false), 3000);
-  };
-
   const handleSaveDriveAlbum = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!driveAlbumUrl.trim()) return;
     setSavingDrive(true);
     try {
-      await persistDriveAlbumUrl(driveAlbumUrl.trim());
+      const res = await authFetch(`/api/events/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ driveAlbumUrl: driveAlbumUrl.trim() }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setEvent(data.event);
+        setDriveSuccess(true);
+        setTimeout(() => setDriveSuccess(false), 3000);
+      } else {
+        alert(data.error || 'Failed to update Drive album link');
+      }
     } catch (err: any) {
       alert(err.message);
     } finally {
       setSavingDrive(false);
-    }
-  };
-
-  const handleGenerateDriveAlbum = async () => {
-    setGeneratingDrive(true);
-    try {
-      const { url } = await createSharedPhotoAlbumFolder(event?.title || 'Event', user);
-      setDriveAlbumUrl(url);
-      await persistDriveAlbumUrl(url);
-    } catch (err: any) {
-      const msg =
-        err?.code === 'auth/popup-closed-by-user'
-          ? 'Google sign-in was cancelled.'
-          : err?.message || 'Could not create Drive folder.';
-      alert(
-        `${msg}\n\nTip: Enable Drive API for project inviteo-2411 (and billing if asked), allow Drive in the Google popup, or paste a folder link manually.`
-      );
-    } finally {
-      setGeneratingDrive(false);
-    }
-  };
-
-  const handleGenerateMeetLink = async () => {
-    setGeneratingMeet(true);
-    try {
-      const { meetUrl } = await createGoogleMeetLink(
-        {
-          title: event?.title || 'Event',
-          startAt: event?.startAt || null,
-          endAt: event?.endAt || null,
-          timeZone: event?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-        },
-        user
-      );
-      setEditForm((prev) => ({ ...prev, onlineUrl: meetUrl }));
-      const res = await authFetch(`/api/events/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          location: {
-            name: event?.location?.name || 'Online Virtual Space',
-            address: event?.location?.address || '',
-            isOnline: true,
-            onlineUrl: meetUrl,
-            hideUntilRsvp: Boolean(event?.location?.hideUntilRsvp),
-          },
-        }),
-      });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Failed to save Meet link');
-      setEvent(data.event);
-      setSavedMsg(true);
-      setTimeout(() => setSavedMsg(false), 2500);
-    } catch (err: any) {
-      const msg =
-        err?.code === 'auth/popup-closed-by-user'
-          ? 'Google sign-in was cancelled.'
-          : err?.message || 'Could not create Google Meet link.';
-      alert(`${msg}\n\nTip: Allow Calendar access in the Google popup, or paste a Meet link manually.`);
-    } finally {
-      setGeneratingMeet(false);
     }
   };
 
@@ -418,6 +350,11 @@ export default function ManageEventPage() {
   const handleCreateReminder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reminderSubject || !reminderMessage) return;
+    const channels = (['email', 'in_app', 'push'] as const).filter((c) => reminderChannels[c]);
+    if (channels.length === 0) {
+      alert('Pick at least one reminder channel (email, web notification, or push).');
+      return;
+    }
     try {
       const res = await authFetch(`/api/events/${id}/reminders`, {
         method: 'POST',
@@ -425,14 +362,17 @@ export default function ManageEventPage() {
         body: JSON.stringify({
           subject: reminderSubject,
           message: reminderMessage,
-          channel: reminderChannel,
+          channel: channels[0],
+          channels,
           audience: reminderAudience,
           scheduledAt: new Date().toISOString(),
+          scheduledFor: new Date().toISOString(),
         }),
       });
       const data = await res.json();
       if (data.success) {
-        setReminders([data.reminder, ...reminders]);
+        const created = Array.isArray(data.reminders) ? data.reminders : [data.reminder];
+        setReminders([...created, ...reminders]);
         setReminderSubject('');
         setReminderMessage('');
       }
@@ -441,40 +381,71 @@ export default function ManageEventPage() {
     }
   };
 
-  const handleExecuteReminderWorker = async (reminderId: string) => {
+  const beginEditGuest = (guest: GuestRecord) => {
+    setEditingGuestId(guest.id);
+    setEditGuestForm({
+      displayName: guest.displayName || '',
+      email: guest.email || '',
+      phoneNumber: guest.phoneNumber || '',
+      notes: guest.notes || '',
+      dietaryPreferences: guest.dietaryPreferences || '',
+    });
+  };
+
+  const handleSaveGuestEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingGuestId || !editGuestForm.displayName.trim()) return;
     try {
-      const job = reminders.find((r) => r.id === reminderId);
-      if (job?.channel === 'push') {
-        const ok = await requestWebNotificationPermission();
-        if (ok) {
-          new Notification(job.subject || event?.title || 'inviteo reminder', {
-            body: job.message,
-            icon: '/favicon.ico',
-          });
-        }
-      }
-      const res = await authFetch(`/api/events/${id}/reminders`, {
-        method: 'POST',
+      const res = await authFetch(`/api/events/${id}/guests`, {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'deliver_now', jobId: reminderId }),
+        body: JSON.stringify({ guestId: editingGuestId, ...editGuestForm }),
       });
       const data = await res.json();
       if (data.success) {
-        setReminders(
-          reminders.map((r) =>
-            r.id === reminderId
-              ? ({
-                  ...r,
-                  ...(data.reminder || {}),
-                  status: 'delivered',
-                  deliveryCount: data.deliveryCount ?? data.reminder?.deliveryCount ?? r.deliveryCount,
-                } as ReminderJob)
-              : r
-          )
-        );
-        alert(
-          `Dispatched successfully! Processed for ${data.deliveryCount ?? data.dispatchedTo ?? 0} guests.`
-        );
+        setGuests(guests.map((g) => (g.id === editingGuestId ? (data.guest as GuestRecord) : g)));
+        setEditingGuestId(null);
+      } else {
+        alert(data.error || 'Could not update guest');
+      }
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleCreateCohostInviteLink = async () => {
+    try {
+      const res = await authFetch(`/api/events/${id}/members`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create_invite_link' }),
+      });
+      const data = await res.json();
+      if (data.success && data.invite?.token) {
+        const link = `${window.location.origin}/app/events/${id}?tab=overview&cohostInvite=${data.invite.token}`;
+        setCohostInviteLink(link);
+        await navigator.clipboard.writeText(link);
+        setCohostLinkCopied(true);
+        setTimeout(() => setCohostLinkCopied(false), 1800);
+      } else {
+        alert(data.error || 'Could not create co-host link');
+      }
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleExecuteReminderWorker = async (reminderId: string) => {
+    try {
+      const res = await authFetch(`/api/events/${id}/reminders`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reminderId }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setReminders(reminders.map((r) => (r.id === reminderId ? data.reminder : r)));
+        alert(`Dispatched successfully! Processed by local deterministic worker for ${data.dispatchedTo} guests.`);
       }
     } catch (e) {
       console.error('Failed to dispatch reminder:', e);
@@ -558,94 +529,6 @@ export default function ManageEventPage() {
     } catch (err: any) {
       alert(err.message);
     }
-  };
-
-  const handleToggleCohostLink = async (enabled: boolean) => {
-    setCohostViaLink(enabled);
-    if (!enabled) {
-      setCohostInviteUrl('');
-      return;
-    }
-    try {
-      const res = await authFetch(`/api/events/${id}/members`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'enable_invite_link' }),
-      });
-      const data = await res.json();
-      if (data.success && data.inviteUrl) {
-        setCohostInviteUrl(data.inviteUrl);
-      } else if (data.success && data.token) {
-        const url = `${window.location.origin}/app/events/${id}?cohostToken=${data.token}`;
-        setCohostInviteUrl(url);
-      } else {
-        const fallback = `${window.location.origin}/app/events/${id}?cohost=invite`;
-        setCohostInviteUrl(fallback);
-      }
-    } catch {
-      setCohostInviteUrl(`${window.location.origin}/app/events/${id}?cohost=invite`);
-    }
-  };
-
-  const startEditGuest = (guest: GuestRecord) => {
-    setEditingGuestId(guest.id);
-    setGuestEditForm({
-      displayName: guest.displayName || '',
-      email: guest.email || '',
-      phoneNumber: guest.phoneNumber || '',
-      notes: guest.notes || '',
-      dietaryPreferences: guest.dietaryPreferences || '',
-    });
-  };
-
-  const handleSaveGuestEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingGuestId) return;
-    try {
-      const res = await authFetch(`/api/events/${id}/guests`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ guestId: editingGuestId, ...guestEditForm }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setGuests(guests.map((g) => (g.id === editingGuestId ? (data.guest as GuestRecord) : g)));
-        setEditingGuestId(null);
-      } else {
-        alert(data.error || 'Could not update guest');
-      }
-    } catch (err: any) {
-      alert(err.message);
-    }
-  };
-
-  const buildGoogleCalendarUrl = () => {
-    if (!event) return '#';
-    const start = new Date(event.startAt);
-    const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
-    const fmt = (d: Date) =>
-      d
-        .toISOString()
-        .replace(/[-:]/g, '')
-        .replace(/\.\d{3}/, '');
-    const params = new URLSearchParams({
-      action: 'TEMPLATE',
-      text: event.title,
-      dates: `${fmt(start)}/${fmt(end)}`,
-      details: reminderMessage || event.description || '',
-      location: event.location?.name || event.location?.address || '',
-    });
-    return `https://calendar.google.com/calendar/render?${params.toString()}`;
-  };
-
-  const requestWebNotificationPermission = async () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      alert('Web notifications are not supported in this browser.');
-      return false;
-    }
-    if (Notification.permission === 'granted') return true;
-    const permission = await Notification.requestPermission();
-    return permission === 'granted';
   };
 
   const handleAddContact = async (e: React.FormEvent) => {
@@ -1090,37 +973,6 @@ export default function ManageEventPage() {
         </Card>
       )}
 
-      {/* Quick actions for hosts */}
-      <div className="flex flex-col gap-2">
-        <p className="text-xs font-semibold text-muted">Quick actions for hosts</p>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="secondary" size="sm" onClick={() => setActiveTab('space')}>
-            <MessageSquare className="w-3.5 h-3.5" />
-            Collect Info
-          </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={() => setActiveTab('reminders')}>
-            <AlarmClock className="w-3.5 h-3.5" />
-            Reminders
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setEditing(true);
-              setActiveTab('overview');
-            }}
-          >
-            <Users className="w-3.5 h-3.5" />
-            Require Guest Approval
-          </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={() => setActiveTab('invite')}>
-            <Share2 className="w-3.5 h-3.5" />
-            More
-          </Button>
-        </div>
-      </div>
-
       {/* Edit event panel */}
       {editing && (
         <Card className="p-6">
@@ -1144,38 +996,7 @@ export default function ManageEventPage() {
                 onChange={(e) => setEditForm({ ...editForm, costPerPerson: e.target.value })}
               />
               {event.location?.isOnline && (
-                <div className="space-y-2 sm:col-span-2">
-                  <Input
-                    label="Meeting link"
-                    value={editForm.onlineUrl}
-                    onChange={(e) => setEditForm({ ...editForm, onlineUrl: e.target.value })}
-                    placeholder="https://meet.google.com/..."
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={handleGenerateMeetLink}
-                      isLoading={generatingMeet}
-                      className="text-xs"
-                    >
-                      <Video className="w-3.5 h-3.5" />
-                      Generate Google Meet
-                    </Button>
-                    {isValidMeetUrl(editForm.onlineUrl) && (
-                      <a
-                        href={normalizeExternalUrl(editForm.onlineUrl)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        Open Meet
-                      </a>
-                    )}
-                  </div>
-                </div>
+                <Input label="Meeting link" value={editForm.onlineUrl} onChange={(e) => setEditForm({ ...editForm, onlineUrl: e.target.value })} />
               )}
               <Input
                 label="Dress Code"
@@ -1332,32 +1153,6 @@ export default function ManageEventPage() {
                 <p className="text-xs text-muted">{event.location.address}</p>
               )}
             </div>
-            {event.location?.isOnline && (
-              <div className="flex flex-wrap gap-2 shrink-0">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleGenerateMeetLink}
-                  isLoading={generatingMeet}
-                  className="text-xs"
-                >
-                  <Video className="w-3.5 h-3.5" />
-                  {event.location?.onlineUrl ? 'Regenerate Meet' : 'Generate Google Meet'}
-                </Button>
-                {isValidMeetUrl(event.location?.onlineUrl) && (
-                  <a
-                    href={normalizeExternalUrl(event.location.onlineUrl)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    Open Meet
-                  </a>
-                )}
-              </div>
-            )}
             {!event.location?.isOnline && (event.location?.address || event.location?.name) && (
               <a
                 href={(event as any).mapsUrlOverride || buildGoogleMapsSearchUrl(event.location?.address || event.location?.name)}
@@ -1430,12 +1225,23 @@ export default function ManageEventPage() {
                 <Users className="w-4 h-4 text-primary" />
                 {dict.space.cohostTitle}
               </h2>
-              <Button variant="outline" size="sm" type="button" onClick={handlePickCohostFromDevice}>
-                <Contact className="w-3.5 h-3.5 text-primary" />
-                {dict.space.cohostPickBtn}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" type="button" onClick={handleCreateCohostInviteLink}>
+                  <Link2 className="w-3.5 h-3.5 text-primary" />
+                  {cohostLinkCopied ? 'Link copied' : 'Invite via link'}
+                </Button>
+                <Button variant="outline" size="sm" type="button" onClick={handlePickCohostFromDevice}>
+                  <Contact className="w-3.5 h-3.5 text-primary" />
+                  {dict.space.cohostPickBtn}
+                </Button>
+              </div>
             </div>
             <p className="text-xs text-muted mb-4">{dict.space.cohostNote}</p>
+            {cohostInviteLink && (
+              <p className="text-[11px] text-muted mb-4 break-all rounded-xl bg-black/5 dark:bg-white/5 p-2">
+                Co-host link: {cohostInviteLink}
+              </p>
+            )}
 
             <form onSubmit={handleAddCohost} className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
               <Input
@@ -1448,7 +1254,6 @@ export default function ManageEventPage() {
                 placeholder={dict.space.cohostPhonePh}
                 value={cohostPhone}
                 onChange={(e) => setCohostPhone(e.target.value)}
-                required
               />
               <Input
                 placeholder={dict.space.cohostEmailPh}
@@ -1463,51 +1268,6 @@ export default function ManageEventPage() {
                 </Button>
               </div>
             </form>
-
-            <div className="mb-5 p-3.5 rounded-2xl border border-border bg-black/5 dark:bg-white/5 space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                    <Link2 className="w-3.5 h-3.5 text-primary" />
-                    Add cohost via link
-                  </p>
-                  <p className="text-xs text-muted mt-0.5">Anyone with the link can become a host.</p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={cohostViaLink}
-                  onClick={() => handleToggleCohostLink(!cohostViaLink)}
-                  className={`relative w-11 h-6 rounded-full transition-colors ${
-                    cohostViaLink ? 'bg-foreground' : 'bg-black/20 dark:bg-white/20'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${
-                      cohostViaLink ? 'translate-x-5' : ''
-                    }`}
-                  />
-                </button>
-              </div>
-              {cohostViaLink && cohostInviteUrl && (
-                <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                  <Input value={cohostInviteUrl} readOnly />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(cohostInviteUrl);
-                      setCopied(true);
-                      setTimeout(() => setCopied(false), 1500);
-                    }}
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    {copied ? 'Copied' : 'Copy link'}
-                  </Button>
-                </div>
-              )}
-            </div>
 
             <div className="space-y-2">
               {members.map((m) => (
@@ -1545,315 +1305,192 @@ export default function ManageEventPage() {
 
       {/* TAB 2: GUEST LIST */}
       {activeTab === 'guests' && (
-        <div className="space-y-4">
-          <Card className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-serif font-bold text-foreground">Guest List</h2>
-                <p className="text-xs text-muted">
-                  {guests.length === 0
-                    ? 'No guests yet — import from contacts or add someone below.'
-                    : `${guests.length} guest${guests.length === 1 ? '' : 's'} · edit anytime.`}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {(['all', 'going', 'maybe', 'declined'] as const).map((filter) => (
-                  <button
-                    key={filter}
-                    onClick={() => setStatusFilter(filter)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors min-h-[36px] ${
-                      statusFilter === filter
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-black/5 dark:bg-white/5 text-muted hover:text-foreground'
-                    }`}
-                  >
-                    {filter === 'going' ? `Going (${guests.filter((g) => g.status === 'going').length})` : filter}
-                  </button>
-                ))}
-              </div>
+        <Card className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-serif font-bold text-foreground">Registered Guests &amp; Responses</h2>
+            <div className="flex gap-2">
+              {(['all', 'going', 'maybe', 'declined'] as const).map((filter) => (
+                <button
+                  key={filter}
+                  onClick={() => setStatusFilter(filter)}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-colors ${
+                    statusFilter === filter
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-black/5 dark:bg-white/5 text-muted hover:text-foreground'
+                  }`}
+                >
+                  {filter}
+                </button>
+              ))}
             </div>
+          </div>
 
-            <div className="flex flex-wrap gap-2">
-              <Button variant="primary" size="sm" type="button" onClick={handleSelectSystemContacts}>
-                <Contact className="w-3.5 h-3.5" />
-                Import from contacts
-              </Button>
-              <Button variant="outline" size="sm" type="button" onClick={() => setActiveTab('invite')}>
-                <Share2 className="w-3.5 h-3.5" />
-                Share invite link
-              </Button>
+          {filteredGuests.length === 0 ? (
+            <p className="text-xs text-muted py-8 text-center">No guests matched this filter.</p>
+          ) : (
+            <div className="divide-y divide-border overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="text-muted font-semibold uppercase">
+                    <th className="py-3 px-4">Guest</th>
+                    <th className="py-3 px-4">Response Status</th>
+                    <th className="py-3 px-4">Headcount (+1)</th>
+                    <th className="py-3 px-4">+1 Guest Names</th>
+                    <th className="py-3 px-4">Dietary &amp; Notes</th>
+                    {(event as any).costPerPerson > 0 && (
+                      <th className="py-3 px-4">{dict.space.upiCol} / {dict.space.paidLabel}</th>
+                    )}
+                    <th className="py-3 px-4">Responded</th>
+                    <th className="py-3 px-4" aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredGuests.map((g) => (
+                    <tr key={g.id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                      <td className="py-3 px-4 font-medium text-foreground">
+                        <div className="flex items-center gap-2">
+                          <span className="text-lg leading-none">{(g as any).avatarEmoji || '👤'}</span>
+                          <span>{g.displayName}</span>
+                        </div>
+                        <div className="text-[11px] text-muted">{g.email || g.phoneNumber || 'Anonymous Guest'}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <Badge
+                          variant={
+                            g.status === 'going'
+                              ? 'going'
+                              : g.status === 'maybe'
+                              ? 'maybe'
+                              : g.status === 'declined'
+                              ? 'declined'
+                              : 'muted'
+                          }
+                        >
+                          {g.status === 'going'
+                            ? 'Accepted (Going)'
+                            : g.status === 'declined'
+                            ? 'Rejected (Declined)'
+                            : g.status === 'maybe'
+                            ? 'Tentative (Maybe)'
+                            : 'Invited (Pending)'}
+                        </Badge>
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-foreground">
+                        1 {g.plusOnes > 0 && `+ ${g.plusOnes}`}
+                      </td>
+                      <td className="py-3 px-4 text-foreground font-medium">
+                        {((g as any).plusOneNames || []).length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {(g as any).plusOneNames.map((name: string, i: number) => (
+                              <span key={i} className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px]">
+                                {name}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-muted">
+                        {g.dietaryPreferences && <div className="text-foreground">🍽️ {g.dietaryPreferences}</div>}
+                        {g.notes && <div>&quot;{g.notes}&quot;</div>}
+                        {!g.dietaryPreferences && !g.notes && '—'}
+                      </td>
+                      {(event as any).costPerPerson > 0 && (
+                        <td className="py-3 px-4">
+                          <div className="text-[11px] text-muted">
+                            ₹{(event as any).costPerPerson} × {g.plusOnes + 1}
+                          </div>
+                          {(g as any).upiId && <div className="text-[11px] font-mono text-foreground">{(g as any).upiId}</div>}
+                          <button
+                            onClick={() => handleTogglePaid(g.id, !(g as any).paid)}
+                            className={`mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full transition-colors ${
+                              (g as any).paid
+                                ? 'bg-success/20 text-success'
+                                : 'bg-black/5 dark:bg-white/5 text-muted hover:text-foreground'
+                            }`}
+                          >
+                            {(g as any).paid ? `✓ ${dict.space.paidLabel}` : dict.space.markPaid}
+                          </button>
+                        </td>
+                      )}
+                      <td className="py-3 px-4 text-muted">
+                        {g.respondedAt ? new Date(g.respondedAt).toLocaleDateString() : '—'}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            onClick={() => beginEditGuest(g)}
+                            title="Edit guest details"
+                            className="p-1.5 rounded-lg text-muted hover:text-primary hover:bg-primary/10 transition-colors"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleRemoveGuest(g.id)}
+                            title="Remove guest"
+                            className="p-1.5 rounded-lg text-muted hover:text-declined hover:bg-declined/10 transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
+          )}
 
-            <form onSubmit={handleAddContact} className="p-3 rounded-2xl border border-border bg-black/[0.02] dark:bg-white/[0.03] space-y-3">
-              <p className="text-xs font-semibold text-muted uppercase tracking-wider flex items-center gap-1.5">
-                <Plus className="w-3.5 h-3.5" />
-                Add guest manually
+          {editingGuestId && (
+            <form
+              onSubmit={handleSaveGuestEdit}
+              className="mt-4 rounded-2xl border border-border bg-black/5 dark:bg-white/5 p-4 space-y-3"
+            >
+              <h3 className="text-sm font-semibold text-foreground">Edit guest details</h3>
+              <p className="text-xs text-muted">
+                Prefill from contacts when inviting, then correct name, phone, email, or notes anytime.
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
-                  placeholder="Name"
-                  autoComplete="name"
-                  value={contactName}
-                  onChange={(e) => setContactName(e.target.value)}
+                  label="Name"
+                  value={editGuestForm.displayName}
+                  onChange={(e) => setEditGuestForm({ ...editGuestForm, displayName: e.target.value })}
                   required
                 />
                 <Input
-                  placeholder="Phone"
-                  autoComplete="tel"
-                  value={contactPhone}
-                  onChange={(e) => setContactPhone(e.target.value)}
+                  label="Phone"
+                  value={editGuestForm.phoneNumber}
+                  onChange={(e) => setEditGuestForm({ ...editGuestForm, phoneNumber: e.target.value })}
                 />
                 <Input
-                  placeholder="Email"
+                  label="Email"
                   type="email"
-                  autoComplete="email"
-                  value={contactEmail}
-                  onChange={(e) => setContactEmail(e.target.value)}
+                  value={editGuestForm.email}
+                  onChange={(e) => setEditGuestForm({ ...editGuestForm, email: e.target.value })}
                 />
-              </div>
-              <Button type="submit" variant="secondary" size="sm">
-                <Plus className="w-3.5 h-3.5" />
-                Add to guest list
-              </Button>
-            </form>
-
-            {editingGuestId && (
-              <form
-                onSubmit={handleSaveGuestEdit}
-                className="p-4 rounded-2xl border border-primary/30 bg-primary/5 space-y-3"
-              >
-                <p className="text-xs font-semibold text-primary uppercase tracking-wider">Edit guest details</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Input
-                    label="Name"
-                    value={guestEditForm.displayName}
-                    onChange={(e) => setGuestEditForm((f) => ({ ...f, displayName: e.target.value }))}
-                    required
-                  />
-                  <Input
-                    label="Phone"
-                    value={guestEditForm.phoneNumber}
-                    onChange={(e) => setGuestEditForm((f) => ({ ...f, phoneNumber: e.target.value }))}
-                  />
-                  <Input
-                    label="Email"
-                    type="email"
-                    value={guestEditForm.email}
-                    onChange={(e) => setGuestEditForm((f) => ({ ...f, email: e.target.value }))}
-                  />
-                  <Input
-                    label="Dietary"
-                    value={guestEditForm.dietaryPreferences}
-                    onChange={(e) => setGuestEditForm((f) => ({ ...f, dietaryPreferences: e.target.value }))}
-                  />
-                </div>
                 <Input
-                  label="Notes"
-                  value={guestEditForm.notes}
-                  onChange={(e) => setGuestEditForm((f) => ({ ...f, notes: e.target.value }))}
+                  label="Dietary preferences"
+                  value={editGuestForm.dietaryPreferences}
+                  onChange={(e) => setEditGuestForm({ ...editGuestForm, dietaryPreferences: e.target.value })}
                 />
-                <div className="flex gap-2">
-                  <Button type="submit" variant="primary" size="sm">
-                    Save guest
-                  </Button>
-                  <Button type="button" variant="secondary" size="sm" onClick={() => setEditingGuestId(null)}>
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            )}
-
-            {filteredGuests.length === 0 ? (
-              <div className="py-10 text-center space-y-2">
-                <Users className="w-8 h-8 text-muted mx-auto opacity-50" />
-                <p className="text-sm text-muted">
-                  {guests.length === 0
-                    ? 'Your guest list is empty. Import contacts or add a name above.'
-                    : 'No guests matched this filter.'}
-                </p>
               </div>
-            ) : (
-              <div className="divide-y divide-border overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="text-muted font-semibold uppercase">
-                      <th className="py-3 px-4">Guest</th>
-                      <th className="py-3 px-4">Response Status</th>
-                      <th className="py-3 px-4">Headcount (+1)</th>
-                      <th className="py-3 px-4">+1 Guest Names</th>
-                      <th className="py-3 px-4">Dietary &amp; Notes</th>
-                      {(event as any).costPerPerson > 0 && (
-                        <th className="py-3 px-4">{dict.space.upiCol} / {dict.space.paidLabel}</th>
-                      )}
-                      <th className="py-3 px-4">Responded</th>
-                      <th className="py-3 px-4" aria-label="Actions" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {filteredGuests.map((g) => (
-                      <tr key={g.id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
-                        <td className="py-3 px-4 font-medium text-foreground">
-                          <div className="flex items-center gap-2">
-                            <span className="text-lg leading-none">{(g as any).avatarEmoji || '👤'}</span>
-                            <span>{g.displayName}</span>
-                          </div>
-                          <div className="text-[11px] text-muted">{g.email || g.phoneNumber || 'Anonymous Guest'}</div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <Badge
-                            variant={
-                              g.status === 'going'
-                                ? 'going'
-                                : g.status === 'maybe'
-                                ? 'maybe'
-                                : g.status === 'declined'
-                                ? 'declined'
-                                : 'muted'
-                            }
-                          >
-                            {g.status === 'going'
-                              ? 'Accepted (Going)'
-                              : g.status === 'declined'
-                              ? 'Rejected (Declined)'
-                              : g.status === 'maybe'
-                              ? 'Tentative (Maybe)'
-                              : 'Invited (Pending)'}
-                          </Badge>
-                        </td>
-                        <td className="py-3 px-4 font-semibold text-foreground">
-                          1 {g.plusOnes > 0 && `+ ${g.plusOnes}`}
-                        </td>
-                        <td className="py-3 px-4 text-foreground font-medium">
-                          {((g as any).plusOneNames || []).length > 0 ? (
-                            <div className="flex flex-wrap gap-1">
-                              {(g as any).plusOneNames.map((name: string, i: number) => (
-                                <span key={i} className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px]">
-                                  {name}
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-muted">—</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-muted">
-                          {g.dietaryPreferences && <div className="text-foreground">🍽️ {g.dietaryPreferences}</div>}
-                          {g.notes && <div>&quot;{g.notes}&quot;</div>}
-                          {!g.dietaryPreferences && !g.notes && '—'}
-                        </td>
-                        {(event as any).costPerPerson > 0 && (
-                          <td className="py-3 px-4">
-                            <div className="text-[11px] text-muted">
-                              ₹{(event as any).costPerPerson} × {g.plusOnes + 1}
-                            </div>
-                            {(g as any).upiId && <div className="text-[11px] font-mono text-foreground">{(g as any).upiId}</div>}
-                            <button
-                              onClick={() => handleTogglePaid(g.id, !(g as any).paid)}
-                              className={`mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full transition-colors ${
-                                (g as any).paid
-                                  ? 'bg-success/20 text-success'
-                                  : 'bg-black/5 dark:bg-white/5 text-muted hover:text-foreground'
-                              }`}
-                            >
-                              {(g as any).paid ? `✓ ${dict.space.paidLabel}` : dict.space.markPaid}
-                            </button>
-                          </td>
-                        )}
-                        <td className="py-3 px-4 text-muted">
-                          {g.respondedAt ? new Date(g.respondedAt).toLocaleDateString() : '—'}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              onClick={() => startEditGuest(g)}
-                              title="Edit guest"
-                              className="p-1.5 rounded-lg text-muted hover:text-primary hover:bg-primary/10 transition-colors"
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleRemoveGuest(g.id)}
-                              title="Remove guest"
-                              className="p-1.5 rounded-lg text-muted hover:text-declined hover:bg-declined/10 transition-colors"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
-
-          {/* Google Drive album — also on Guest List for discoverability */}
-          <Card>
-            <div className="flex items-center justify-between mb-2">
-              <h2 className="text-base font-serif font-bold text-foreground flex items-center gap-2">
-                Google Drive photo album
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowDriveHelp(!showDriveHelp)}
-                className="text-[11px] text-primary hover:underline font-medium"
-              >
-                {showDriveHelp ? 'Hide help' : 'How it works'}
-              </button>
-            </div>
-            <p className="text-xs text-muted mb-3">
-              One tap creates a Drive folder guests can upload photos into.
-            </p>
-            <form onSubmit={handleSaveDriveAlbum} className="space-y-2">
-              <div className="flex flex-col sm:flex-row gap-2">
-                <Input
-                  placeholder="https://drive.google.com/..."
-                  value={driveAlbumUrl}
-                  onChange={(e) => setDriveAlbumUrl(e.target.value)}
-                />
-                <Button
-                  variant="primary"
-                  size="sm"
-                  type="button"
-                  onClick={handleGenerateDriveAlbum}
-                  isLoading={generatingDrive}
-                  className="shrink-0 text-xs"
-                >
-                  Generate upload link
+              <Input
+                label="Notes"
+                value={editGuestForm.notes}
+                onChange={(e) => setEditGuestForm({ ...editGuestForm, notes: e.target.value })}
+              />
+              <div className="flex gap-2">
+                <Button variant="primary" size="sm" type="submit">
+                  Save guest
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  type="button"
-                  onClick={handleOpenDriveToCreateFolder}
-                  className="shrink-0 text-xs"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  Open Drive
-                </Button>
-                <Button variant="secondary" size="sm" type="submit" isLoading={savingDrive} className="shrink-0">
-                  Save
+                <Button variant="secondary" size="sm" type="button" onClick={() => setEditingGuestId(null)}>
+                  Cancel
                 </Button>
               </div>
-              {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && (
-                <p className="text-xs text-amber-600">Use a valid Google Drive URL (drive.google.com/...).</p>
-              )}
-              {driveSuccess && (
-                <p className="text-xs text-success font-medium">
-                  Upload link ready — guests open it from the invite to add photos.
-                </p>
-              )}
-              {showDriveHelp && (
-                <ol className="mt-2 list-decimal list-inside text-xs text-muted space-y-1 leading-relaxed">
-                  <li>Click Generate — we create a folder in your Google Drive.</li>
-                  <li>Anyone with the link can upload (you stay the owner).</li>
-                  <li>The link is saved on the invite automatically.</li>
-                </ol>
-              )}
             </form>
-          </Card>
-        </div>
+          )}
+        </Card>
       )}
 
       {/* TAB: INVITE & SHARE */}
@@ -1867,7 +1504,7 @@ export default function ManageEventPage() {
               </h2>
               <Button variant="outline" size="sm" onClick={handleSelectSystemContacts}>
                 <Contact className="w-3.5 h-3.5 text-primary" />
-                Import from contacts
+                Select from Device Contacts
               </Button>
             </div>
             <p className="text-xs text-muted mb-4">{dict.space.shareNote}</p>
@@ -1884,9 +1521,43 @@ export default function ManageEventPage() {
               <Link href={`/i/${event.invitationToken}`} target="_blank">
                 <Button variant="outline" size="sm">
                   <ExternalLink className="w-3.5 h-3.5" />
-                  View Live Invite
+                  Preview &amp; RSVP
                 </Button>
               </Link>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(`You're invited to ${event.title}! RSVP here: ${inviteUrl}`)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Button variant="outline" size="sm" type="button">
+                  WhatsApp
+                </Button>
+              </a>
+              <a
+                href={`mailto:?subject=${encodeURIComponent(`Invitation: ${event.title}`)}&body=${encodeURIComponent(`You're invited!\n\n${inviteUrl}`)}`}
+              >
+                <Button variant="outline" size="sm" type="button">
+                  Email
+                </Button>
+              </a>
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                onClick={async () => {
+                  if (navigator.share) {
+                    await navigator.share({
+                      title: event.title,
+                      text: `You're invited to ${event.title}`,
+                      url: inviteUrl,
+                    });
+                    return;
+                  }
+                  await copyInviteLink();
+                }}
+              >
+                Share…
+              </Button>
             </div>
             <p className="text-[11px] text-muted mb-4 break-all bg-black/5 dark:bg-white/5 p-2 rounded-xl">
               {inviteUrl}
@@ -2048,6 +1719,33 @@ export default function ManageEventPage() {
       {/* TAB 3: COLLABORATIVE EVENT SPACE */}
       {activeTab === 'space' && (
         <>
+          <Card className="mb-6">
+            <h2 className="text-base font-serif font-bold text-foreground mb-2 flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-primary" />
+              Guest comments on your invite
+            </h2>
+            <p className="text-xs text-muted mb-4">
+              Guests can leave notes on the public RSVP page. Recent comments appear here for the host.
+            </p>
+            {hostComments.length === 0 ? (
+              <p className="text-xs text-muted text-center py-4">No comments yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {hostComments.slice(0, 8).map((c) => (
+                  <div key={c.id} className="rounded-xl border border-border px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-foreground">{c.authorName}</p>
+                      <span className="text-[10px] text-muted">
+                        {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : ''}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted mt-1">{c.message}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Announcements */}
             <div className="space-y-4">
@@ -2277,32 +1975,22 @@ export default function ManageEventPage() {
                 <form onSubmit={handleSaveDriveAlbum} className="space-y-2">
                   <div className="flex flex-col sm:flex-row gap-2">
                     <Input
-                      placeholder="Auto-generated or paste Drive folder link"
+                      placeholder="Paste your shared Google Drive folder link (https://drive.google.com/...)"
                       value={driveAlbumUrl}
                       onChange={(e) => setDriveAlbumUrl(e.target.value)}
                     />
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      type="button"
-                      onClick={handleGenerateDriveAlbum}
-                      isLoading={generatingDrive}
-                      className="shrink-0 text-xs"
-                    >
-                      Generate upload link
-                    </Button>
                     <Button
                       variant="outline"
                       size="sm"
                       type="button"
                       onClick={handleOpenDriveToCreateFolder}
-                      className="shrink-0 text-xs"
+                      className="shrink-0 text-xs text-primary border-primary/40"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
-                      Open Drive
+                      Open Google Drive ↗
                     </Button>
-                    <Button variant="secondary" size="sm" type="submit" isLoading={savingDrive} className="shrink-0">
-                      Save
+                    <Button variant="primary" size="sm" type="submit" isLoading={savingDrive} className="shrink-0">
+                      Save Album
                     </Button>
                     {isValidDriveUrl(driveAlbumUrl) && (
                       <a
@@ -2312,27 +2000,26 @@ export default function ManageEventPage() {
                         className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-success/40 bg-success/10 text-success text-xs font-semibold hover:bg-success/20 transition-colors shrink-0"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                        Open album
+                        Open Drive
                       </a>
                     )}
                   </div>
                   {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && (
                     <p className="text-xs text-amber-500 font-medium">
-                      Use a valid Google Drive URL (https://drive.google.com/...)
+                      ⚠️ Note: Please make sure your link is a valid Google Drive URL (https://drive.google.com/...)
                     </p>
                   )}
                   {driveSuccess && (
-                    <p className="text-xs text-success font-medium">
-                      Upload link saved — guests can add photos from the invite.
-                    </p>
+                    <p className="text-xs text-success font-medium">✓ Drive album link saved to public invitation pass!</p>
                   )}
                   {showDriveHelp && (
                     <div className="mt-3 p-3.5 rounded-xl bg-black/5 dark:bg-white/5 border border-border text-xs text-foreground space-y-1.5 animate-in fade-in">
-                      <p className="font-bold text-primary">Auto-generate photo upload link</p>
+                      <p className="font-bold text-primary">Steps to create and link your Google Drive folder:</p>
                       <ol className="list-decimal list-inside space-y-1 text-muted leading-relaxed">
-                        <li>Click <strong>Generate upload link</strong> and allow Drive access in Google.</li>
-                        <li>We create a folder in your Drive and share it so guests can upload.</li>
-                        <li>The link is saved on the invite automatically.</li>
+                        <li>Click <strong>&quot;Open Google Drive&quot;</strong> (opens <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" className="text-primary underline">drive.google.com</a>).</li>
+                        <li>Click <strong>&quot;+ New&quot; &gt; &quot;New folder&quot;</strong> (e.g. &quot;{event?.title || 'Party'} Photos&quot;).</li>
+                        <li>Right-click the created folder &gt; <strong>&quot;Share&quot;</strong> &gt; set General Access to <strong>&quot;Anyone with the link&quot;</strong> (Viewer or Editor).</li>
+                        <li>Click <strong>&quot;Copy link&quot;</strong>, paste it into the box above, and click <strong>&quot;Save Album&quot;</strong>!</li>
                       </ol>
                     </div>
                   )}
@@ -2440,46 +2127,29 @@ export default function ManageEventPage() {
         <div className="max-w-2xl mx-auto space-y-6">
           <Card>
             <h2 className="text-base font-serif font-bold text-foreground mb-1 flex items-center gap-2">
-              <AlarmClock className="w-4 h-4 text-primary" />
-              Auto-Reminders
+              <Bell className="w-4 h-4 text-primary" />
+              Schedule Event Reminder
             </h2>
             <p className="text-xs text-muted mb-3">
-              Email guests, ping the browser, and add the event to Google Calendar.
+              Trigger email and web notifications together, then offer Google Calendar for guests who want the date locked in.
             </p>
-
-            <div className="flex flex-wrap gap-2 mb-4">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setReminderChannel('email')}
-                className={reminderChannel === 'email' ? 'ring-2 ring-primary/40' : ''}
-              >
-                Email
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={async () => {
-                  setReminderChannel('push');
-                  await requestWebNotificationPermission();
-                }}
-                className={reminderChannel === 'push' ? 'ring-2 ring-primary/40' : ''}
-              >
-                Web notification
-              </Button>
+            {event && (
               <a
-                href={buildGoogleCalendarUrl()}
+                href={buildGoogleCalendarUrl({
+                  title: event.title,
+                  startAt: event.startAt,
+                  endAt: event.endAt,
+                  details: reminderMessage || event.description || '',
+                  location: event.location?.name || event.location?.address || '',
+                })}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-xl border border-border text-xs font-semibold hover:border-primary/40 transition-colors"
+                className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
               >
-                <CalendarPlus className="w-3.5 h-3.5 text-primary" />
-                Add to Google Calendar
+                <Calendar className="w-3.5 h-3.5" />
+                Add this event to Google Calendar
               </a>
-            </div>
-
+            )}
             <form onSubmit={handleCreateReminder} className="space-y-3">
               <Input
                 label="Subject"
@@ -2509,21 +2179,33 @@ export default function ManageEventPage() {
                 onChange={(e) => setReminderMessage(e.target.value)}
                 required
               />
-              <div className="flex flex-col gap-1.5 text-left">
-                <label htmlFor="reminder-channel" className="text-xs font-semibold text-muted uppercase">
-                  {dict.space.channelLabel}
-                </label>
-                <select
-                  id="reminder-channel"
-                  value={reminderChannel}
-                  onChange={(e) => setReminderChannel(e.target.value as 'email' | 'in_app' | 'push')}
-                  className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-                >
-                  <option value="email">Email</option>
-                  <option value="push">Web notification</option>
-                  <option value="in_app">In-app</option>
-                </select>
-              </div>
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-semibold text-muted uppercase">{dict.space.channelLabel}</legend>
+                <div className="flex flex-wrap gap-3">
+                  {(
+                    [
+                      { key: 'email', label: 'Email' },
+                      { key: 'in_app', label: 'Web notification' },
+                      { key: 'push', label: 'Push (when enabled)' },
+                    ] as const
+                  ).map((opt) => (
+                    <label
+                      key={opt.key}
+                      className="inline-flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={reminderChannels[opt.key]}
+                        onChange={(e) =>
+                          setReminderChannels({ ...reminderChannels, [opt.key]: e.target.checked })
+                        }
+                        className="rounded border-border text-primary focus:ring-primary"
+                      />
+                      {opt.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <Button variant="primary" size="sm" type="submit">
                 Queue Reminder
               </Button>

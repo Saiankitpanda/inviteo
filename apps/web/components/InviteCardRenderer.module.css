@@ -9,6 +9,80 @@
   box-shadow: rgba(15, 23, 42, 0.22) 0px 26px 40px -18px;
 }
 
+.effectLayer {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.auroraBlob,
+.orb,
+.starSpeck,
+.shimmerSweep {
+  position: absolute;
+  border-radius: 999px;
+}
+
+.auroraBlob {
+  width: 58%;
+  height: 48%;
+  filter: blur(42px);
+  opacity: 0.55;
+  animation: auroraDrift 9s ease-in-out infinite alternate;
+}
+
+.auroraBlob:nth-child(2) {
+  animation-delay: -3s;
+  opacity: 0.35;
+}
+
+.orb {
+  filter: blur(28px);
+  opacity: 0.4;
+  animation: orbFloat 7.5s ease-in-out infinite alternate;
+}
+
+.orb:nth-child(2) {
+  animation-delay: -2.5s;
+}
+
+.starSpeck {
+  width: 3px;
+  height: 3px;
+  background: currentColor;
+  opacity: 0.55;
+  animation: starTwinkle 2.8s ease-in-out infinite;
+}
+
+.shimmerSweep {
+  inset: -20% -40%;
+  width: 45%;
+  height: 140%;
+  background: linear-gradient(115deg, transparent 20%, color-mix(in srgb, var(--invite-primary) 45%, transparent) 50%, transparent 80%);
+  animation: shimmerMove 4.8s linear infinite;
+}
+
+@keyframes auroraDrift {
+  from { transform: translate(-8%, -6%) scale(1); }
+  to { transform: translate(10%, 8%) scale(1.12); }
+}
+
+@keyframes orbFloat {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(18px, -22px) scale(1.08); }
+}
+
+@keyframes starTwinkle {
+  0%, 100% { opacity: 0.2; transform: scale(0.8); }
+  50% { opacity: 0.85; transform: scale(1.2); }
+}
+
+@keyframes shimmerMove {
+  from { transform: translateX(-30%) rotate(12deg); }
+  to { transform: translateX(160%) rotate(12deg); }
+}
+
 @media (hover: hover) {
   .card3dWrap:hover .card3dInner {
     transform: rotate3d(0.45, 0.9, 0, 10deg);
@@ -18,178 +92,6 @@
 
 .layerLift {
   transform: translate3d(0, 0, 22px);
-}
-
-.effectLayer {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  z-index: 0;
-}
-
-.aurora {
-  opacity: 0.5;
-  background:
-    radial-gradient(circle at 18% 15%, color-mix(in srgb, var(--fx) 55%, transparent), transparent 55%),
-    radial-gradient(circle at 82% 80%, color-mix(in srgb, var(--fx) 33%, transparent), transparent 50%);
-  background-size: 140% 140%;
-  animation: auroraDrift 10s ease-in-out infinite alternate;
-}
-
-.orbs span {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(28px);
-  opacity: 0.35;
-  animation: orbFloat 7s ease-in-out infinite alternate;
-}
-
-.orbs span:nth-child(1) {
-  top: -12%;
-  right: -8%;
-  width: 48%;
-  height: 42%;
-}
-
-.orbs span:nth-child(2) {
-  bottom: -18%;
-  left: -10%;
-  width: 56%;
-  height: 48%;
-  animation-delay: 1.2s;
-  opacity: 0.25;
-}
-
-.orbs span:nth-child(3) {
-  top: 35%;
-  left: 40%;
-  width: 28%;
-  height: 24%;
-  animation-delay: 2.1s;
-  opacity: 0.2;
-}
-
-.starfield {
-  opacity: 0.45;
-  background-image: radial-gradient(var(--fx-text) 1px, transparent 1px);
-  background-size: 26px 26px;
-  animation: starTwinkle 3.5s ease-in-out infinite;
-}
-
-.shimmer {
-  opacity: 0.35;
-  background: linear-gradient(
-    125deg,
-    transparent 20%,
-    color-mix(in srgb, var(--fx) 44%, transparent) 50%,
-    transparent 80%
-  );
-  background-size: 220% 220%;
-  animation: shimmerSweep 4.5s linear infinite;
-}
-
-.grain {
-  opacity: 0.16;
-  background-image: radial-gradient(var(--fx-muted) 0.75px, transparent 0.75px);
-  background-size: 10px 10px;
-}
-
-.confetti span {
-  position: absolute;
-  top: -12%;
-  width: 8px;
-  height: 12px;
-  border-radius: 2px;
-  left: calc(6% + (var(--i) * 6.5%));
-  background: hsl(calc(var(--i) * 28), 85%, 58%);
-  animation: confettiFall calc(4s + var(--i) * 0.18s) linear infinite;
-  animation-delay: calc(var(--i) * -0.35s);
-}
-
-.hearts span {
-  position: absolute;
-  bottom: -10%;
-  left: calc(8% + (var(--i) * 11%));
-  font-size: clamp(12px, 2.4vw, 18px);
-  color: #fb7185;
-  opacity: 0.75;
-  animation: floatUp calc(5s + var(--i) * 0.25s) ease-in infinite;
-  animation-delay: calc(var(--i) * -0.45s);
-}
-
-.balloons span {
-  position: absolute;
-  bottom: -16%;
-  left: calc(10% + (var(--i) * 14%));
-  font-size: clamp(16px, 3vw, 22px);
-  animation: floatUp calc(6s + var(--i) * 0.3s) ease-in infinite;
-  animation-delay: calc(var(--i) * -0.6s);
-}
-
-@keyframes auroraDrift {
-  from {
-    transform: translate3d(-2%, -1%, 0) scale(1);
-  }
-  to {
-    transform: translate3d(3%, 2%, 0) scale(1.08);
-  }
-}
-
-@keyframes orbFloat {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(8%, -6%, 0) scale(1.12);
-  }
-}
-
-@keyframes starTwinkle {
-  0%,
-  100% {
-    opacity: 0.28;
-  }
-  50% {
-    opacity: 0.55;
-  }
-}
-
-@keyframes shimmerSweep {
-  from {
-    background-position: 0% 50%;
-  }
-  to {
-    background-position: 100% 50%;
-  }
-}
-
-@keyframes confettiFall {
-  0% {
-    transform: translate3d(0, -10%, 0) rotate(0deg);
-    opacity: 0;
-  }
-  10% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate3d(12px, 120%, 0) rotate(320deg);
-    opacity: 0.15;
-  }
-}
-
-@keyframes floatUp {
-  0% {
-    transform: translate3d(0, 0, 0) scale(0.9);
-    opacity: 0;
-  }
-  15% {
-    opacity: 0.85;
-  }
-  100% {
-    transform: translate3d(10px, -120%, 0) scale(1.05);
-    opacity: 0;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -206,13 +108,10 @@
     transform: none;
   }
 
-  .aurora,
-  .orbs span,
-  .starfield,
-  .shimmer,
-  .confetti span,
-  .hearts span,
-  .balloons span {
+  .auroraBlob,
+  .orb,
+  .starSpeck,
+  .shimmerSweep {
     animation: none !important;
   }
 }

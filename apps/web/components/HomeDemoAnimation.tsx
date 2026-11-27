@@ -1,85 +1,69 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw, Sparkles, UserPlus } from 'lucide-react';
+import { EventPreview3D } from '@/components/events/EventPreview3D';
 import styles from './HomeDemoAnimation.module.css';
 
-type Side = 'left' | 'right';
 type Bubble =
-  | { kind: 'text'; side: Side; sender: string; color: string; text: string; delay: number }
-  | { kind: 'link'; side: Side; sender: string; color: string; delay: number }
-  | { kind: 'typing'; side: Side; sender: string; color: string; delay: number };
+  | { kind: 'text'; from: 'them' | 'me'; name: string; text: string; time: string }
+  | { kind: 'system'; text: string }
+  | { kind: 'invite'; from: 'me'; name: string; time: string; caption: string };
 
 type Scene = {
-  label: string;
+  title: string;
   status: string;
   bubbles: Bubble[];
 };
 
 const SCENES: Scene[] = [
   {
-    label: 'Friday plans',
-    status: 'Meera shared the invite',
+    title: 'Saturday Club',
+    status: 'Meera is typing…',
     bubbles: [
-      { kind: 'text', side: 'left', sender: 'Riya', color: '#f0cdbd', text: "what's happening friday???", delay: 0 },
-      { kind: 'text', side: 'left', sender: 'Kabir', color: '#cbdcc9', text: 'nothing yet lol', delay: 0.55 },
-      { kind: 'text', side: 'right', sender: 'Meera', color: '#e2d1f3', text: 'party @ mine?', delay: 1.1 },
-      { kind: 'link', side: 'right', sender: 'Meera', color: '#e2d1f3', delay: 1.65 },
-      { kind: 'typing', side: 'left', sender: 'Riya', color: '#f0cdbd', delay: 2.35 },
+      { kind: 'text', from: 'them', name: 'Riya', text: 'guys, Saturday dinner is still on right? 👀', time: '8:10 PM' },
+      { kind: 'text', from: 'them', name: 'Arjun', text: 'yes! someone pick a spot and send the invite', time: '8:10 PM' },
+      { kind: 'text', from: 'me', name: 'Meera', text: 'on it — making a rooftop supper card now', time: '8:11 PM' },
+      { kind: 'system', text: 'Meera added Kabir to the conversation' },
+      { kind: 'text', from: 'me', name: 'Meera', text: 'Kabir, you in? dropping the invite link 👇', time: '8:11 PM' },
+      {
+        kind: 'invite',
+        from: 'me',
+        name: 'Meera',
+        time: '8:11 PM',
+        caption: 'inviteo.app/i/rooftop · Tap to RSVP',
+      },
     ],
   },
   {
-    label: 'Everyone RSVPs',
-    status: '4/4 friends signed up · Going',
+    title: 'Saturday Club',
+    status: '4 people signed up',
     bubbles: [
-      { kind: 'text', side: 'left', sender: 'Kabir', color: '#cbdcc9', text: 'signed up! +1 for me 🎸', delay: 0 },
-      { kind: 'text', side: 'left', sender: 'Riya', color: '#f0cdbd', text: "i'm in too! added my veggie note", delay: 0.55 },
-      { kind: 'text', side: 'right', sender: 'Arjun', color: '#e8d9af', text: "just RSVP'd Going 🥂", delay: 1.1 },
-      { kind: 'link', side: 'right', sender: 'Meera', color: '#e2d1f3', delay: 1.65 },
-      { kind: 'text', side: 'left', sender: 'Riya', color: '#f0cdbd', text: 'see you saturday!!', delay: 2.25 },
+      { kind: 'text', from: 'them', name: 'Kabir', text: 'signed up! +1 for me, bringing the guitar 🎸', time: '8:12 PM' },
+      { kind: 'text', from: 'them', name: 'Riya', text: "i'm in too — added veggie preference in the invite", time: '8:12 PM' },
+      { kind: 'text', from: 'them', name: 'Arjun', text: 'just RSVP’d Going — putting drinks on the list 🥂', time: '8:13 PM' },
+      { kind: 'text', from: 'me', name: 'Meera', text: '4/4 signed up!! see everyone Saturday at 7:30 🎉', time: '8:13 PM' },
+      {
+        kind: 'invite',
+        from: 'me',
+        name: 'Meera',
+        time: '8:13 PM',
+        caption: 'Live RSVP · 4 Going',
+      },
     ],
   },
   {
-    label: 'Reminders land',
-    status: 'Email · Web · Calendar synced',
+    title: 'Saturday Club',
+    status: 'Reminders & calendar live',
     bubbles: [
-      { kind: 'text', side: 'right', sender: 'Meera', color: '#e2d1f3', text: '📣 Reminder: doors at 7:30 — ring buzzer #12', delay: 0 },
-      { kind: 'link', side: 'right', sender: 'Meera', color: '#e2d1f3', delay: 0.7 },
-      { kind: 'text', side: 'left', sender: 'Arjun', color: '#e8d9af', text: 'added to Google Calendar ✓', delay: 1.35 },
-      { kind: 'text', side: 'left', sender: 'Kabir', color: '#cbdcc9', text: 'got the email + web ping too', delay: 1.9 },
-      { kind: 'text', side: 'left', sender: 'Riya', color: '#f0cdbd', text: 'perfect — on my way 🫶', delay: 2.45 },
+      { kind: 'text', from: 'them', name: 'Arjun', text: 'added to Google Calendar — directions are clear', time: '8:14 PM' },
+      { kind: 'text', from: 'them', name: 'Kabir', text: 'dropped songs in the shared playlist 🎶', time: '8:14 PM' },
+      { kind: 'system', text: 'Meera scheduled a reminder · email + web notification' },
+      { kind: 'text', from: 'me', name: 'Meera', text: 'updates & menu are live in the event room!', time: '8:15 PM' },
+      { kind: 'text', from: 'them', name: 'Riya', text: 'this is gonna be such a good night 🫶', time: '8:15 PM' },
     ],
   },
 ];
-
-function Avatar({ name, color }: { name: string; color: string }) {
-  return (
-    <span className={styles.avatar} style={{ backgroundColor: color }} aria-hidden="true">
-      {name[0]}
-    </span>
-  );
-}
-
-function LinkPreview() {
-  return (
-    <Link href="/sample?theme=rooftop-sunset" className={styles.linkCard}>
-      <div className={styles.linkHero} aria-hidden="true">
-        <span className={styles.linkBrand}>inviteo.app</span>
-        <strong>Rooftop Supper</strong>
-        <span>Sat · 7:30 PM · Indiranagar</span>
-      </div>
-      <div className={styles.linkMeta}>
-        <span className={styles.linkIcon}>🎉</span>
-        <div>
-          <p>RSVP to Rooftop Supper</p>
-          <small>inviteo</small>
-        </div>
-        <span className={styles.viewBtn}>View</span>
-      </div>
-    </Link>
-  );
-}
 
 export function HomeDemoAnimation() {
   const [index, setIndex] = useState(0);
@@ -89,7 +73,9 @@ export function HomeDemoAnimation() {
   const [scrolling, setScrolling] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
+  const [composeStep, setComposeStep] = useState(0);
   const sectionRef = useRef<HTMLElement | null>(null);
+  const threadRef = useRef<HTMLDivElement | null>(null);
   const active = playing && visible && !reduced && !scrolling && !hovered && tabVisible;
   const scene = SCENES[index];
 
@@ -139,15 +125,30 @@ export function HomeDemoAnimation() {
   }, []);
 
   useEffect(() => {
+    setComposeStep(0);
+  }, [index]);
+
+  useEffect(() => {
     if (!active) return;
-    const timer = window.setTimeout(() => setIndex((i) => (i + 1) % SCENES.length), 7000);
+    if (composeStep < scene.bubbles.length) {
+      const timer = window.setTimeout(() => setComposeStep((s) => s + 1), composeStep === 0 ? 350 : 900);
+      return () => window.clearTimeout(timer);
+    }
+    const timer = window.setTimeout(() => setIndex((i) => (i + 1) % SCENES.length), 4200);
     return () => window.clearTimeout(timer);
-  }, [active, index]);
+  }, [active, composeStep, index, scene.bubbles.length]);
+
+  useEffect(() => {
+    if (!threadRef.current) return;
+    threadRef.current.scrollTop = threadRef.current.scrollHeight;
+  }, [composeStep, index]);
 
   const navigate = (next: number) => {
     setPlaying(false);
     setIndex((next + SCENES.length) % SCENES.length);
   };
+
+  const visibleBubbles = reduced ? scene.bubbles : scene.bubbles.slice(0, composeStep);
 
   return (
     <section
@@ -157,14 +158,11 @@ export function HomeDemoAnimation() {
       data-running={active}
     >
       <header className={styles.header}>
-        <span className={styles.eyebrow}>MORE THAN AN INVITE</span>
-        <h2 className={styles.title}>Share in a natural conversation</h2>
-        <p className={styles.subtitle}>
-          Drop the invite into chat — guests RSVP from the link, no app install needed.
+        <span className={styles.eyebrow}>NATURAL GROUP CHAT · SHARE THE INVITE</span>
+        <h2 className={styles.heading}>Chat like iMessage. Add friends. Send the link.</h2>
+        <p className={styles.subhead}>
+          Illustrative demo — Meera adds Kabir, drops an inviteo link, and everyone RSVPs in the same thread.
         </p>
-        <span className={styles.demoNotice}>
-          <Sparkles size={12} aria-hidden="true" /> {scene.label} · Illustrative demo
-        </span>
       </header>
 
       <div
@@ -175,64 +173,76 @@ export function HomeDemoAnimation() {
         onPointerLeave={() => setHovered(false)}
         onFocusCapture={() => setPlaying(false)}
       >
-        <div className={styles.phoneChrome} aria-hidden="true">
-          <span className={styles.notch} />
-          <span>Messages</span>
+        <div className={styles.notch} aria-hidden="true" />
+        <div className={styles.chatHeader}>
+          <div className={styles.avatars} aria-hidden="true">
+            <span style={{ background: '#f0cdbd' }}>R</span>
+            <span style={{ background: '#e2d1f3' }}>M</span>
+            <span style={{ background: '#e8d9af' }}>A</span>
+            <span style={{ background: '#cbdcc9' }}>K</span>
+          </div>
+          <div className={styles.chatMeta}>
+            <strong>{scene.title}</strong>
+            <span>{scene.status}</span>
+          </div>
+          <span className={styles.addHint} title="Add person">
+            <UserPlus size={16} aria-hidden="true" />
+          </span>
         </div>
 
-        <div className={styles.thread} role="log" aria-live="polite">
-          {scene.bubbles.map((bubble, i) => {
-            const key = `${index}-${i}-${bubble.kind}`;
-            if (bubble.kind === 'typing') {
+        <div ref={threadRef} className={styles.thread} role="log" aria-live="polite">
+          {visibleBubbles.map((bubble, i) => {
+            if (bubble.kind === 'system') {
               return (
-                <div
-                  key={key}
-                  className={`${styles.row} ${styles.left}`}
-                  style={{ ['--arrive-delay' as string]: `${bubble.delay}s` }}
-                  data-enter={active}
-                >
-                  <Avatar name={bubble.sender} color={bubble.color} />
-                  <div className={`${styles.bubble} ${styles.incoming} ${styles.typing}`}>
-                    <span />
-                    <span />
-                    <span />
-                  </div>
+                <div key={`${index}-sys-${i}`} className={styles.system} data-enter={active}>
+                  {bubble.text}
                 </div>
               );
             }
 
-            if (bubble.kind === 'link') {
+            if (bubble.kind === 'invite') {
               return (
                 <div
-                  key={key}
-                  className={`${styles.row} ${styles.right}`}
-                  style={{ ['--arrive-delay' as string]: `${bubble.delay}s` }}
+                  key={`${index}-invite-${i}`}
+                  className={`${styles.row} ${styles.me}`}
                   data-enter={active}
                 >
                   <div className={styles.stack}>
-                    <LinkPreview />
+                    <span className={styles.name}>{bubble.name}</span>
+                    <div className={`${styles.bubble} ${styles.blue} ${styles.inviteBubble}`}>
+                      <p className={styles.inviteCaption}>{bubble.caption}</p>
+                      <div className={styles.inviteCard}>
+                        <EventPreview3D
+                          title="Rooftop Supper"
+                          description="Sat · 7:30 PM · Indiranagar"
+                          startAt="2026-12-12T19:30:00+05:30"
+                          accentColor="#3f513b"
+                          textColor="#fff4d9"
+                          coverImage="/assets/covers/dinner.svg"
+                          href="/sample?theme=rooftop-sunset"
+                          actionLabel="Open invite"
+                        />
+                      </div>
+                    </div>
+                    <time className={styles.time}>{bubble.time} · Delivered</time>
                   </div>
-                  <Avatar name={bubble.sender} color={bubble.color} />
                 </div>
               );
             }
 
             return (
               <div
-                key={key}
-                className={`${styles.row} ${bubble.side === 'right' ? styles.right : styles.left}`}
-                style={{ ['--arrive-delay' as string]: `${bubble.delay}s` }}
+                key={`${index}-msg-${i}`}
+                className={`${styles.row} ${bubble.from === 'me' ? styles.me : styles.them}`}
                 data-enter={active}
               >
-                {bubble.side === 'left' && <Avatar name={bubble.sender} color={bubble.color} />}
-                <p
-                  className={`${styles.bubble} ${
-                    bubble.side === 'right' ? styles.outgoing : styles.incoming
-                  }`}
-                >
-                  {bubble.text}
-                </p>
-                {bubble.side === 'right' && <Avatar name={bubble.sender} color={bubble.color} />}
+                <div className={styles.stack}>
+                  <span className={styles.name}>{bubble.name}</span>
+                  <p className={`${styles.bubble} ${bubble.from === 'me' ? styles.blue : styles.gray}`}>
+                    {bubble.text}
+                  </p>
+                  <time className={styles.time}>{bubble.time}</time>
+                </div>
               </div>
             );
           })}
@@ -240,11 +250,13 @@ export function HomeDemoAnimation() {
 
         <div className={styles.composer} aria-hidden="true">
           <span className={styles.plus}>+</span>
-          <span className={styles.inputFake}>iMessage</span>
+          <div className={styles.composerField}>
+            <Sparkles size={12} />
+            iMessage · invite link ready
+          </div>
+          <span className={styles.send}>↑</span>
         </div>
       </div>
-
-      <p className={styles.status}>{scene.status}</p>
 
       <footer className={styles.footer}>
         <div className={styles.progress} aria-label={`Scene ${index + 1} of ${SCENES.length}`}>

@@ -66,25 +66,41 @@ export async function POST(
       });
     }
 
-    const validated = scheduleReminderSchema.parse(body);
+    // Accept either scheduledAt or scheduledFor from the host UI.
+    const scheduledAt = body.scheduledAt || body.scheduledFor || new Date().toISOString();
+    const validated = scheduleReminderSchema.parse({ ...body, scheduledAt });
     const docRef = adminDb.collection('reminderJobs').doc();
     const now = new Date().toISOString();
 
-    const newJob: ReminderJob = {
-      id: docRef.id,
-      eventId,
-      scheduledAt: validated.scheduledAt,
-      audience: validated.audience,
-      subject: validated.subject,
-      message: validated.message,
-      channel: validated.channel,
-      status: 'queued',
-      createdAt: now,
-      updatedAt: now,
-    };
+    // Multi-channel: host may request email + in-app (+ optional push) in one schedule.
+    const channels: Array<ReminderJob['channel']> = Array.isArray(body.channels)
+      ? body.channels.filter((c: string) => ['email', 'push', 'sms', 'in_app'].includes(c))
+      : [validated.channel];
+    const uniqueChannels = Array.from(new Set(channels.length ? channels : [validated.channel]));
 
-    await docRef.set(newJob);
-    return NextResponse.json({ success: true, reminder: newJob }, { status: 201 });
+    const created: ReminderJob[] = [];
+    for (const channel of uniqueChannels) {
+      const channelRef = uniqueChannels.length === 1 ? docRef : adminDb.collection('reminderJobs').doc();
+      const newJob: ReminderJob = {
+        id: channelRef.id,
+        eventId,
+        scheduledAt: validated.scheduledAt,
+        audience: validated.audience,
+        subject: validated.subject,
+        message: validated.message,
+        channel,
+        status: 'queued',
+        createdAt: now,
+        updatedAt: now,
+      };
+      await channelRef.set(newJob);
+      created.push(newJob);
+    }
+
+    return NextResponse.json(
+      { success: true, reminder: created[0], reminders: created },
+      { status: 201 }
+    );
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }

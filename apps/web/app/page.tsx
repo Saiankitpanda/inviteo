@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { HomeDemoAnimation } from '@/components/HomeDemoAnimation';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
-import { Sparkles, ArrowRight } from 'lucide-react';
+import { Clock3, Sparkles, ArrowRight } from 'lucide-react';
 
 export default function HomePage() {
   return (
@@ -25,6 +25,11 @@ export default function HomePage() {
           Create breathtaking invitations, track RSVPs seamlessly, and collaborate with your guests before, during, and after your celebration.
         </p>
 
+        <div className="inline-flex items-center gap-2 text-sm text-foreground/80 font-medium">
+          <Clock3 className="w-4 h-4 text-primary" aria-hidden="true" />
+          Most hosts publish their first invite in under 3 minutes.
+        </div>
+
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
           <Link href="/app/events/new" className="w-full sm:w-auto">
             <Button variant="primary" size="lg" className="w-full sm:w-auto min-h-[44px]">
@@ -37,8 +42,12 @@ export default function HomePage() {
               Open Sample Event
             </Button>
           </Link>
+          <Link href="/app/templates" className="w-full sm:w-auto">
+            <Button variant="secondary" size="lg" className="w-full sm:w-auto min-h-[44px]">
+              Explore Templates
+            </Button>
+          </Link>
         </div>
-        <p className="text-xs sm:text-sm text-muted pt-1">Takes about 30 seconds · Preview, then share anywhere</p>
       </section>
 
       {/* Looping Illustrative Demonstration */}
@@ -55,10 +64,10 @@ export default function HomePage() {
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6 justify-items-center">
           {[
-            { title: 'Birthday Soirée', desc: 'Confetti, music & cake.', date: '2026-12-05T19:00:00Z', color: '#6d28d9', themeId: 'birthday' },
-            { title: 'Sangeet & Wedding', desc: 'Ivory, gold & celebrations.', date: '2026-12-14T18:30:00Z', color: '#9a6b2f', themeId: 'wedding' },
-            { title: 'Candlelit Dinner', desc: 'Intimate supper club.', date: '2026-12-20T20:00:00Z', color: '#e07a5f', themeId: 'candlelit' },
-            { title: 'Neon House Party', desc: 'Late-night DJ & drinks.', date: '2026-12-27T22:00:00Z', color: '#ec4899', themeId: 'midnight-disco' },
+            { title: 'Birthday Soirée', desc: 'Confetti, music & cake.', date: '2026-12-05T19:00:00Z', color: '#6d28d9', themeId: 'birthday', cover: '/assets/covers/birthday.svg' },
+            { title: 'Sangeet & Wedding', desc: 'Ivory, gold & celebrations.', date: '2026-12-14T18:30:00Z', color: '#9a6b2f', themeId: 'wedding', cover: '/assets/covers/wedding.svg' },
+            { title: 'Candlelit Dinner', desc: 'Intimate supper club.', date: '2026-12-20T20:00:00Z', color: '#e07a5f', themeId: 'candlelit', cover: '/assets/covers/dinner.svg' },
+            { title: 'Neon House Party', desc: 'Late-night DJ & drinks.', date: '2026-12-27T22:00:00Z', color: '#ec4899', themeId: 'midnight-disco', cover: '/assets/covers/house-party.svg' },
           ].map((item) => (
             <EventPreview3D
               key={item.title}
@@ -66,6 +75,7 @@ export default function HomePage() {
               description={item.desc}
               startAt={item.date}
               accentColor={item.color}
+              coverImage={item.cover}
               href={`/sample?theme=${item.themeId}`}
               actionLabel="Preview"
             />
@@ -78,24 +88,24 @@ export default function HomePage() {
         {[
           {
             step: 1,
-            title: 'Create in ~30 seconds',
-            description: 'Pick a cover, font and moving effect, fill the essentials, then preview your invite.',
+            title: 'Design & Publish',
+            description: 'Pick a theme, customize fonts and covers, then generate a shareable invitation link.',
             accentColor: '#6d28d9',
             href: '/app/events/new',
-            actionLabel: 'Create for free',
+            actionLabel: 'Create an invite',
           },
           {
             step: 2,
-            title: 'Guests RSVP & comment',
-            description: 'Friends respond from the link, leave activity notes, and stay aligned without installing an app.',
+            title: 'Frictionless RSVP',
+            description: 'Guests respond in seconds using the tactile Directional RSVP dial — no app install required.',
             accentColor: '#9a3412',
             href: '/sample#sample-rsvp',
             actionLabel: 'Try RSVP',
           },
           {
             step: 3,
-            title: 'Remind & share',
-            description: 'Send email or web reminders, add Google Calendar, then share across WhatsApp, mail and more.',
+            title: 'Live Event Space',
+            description: 'Share Spotify playlists, run polls, reveal directions after RSVP, and collect memories in Google Drive.',
             accentColor: '#3730a3',
             href: '/app',
             actionLabel: 'Open workspace',

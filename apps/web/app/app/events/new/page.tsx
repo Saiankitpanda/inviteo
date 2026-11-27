@@ -8,20 +8,14 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { EventCategory } from '@inviteo/domain';
-import { MapPin, Eye, Save, Share2, Music, Video, ExternalLink, Shuffle, Crown, Users, Tag, Link2, Gift, Shirt, Utensils } from 'lucide-react';
+import { Sparkles, Calendar, MapPin, Eye, Save, Share2, Music, Video, ExternalLink, Shuffle, Crop } from 'lucide-react';
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
-import { createSharedPhotoAlbumFolder } from '@/lib/googleDriveAlbum';
-import { createGoogleMeetLink, isValidMeetUrl } from '@/lib/googleMeet';
-import {
-  getSpotifyRecommendations,
-  isValidSpotifyUrl,
-  pickSpotifyPlaylistForTheme,
-} from '@/lib/spotifyPlaylists';
 import { authFetch } from '@/lib/authFetch';
-import { upsertEventInCache } from '@/lib/hooks/useMyEvents';
 import {
   INVITE_THEMES,
+  FONT_OPTIONS,
+  BACKGROUND_EFFECTS,
   pickRandomThemeSelection,
   FontOptionId,
   BackgroundEffectId,
@@ -30,8 +24,6 @@ import {
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
 import { ImageCropperModal } from '@/components/ImageCropperModal';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
-import { ThemeStudioSection } from '@/components/themes/ThemeStudioSection';
-import { CoverStudio } from '@/components/themes/CoverStudio';
 
 const TEMPLATES: Array<{ id: string; category: EventCategory; title: string; cover: string }> = [
   { id: 'birthday', category: 'birthday', title: 'Birthday Celebration', cover: '/assets/covers/birthday.svg' },
@@ -46,23 +38,14 @@ const TEMPLATES: Array<{ id: string; category: EventCategory; title: string; cov
 
 export default function NewEventPage() {
   const router = useRouter();
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const { dict } = useAppTheme();
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [hostNickname, setHostNickname] = useState('');
   const [category, setCategory] = useState<EventCategory>('birthday');
   const [selectedTemplate, setSelectedTemplate] = useState(TEMPLATES[0]);
   const [startAt, setStartAt] = useState('');
-  const [showOptional, setShowOptional] = useState({
-    link: false,
-    playlist: false,
-    registry: false,
-    dress: false,
-    food: false,
-    more: false,
-  });
 
   // Location & Online/Offline
   const [isOnline, setIsOnline] = useState(false);
@@ -85,8 +68,8 @@ export default function NewEventPage() {
 
   // Decorations & personalization
   const [themeId, setThemeId] = useState<string>('birthday');
-  const [fontId, setFontId] = useState<FontOptionId>('classic');
-  const [effectId, setEffectId] = useState<BackgroundEffectId>('balloons');
+  const [fontId, setFontId] = useState<FontOptionId>('playful');
+  const [effectId, setEffectId] = useState<BackgroundEffectId>('aurora');
   const [customCoverUrl, setCustomCoverUrl] = useState<string>('');
   const [cropperOpen, setCropperOpen] = useState(false);
   const [emojiDecorations, setEmojiDecorations] = useState<string[]>([]);
@@ -103,11 +86,9 @@ export default function NewEventPage() {
   const [addressSuggestions, setAddressSuggestions] = useState<
     Array<{ name: string; address: string; mapsUrl: string; phone?: string; website?: string }>
   >([]);
-  const [activeSuggestionField, setActiveSuggestionField] = useState<'location' | 'address' | null>(null);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [showDriveHelp, setShowDriveHelp] = useState(false);
-  const [generatingDrive, setGeneratingDrive] = useState(false);
   const [driveGenerated, setDriveGenerated] = useState(false);
-  const [generatingMeet, setGeneratingMeet] = useState(false);
 
   // RSVP settings & Inviteo 2.0 Privacy / Questionnaire
   const [allowPlusOnes, setAllowPlusOnes] = useState(true);
@@ -151,7 +132,6 @@ export default function NewEventPage() {
         const parsed = JSON.parse(draft);
         if (parsed.title) setTitle(parsed.title);
         if (parsed.description) setDescription(parsed.description);
-        if (parsed.hostNickname) setHostNickname(parsed.hostNickname);
         if (parsed.category) setCategory(parsed.category);
         if (parsed.startAt) setStartAt(parsed.startAt);
         if (parsed.locationName) setLocationName(parsed.locationName);
@@ -177,7 +157,6 @@ export default function NewEventPage() {
       JSON.stringify({
         title,
         description,
-        hostNickname,
         category,
         startAt,
         locationName,
@@ -195,101 +174,16 @@ export default function NewEventPage() {
     );
   };
 
-  // Prefill Drive album: profile default (from Google signup) → env fallback
+  // Pre-fill the Google Drive album link from the owner's env config, if set
   useEffect(() => {
-    const fromProfile = (profile as any)?.defaultDriveAlbumUrl as string | undefined;
     const envDrive = process.env.NEXT_PUBLIC_GOOGLE_DRIVE_FOLDER_URL;
-    if (fromProfile) setDriveAlbumUrl(fromProfile);
-    else if (envDrive) setDriveAlbumUrl(envDrive);
+    if (envDrive) setDriveAlbumUrl(envDrive);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [(profile as any)?.defaultDriveAlbumUrl]);
+  }, []);
 
   const handleOpenDriveToCreateFolder = () => {
     window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener,noreferrer');
     setShowDriveHelp(true);
-  };
-
-  const handleGenerateDriveAlbum = async (opts?: { quiet?: boolean }): Promise<string | null> => {
-    setGeneratingDrive(true);
-    try {
-      const { url } = await createSharedPhotoAlbumFolder(title || selectedTemplate.title, user);
-      setDriveAlbumUrl(url);
-      return url;
-    } catch (err: any) {
-      const msg =
-        err?.code === 'auth/popup-closed-by-user'
-          ? 'Google sign-in was cancelled.'
-          : err?.message || 'Could not create Drive folder.';
-      if (!opts?.quiet) {
-        alert(`${msg}\n\nTip: Enable Drive API if prompted, allow Drive in the Google popup, or paste a folder link manually.`);
-      } else {
-        console.warn('[inviteo] Drive auto-generate skipped:', msg);
-      }
-      return null;
-    } finally {
-      setGeneratingDrive(false);
-    }
-  };
-
-  const ensureDriveAlbumForPublish = async (): Promise<string> => {
-    if (isValidDriveUrl(driveAlbumUrl)) return driveAlbumUrl.trim();
-    const fromProfile = String((profile as any)?.defaultDriveAlbumUrl || '').trim();
-    if (isValidDriveUrl(fromProfile)) {
-      setDriveAlbumUrl(fromProfile);
-      return fromProfile;
-    }
-    // Quiet on publish so a missing Drive API never blocks Meet/Spotify publish
-    const generated = await handleGenerateDriveAlbum({ quiet: true });
-    return generated || '';
-  };
-
-  const handleGenerateMeetLink = async (): Promise<string | null> => {
-    setGeneratingMeet(true);
-    try {
-      const { meetUrl } = await createGoogleMeetLink(
-        {
-          title: title || selectedTemplate.title,
-          startAt: startAt || null,
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-        },
-        user
-      );
-      setOnlineUrl(meetUrl);
-      setIsOnline(true);
-      return meetUrl;
-    } catch (err: any) {
-      const msg =
-        err?.code === 'auth/popup-closed-by-user'
-          ? 'Google sign-in was cancelled.'
-          : err?.message || 'Could not create Google Meet link.';
-      alert(`${msg}\n\nTip: Allow Calendar access in the Google popup, or paste a Meet/Zoom link manually.`);
-      return null;
-    } finally {
-      setGeneratingMeet(false);
-    }
-  };
-
-  const ensureMeetLinkForPublish = async (): Promise<string> => {
-    if (onlineUrl.trim()) return onlineUrl.trim();
-    const generated = await handleGenerateMeetLink();
-    return generated || '';
-  };
-
-  const handleAutoGenerateSpotify = () => {
-    const activeTheme = getThemeById(themeId);
-    const picked = pickSpotifyPlaylistForTheme({
-      category,
-      themeId,
-      themeCategory: activeTheme.category,
-    });
-    setMusicUrl(picked.url);
-    setShowOptional((s) => ({ ...s, playlist: true }));
-    return picked.url;
-  };
-
-  const ensureSpotifyForPublish = (): string => {
-    if (isValidSpotifyUrl(musicUrl)) return musicUrl.trim();
-    return handleAutoGenerateSpotify();
   };
 
   const sticker = STICKERS.find((s) => s.id === stickerId);
@@ -304,17 +198,10 @@ export default function NewEventPage() {
     );
   };
 
-  // Live debounced address/venue autofill suggestions (one field at a time)
+  // Live debounced address/venue autofill suggestions
   useEffect(() => {
-    if (isOnline || !activeSuggestionField) {
-      setAddressSuggestions([]);
-      return;
-    }
-    const query = (
-      activeSuggestionField === 'address' ? address : locationName
-    ).trim();
-    if (query.length < 3) {
-      setAddressSuggestions([]);
+    const query = (address.trim().length >= 3 ? address : locationName).trim();
+    if (isOnline || query.length < 3 || !showSuggestions) {
       return;
     }
     const timer = setTimeout(async () => {
@@ -322,21 +209,14 @@ export default function NewEventPage() {
         const res = await fetch(`/api/places/autocomplete?q=${encodeURIComponent(query)}`);
         const data = await res.json();
         if (data.success && Array.isArray(data.suggestions)) {
-          const seen = new Set<string>();
-          const unique = data.suggestions.filter((item: { address?: string; name?: string }) => {
-            const key = `${item.name || ''}|${item.address || ''}`.toLowerCase();
-            if (seen.has(key)) return false;
-            seen.add(key);
-            return true;
-          });
-          setAddressSuggestions(unique);
+          setAddressSuggestions(data.suggestions);
         }
       } catch {
         // ignore
       }
-    }, 280);
+    }, 300);
     return () => clearTimeout(timer);
-  }, [address, locationName, isOnline, activeSuggestionField]);
+  }, [address, locationName, isOnline, showSuggestions]);
 
   // Fetches venue details from Google Places (New) when a key is configured;
   // without a key it attaches a Google Maps search link automatically.
@@ -397,43 +277,16 @@ export default function NewEventPage() {
     }
   };
 
-  const handleSubmit = async (publishNow = false, openPublicInvite = false) => {
+  const handleSubmit = async (publishNow = false) => {
     if (!title.trim()) {
       setError('Please provide an event title');
       return;
     }
 
-    const emulator = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true';
-    const isDemoUser = Boolean(user?.uid?.startsWith('demo-') || user?.providerId === 'demo');
-    if (!user?.uid || (!emulator && isDemoUser)) {
-      setError('Please sign in to save or publish. Your account is required so events appear in Firebase.');
-      router.push(`/login?next=${encodeURIComponent('/app/events/new')}`);
-      return;
-    }
-
     setError(null);
     setLoading(true);
-    saveLocalDraft();
 
     try {
-      // Auto-attach a Drive upload folder on publish so guests always get a link
-      let resolvedDrive = driveAlbumUrl;
-      if (publishNow && !isValidDriveUrl(resolvedDrive)) {
-        resolvedDrive = await ensureDriveAlbumForPublish();
-      }
-
-      // Auto-create Google Meet when publishing an online event without a link
-      let resolvedOnline = onlineUrl;
-      if (publishNow && isOnline && !resolvedOnline.trim()) {
-        resolvedOnline = await ensureMeetLinkForPublish();
-      }
-
-      // Auto-pick a theme-matched Spotify playlist when publishing without music
-      let resolvedMusic = musicUrl;
-      if (publishNow && !isValidSpotifyUrl(resolvedMusic)) {
-        resolvedMusic = ensureSpotifyForPublish();
-      }
-
       const isoDate = startAt ? new Date(startAt).toISOString() : new Date(Date.now() + 86400000 * 7).toISOString();
 
       const performerList = performers
@@ -445,7 +298,6 @@ export default function NewEventPage() {
         event: {
           title,
           description,
-          hostNickname: hostNickname.trim() || undefined,
           category,
           templateId: themeId,
           coverPath: customCoverUrl || activeTheme.coverPath || selectedTemplate.cover,
@@ -461,10 +313,10 @@ export default function NewEventPage() {
             name: isOnline ? (locationName || 'Online Virtual Space') : (locationName || 'Grand Hall / Venue'),
             address: isOnline ? '' : address,
             isOnline,
-            onlineUrl: isOnline ? resolvedOnline || onlineUrl : '',
+            onlineUrl: isOnline ? onlineUrl : '',
             hideUntilRsvp,
           },
-          musicUrl: resolvedMusic || musicUrl,
+          musicUrl,
           performers: performerList,
           costPerPerson: costPerPerson ? Number(costPerPerson) : 0,
           paymentHandle,
@@ -481,7 +333,7 @@ export default function NewEventPage() {
           emojiDecorations,
           stickerId,
           accentColor,
-          driveAlbumUrl: resolvedDrive || driveAlbumUrl,
+          driveAlbumUrl,
           showPlaylist,
           showPhotos,
           mapsUrlOverride,
@@ -493,18 +345,15 @@ export default function NewEventPage() {
           accommodationInfo,
           guestEditableFields,
         },
-        ownerId: user.uid,
+        ownerId: user?.uid || 'demo-host-1',
         publish: publishNow,
       };
 
-      const controller = new AbortController();
-      const abortTimer = window.setTimeout(() => controller.abort(), 12000);
       const res = await authFetch('/api/events', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-        signal: controller.signal,
-      }).finally(() => window.clearTimeout(abortTimer));
+      });
 
       const rawText = await res.text();
       let data: any = null;
@@ -523,22 +372,10 @@ export default function NewEventPage() {
       }
 
       localStorage.removeItem('inviteo_event_draft');
-      if (user?.uid && data.event) {
-        upsertEventInCache(user.uid, data.event);
-      }
 
-      const token = data.event?.invitationToken;
-      if (openPublicInvite && token) {
-        router.push(`/i/${token}`);
-      } else {
-        router.push(`/app/events/${data.event.id}${publishNow ? '?published=1' : ''}`);
-      }
+      router.push(`/app/events/${data.event.id}${publishNow ? '?published=1' : ''}`);
     } catch (err: any) {
-      if (err?.name === 'AbortError') {
-        setError('Save timed out — Firestore emulator may be offline. Retrying with local save…');
-      } else {
-        setError(err.message || 'Something went wrong');
-      }
+      setError(err.message || 'Something went wrong');
     } finally {
       setLoading(false);
     }
@@ -555,7 +392,7 @@ export default function NewEventPage() {
             Design your invitation, set guest capacity, and prepare to bring people together.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
@@ -565,7 +402,7 @@ export default function NewEventPage() {
               if (title.trim()) {
                 handleSubmit(false);
               } else {
-                setError('Add an event title first, then save your draft.');
+                alert('Draft saved locally! Add an event title to save it to your account.');
               }
             }}
           >
@@ -573,19 +410,10 @@ export default function NewEventPage() {
             {dict.event.saveDraft}
           </Button>
           <Button
-            variant="secondary"
-            size="sm"
-            isLoading={loading}
-            onClick={() => handleSubmit(true, true)}
-          >
-            <Eye className="w-4 h-4" />
-            Preview invite
-          </Button>
-          <Button
             variant="primary"
             size="sm"
             isLoading={loading}
-            onClick={() => handleSubmit(true, false)}
+            onClick={() => handleSubmit(true)}
           >
             <Share2 className="w-4 h-4" />
             {dict.event.publish}
@@ -599,55 +427,76 @@ export default function NewEventPage() {
         </div>
       )}
 
-      {/* Cover-first studio — matches design inspiration */}
-      <div className="mb-8">
-        <CoverStudio
-          title={title}
-          onTitleChange={setTitle}
-          fontId={fontId}
-          onFontChange={setFontId}
-          effectId={effectId}
-          onEffectChange={setEffectId}
-          coverSrc={customCoverUrl || getThemeById(themeId).coverPath}
-          onEditCover={() => setCropperOpen(true)}
-        />
-      </div>
-
       {/* Split-screen Studio */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Editor (7 columns) */}
         <div className="lg:col-span-7 space-y-6">
+          {/* Theme Studio — cover drives the live 3D preview */}
           <Card className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-                1. Theme palette
-              </h2>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  const pick = pickRandomThemeSelection();
-                  setThemeId(pick.themeId);
-                  setFontId(pick.fontId);
-                  setEffectId(pick.effectId);
-                  setAccentColor(pick.accentColor);
-                  const t = getThemeById(pick.themeId);
-                  setSelectedTemplate({
-                    id: t.id,
-                    category: t.category,
-                    title: t.name,
-                    cover: t.coverPath,
-                  });
-                }}
-                className="min-h-[38px]"
-              >
-                <Shuffle className="w-3.5 h-3.5 mr-1.5" />
-                Randomize
-              </Button>
+              <div>
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+                  1. Theme, Cover &amp; Style
+                </h2>
+                <p className="text-xs text-muted mt-1">
+                  Upload a cover for the 3D preview, pick a font, then choose a moving effect that guests will notice.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setCropperOpen(true)}
+                  className="min-h-[38px]"
+                >
+                  <Crop className="w-3.5 h-3.5 mr-1.5" />
+                  Upload Cover
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    const pick = pickRandomThemeSelection();
+                    setThemeId(pick.themeId);
+                    setFontId(pick.fontId);
+                    setEffectId(pick.effectId);
+                    setAccentColor(pick.accentColor);
+                    const t = getThemeById(pick.themeId);
+                    setSelectedTemplate({
+                      id: t.id,
+                      category: t.category,
+                      title: t.name,
+                      cover: t.coverPath,
+                    });
+                  }}
+                  className="min-h-[38px]"
+                >
+                  <Shuffle className="w-3.5 h-3.5 mr-1.5" />
+                  Randomize
+                </Button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-56 overflow-y-auto pr-1">
+            {customCoverUrl && (
+              <div className="flex items-center gap-3 rounded-2xl border border-border bg-black/5 dark:bg-white/5 p-2.5">
+                <img src={customCoverUrl} alt="Custom cover" className="w-16 h-16 rounded-xl object-cover" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-foreground">Custom cover attached</p>
+                  <p className="text-[11px] text-muted">This image drives the live 3D preview on the right.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCustomCoverUrl('')}
+                  className="text-xs text-declined hover:underline shrink-0"
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-64 overflow-y-auto pr-1">
               {INVITE_THEMES.map((t) => (
                 <button
                   key={t.id}
@@ -685,16 +534,84 @@ export default function NewEventPage() {
                 </button>
               ))}
             </div>
+
+            <div className="space-y-2 pt-2 border-t border-border/60">
+              <label className="text-xs font-semibold text-muted uppercase tracking-wider">
+                Typography — pick a font guests will see
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {FONT_OPTIONS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFontId(f.id)}
+                    className={`rounded-2xl border px-3 py-3 text-left transition-all min-h-[64px] ${
+                      fontId === f.id
+                        ? 'border-primary ring-2 ring-primary/25 bg-primary/5'
+                        : 'border-border hover:border-primary/40 bg-surface/40'
+                    }`}
+                  >
+                    <span className="block text-base font-semibold text-foreground" style={{ fontFamily: f.displayFont }}>
+                      {f.sample}
+                    </span>
+                    <span className="block text-[11px] text-muted mt-1">{f.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-2 border-t border-border/60">
+              <label className="text-xs font-semibold text-muted uppercase tracking-wider">
+                Moving effects — choose one, preview it live, then save
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {BACKGROUND_EFFECTS.map((ef) => (
+                  <button
+                    key={ef.id}
+                    type="button"
+                    onClick={() => setEffectId(ef.id)}
+                    className={`relative overflow-hidden rounded-2xl border px-3 py-3 text-left min-h-[78px] transition-all ${
+                      effectId === ef.id
+                        ? 'border-primary ring-2 ring-primary/25'
+                        : 'border-border hover:border-primary/40'
+                    }`}
+                    style={{ backgroundColor: getThemeById(themeId).colors.canvas }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 opacity-50 motion-reduce:hidden"
+                      style={
+                        ef.id === 'aurora' || ef.id === 'orbs' || ef.id === 'shimmer'
+                          ? {
+                              background: `radial-gradient(circle at 20% 20%, ${accentColor || getThemeById(themeId).colors.primary}66, transparent 55%), radial-gradient(circle at 80% 80%, ${accentColor || getThemeById(themeId).colors.primary}33, transparent 50%)`,
+                              animation: 'pulse 2.8s ease-in-out infinite',
+                            }
+                          : ef.id === 'starfield'
+                            ? {
+                                backgroundImage: `radial-gradient(${getThemeById(themeId).colors.text} 1px, transparent 1px)`,
+                                backgroundSize: '14px 14px',
+                              }
+                            : ef.id === 'grain'
+                              ? {
+                                  backgroundImage: `radial-gradient(${getThemeById(themeId).colors.muted} 0.7px, transparent 0.7px)`,
+                                  backgroundSize: '8px 8px',
+                                }
+                              : undefined
+                      }
+                    />
+                    <span className="relative text-xs font-bold text-foreground">{ef.label}</span>
+                    <span className="relative block text-[11px] text-muted mt-1">{ef.description}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </Card>
 
-          {/* Details — clubbed essentials + optional chips */}
+          {/* Details */}
           <Card className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-                2. Event Details
-              </h2>
-              <span className="text-[11px] text-muted">Takes ~30 seconds</span>
-            </div>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+              2. Event Details & Format
+            </h2>
             <Input
               label={dict.event.titleLabel}
               placeholder={dict.event.titlePlaceholder}
@@ -702,188 +619,6 @@ export default function NewEventPage() {
               onChange={(e) => setTitle(e.target.value)}
               required
             />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="flex items-center gap-2.5 min-h-[48px] px-3 rounded-2xl border border-border bg-surface/40">
-                <Crown className="w-4 h-4 text-muted shrink-0" />
-                <input
-                  className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted outline-none min-h-[44px]"
-                  placeholder="Hosted by (optional nickname)"
-                  value={hostNickname}
-                  onChange={(e) => setHostNickname(e.target.value)}
-                />
-              </label>
-              <label className="relative flex items-center gap-2.5 min-h-[48px] px-3 rounded-2xl border border-border bg-surface/40">
-                <MapPin className="w-4 h-4 text-muted shrink-0" />
-                <input
-                  className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted outline-none min-h-[44px]"
-                  placeholder={isOnline ? 'Online event label' : 'Location'}
-                  value={locationName}
-                  onFocus={() => {
-                    if (!isOnline) setActiveSuggestionField('location');
-                  }}
-                  onChange={(e) => {
-                    setLocationName(e.target.value);
-                    if (!isOnline) setActiveSuggestionField('location');
-                  }}
-                />
-              </label>
-              <label className="flex items-center gap-2.5 min-h-[48px] px-3 rounded-2xl border border-border bg-surface/40">
-                <Users className="w-4 h-4 text-muted shrink-0" />
-                <input
-                  className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted outline-none min-h-[44px]"
-                  type="number"
-                  min={1}
-                  placeholder="Unlimited spots"
-                  value={capacity}
-                  onChange={(e) => setCapacity(e.target.value === '' ? '' : Number(e.target.value))}
-                />
-              </label>
-              <label className="flex items-center gap-2.5 min-h-[48px] px-3 rounded-2xl border border-border bg-surface/40">
-                <Tag className="w-4 h-4 text-muted shrink-0" />
-                <input
-                  className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted outline-none min-h-[44px]"
-                  type="number"
-                  min={0}
-                  placeholder="Cost per person (optional)"
-                  value={costPerPerson}
-                  onChange={(e) => setCostPerPerson(e.target.value === '' ? '' : Number(e.target.value))}
-                />
-              </label>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  { key: 'link' as const, label: 'Link', icon: Link2 },
-                  { key: 'playlist' as const, label: 'Playlist', icon: Music },
-                  { key: 'registry' as const, label: 'Registry', icon: Gift },
-                  { key: 'dress' as const, label: 'Dress code', icon: Shirt },
-                  { key: 'food' as const, label: 'Food situation', icon: Utensils },
-                ] as const
-              ).map(({ key, label, icon: Icon }) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setShowOptional((s) => ({ ...s, [key]: !s[key] }))}
-                  className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-full border text-xs font-semibold transition-colors ${
-                    showOptional[key]
-                      ? 'bg-primary/15 border-primary/40 text-primary'
-                      : 'border-border text-muted hover:text-foreground'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  {showOptional[key] ? label : `+ ${label}`}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setShowOptional((s) => ({ ...s, more: !s.more }))}
-                className="text-xs font-semibold text-primary px-2 min-h-[40px]"
-              >
-                {showOptional.more ? 'Show less' : 'Show more'}
-              </button>
-            </div>
-
-            {showOptional.link && (
-              <div className="space-y-2">
-                <Input
-                  label="Virtual / external link"
-                  placeholder="https://meet.google.com/..."
-                  value={onlineUrl}
-                  onChange={(e) => {
-                    setOnlineUrl(e.target.value);
-                    if (e.target.value.trim()) setIsOnline(true);
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleGenerateMeetLink}
-                  isLoading={generatingMeet}
-                  className="text-xs"
-                >
-                  <Video className="w-3.5 h-3.5" />
-                  Generate Google Meet
-                </Button>
-              </div>
-            )}
-            {showOptional.playlist && (
-              <div className="space-y-2">
-                <Input
-                  label="Spotify playlist"
-                  placeholder="https://open.spotify.com/playlist/..."
-                  value={musicUrl}
-                  onChange={(e) => setMusicUrl(e.target.value)}
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleAutoGenerateSpotify}
-                    className="text-xs"
-                  >
-                    <Music className="w-3.5 h-3.5" />
-                    Auto-generate from theme
-                  </Button>
-                  <p className="text-[11px] text-muted">
-                    Matched to {getThemeById(themeId).name} · {category}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {getSpotifyRecommendations({
-                    category,
-                    themeId,
-                    themeCategory: getThemeById(themeId).category,
-                  }).map((rec) => (
-                    <button
-                      key={rec.id}
-                      type="button"
-                      onClick={() => setMusicUrl(rec.url)}
-                      className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-colors ${
-                        musicUrl === rec.url
-                          ? 'border-primary bg-primary/10 text-primary'
-                          : 'border-border bg-surface text-foreground hover:border-primary/50'
-                      }`}
-                      title={rec.blurb}
-                    >
-                      <Music className="w-3 h-3 inline mr-1" />
-                      {rec.name}
-                    </button>
-                  ))}
-                </div>
-                {musicUrl && !isValidSpotifyUrl(musicUrl) && (
-                  <p className="text-[11px] text-amber-600">Use an open.spotify.com playlist link for best results.</p>
-                )}
-              </div>
-            )}
-            {showOptional.registry && (
-              <Input
-                label="Registry / gift link"
-                placeholder="https://..."
-                value={registryUrl}
-                onChange={(e) => setRegistryUrl(e.target.value)}
-              />
-            )}
-            {showOptional.dress && (
-              <Input
-                label="Dress code"
-                placeholder="e.g. Smart Casual / Traditional Festive"
-                value={dressCode}
-                onChange={(e) => setDressCode(e.target.value)}
-              />
-            )}
-            {showOptional.food && (
-              <Input
-                label="Food situation"
-                placeholder="e.g. Full Buffet, Open Bar"
-                value={foodInfo}
-                onChange={(e) => setFoodInfo(e.target.value)}
-              />
-            )}
-
             <div className="flex flex-col gap-1.5 text-left">
               <label className="text-xs font-semibold text-muted uppercase tracking-wider">
                 {dict.event.descriptionLabel}
@@ -891,7 +626,7 @@ export default function NewEventPage() {
               <textarea
                 rows={3}
                 className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground placeholder:text-muted/60 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
-                placeholder="Add a description of your event"
+                placeholder={dict.event.descriptionPlaceholder}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
@@ -905,6 +640,7 @@ export default function NewEventPage() {
                 onChange={(e) => setStartAt(e.target.value)}
               />
 
+              {/* Event Type Toggle: Online vs In-Person */}
               <div className="flex flex-col gap-1.5 text-left">
                 <label className="text-xs font-semibold text-muted uppercase tracking-wider">
                   Event Format
@@ -938,74 +674,36 @@ export default function NewEventPage() {
 
             {/* Venue or Online Link */}
             {isOnline ? (
-              <div className="space-y-2">
-                <Input
-                  label="Virtual Meeting Link (Google Meet, Zoom, etc.)"
-                  placeholder="https://meet.google.com/xyz-abcd-efg"
-                  value={onlineUrl}
-                  onChange={(e) => setOnlineUrl(e.target.value)}
-                />
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={handleGenerateMeetLink}
-                    isLoading={generatingMeet}
-                    className="text-xs"
-                  >
-                    <Video className="w-3.5 h-3.5" />
-                    Generate Google Meet
-                  </Button>
-                  {isValidMeetUrl(onlineUrl) && (
-                    <a
-                      href={normalizeExternalUrl(onlineUrl)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-success/40 bg-success/10 text-success text-xs font-semibold hover:bg-success/20 transition-colors"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      Open Meet
-                    </a>
-                  )}
-                </div>
-                <p className="text-[11px] text-muted">
-                  One click creates a Meet link in your Google Calendar. Publishing an online event without a link does this automatically.
-                </p>
-              </div>
+              <Input
+                label="Virtual Meeting Link (Google Meet, Zoom, etc.)"
+                placeholder="https://meet.google.com/xyz-abcd-efg"
+                value={onlineUrl}
+                onChange={(e) => setOnlineUrl(e.target.value)}
+              />
             ) : (
               <>
-                <div className="relative z-40">
+                <div className="relative">
                   <Input
                     label={dict.event.locationLabel}
                     placeholder={dict.event.locationPlaceholder}
                     autoComplete="organization"
                     value={locationName}
-                    onFocus={() => setActiveSuggestionField('location')}
-                    onBlur={() => {
-                      // Delay so suggestion click registers first
-                      window.setTimeout(() => {
-                        setActiveSuggestionField((current) => (current === 'location' ? null : current));
-                      }, 160);
-                    }}
+                    onFocus={() => setShowSuggestions(true)}
                     onChange={(e) => {
                       setLocationName(e.target.value);
-                      setActiveSuggestionField('location');
+                      setShowSuggestions(true);
                     }}
                   />
-                  {activeSuggestionField === 'location' &&
-                    locationName.trim().length >= 3 &&
-                    addressSuggestions.length > 0 && (
+                  {showSuggestions && locationName.trim().length >= 3 && addressSuggestions.length > 0 && (
                     <ul
                       role="listbox"
                       aria-label="Venue suggestions"
-                      className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-2xl border border-border bg-surface shadow-2xl divide-y divide-border/60"
+                      className="absolute z-30 left-0 right-0 mt-1 rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden divide-y divide-border/60"
                     >
                       {addressSuggestions.map((item, idx) => (
-                        <li key={`venue-${item.name}-${item.address}-${idx}`}>
+                        <li key={`venue-${item.address}-${idx}`}>
                           <button
                             type="button"
-                            onMouseDown={(e) => e.preventDefault()}
                             onClick={() => {
                               setLocationName(item.name);
                               setAddress(item.address);
@@ -1013,7 +711,7 @@ export default function NewEventPage() {
                               if (item.phone) setVenuePhone(item.phone);
                               if (item.website) setVenueWebsite(item.website);
                               setAutofillMsg('✓ Venue & Google Maps directions autofilled!');
-                              setActiveSuggestionField(null);
+                              setShowSuggestions(false);
                               setAddressSuggestions([]);
                             }}
                             className="w-full text-left px-4 py-3 hover:bg-primary/10 transition-colors flex items-start gap-2.5"
@@ -1029,34 +727,28 @@ export default function NewEventPage() {
                     </ul>
                   )}
                 </div>
-                <div className="relative z-30">
+                <div className="relative">
                   <Input
                     label="Detailed Physical Address (Type for live autofill)"
                     placeholder="e.g. 100 Sunset Blvd, Indiranagar, Bengaluru"
                     autoComplete="street-address"
                     value={address}
-                    onFocus={() => setActiveSuggestionField('address')}
-                    onBlur={() => {
-                      window.setTimeout(() => {
-                        setActiveSuggestionField((current) => (current === 'address' ? null : current));
-                      }, 160);
-                    }}
+                    onFocus={() => setShowSuggestions(true)}
                     onChange={(e) => {
                       setAddress(e.target.value);
-                      setActiveSuggestionField('address');
+                      setShowSuggestions(true);
                     }}
                   />
-                  {activeSuggestionField === 'address' && addressSuggestions.length > 0 && (
+                  {showSuggestions && addressSuggestions.length > 0 && (
                     <ul
                       role="listbox"
                       aria-label="Address suggestions"
-                      className="absolute z-50 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-2xl border border-border bg-surface shadow-2xl divide-y divide-border/60"
+                      className="absolute z-30 left-0 right-0 mt-1 rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden divide-y divide-border/60"
                     >
                       {addressSuggestions.map((item, idx) => (
-                        <li key={`addr-${item.name}-${item.address}-${idx}`}>
+                        <li key={`${item.address}-${idx}`}>
                           <button
                             type="button"
-                            onMouseDown={(e) => e.preventDefault()}
                             onClick={() => {
                               if (!locationName.trim()) setLocationName(item.name);
                               setAddress(item.address);
@@ -1064,7 +756,7 @@ export default function NewEventPage() {
                               if (item.phone) setVenuePhone(item.phone);
                               if (item.website) setVenueWebsite(item.website);
                               setAutofillMsg('✓ Address & Google Maps directions autofilled!');
-                              setActiveSuggestionField(null);
+                              setShowSuggestions(false);
                               setAddressSuggestions([]);
                             }}
                             className="w-full text-left px-4 py-3 hover:bg-primary/10 transition-colors flex items-start gap-2.5"
@@ -1113,39 +805,83 @@ export default function NewEventPage() {
             )}
           </Card>
 
-          {showOptional.more && (
-            <Card className="space-y-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-                More details
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Guest logistics + optional extras, grouped */}
+          <Card className="space-y-4">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+              3. Guest Guide &amp; Extras
+            </h2>
+            <p className="text-xs text-muted -mt-2">
+              Fill the essentials guests need. Music, cost, and stay details stay optional.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Dress Code"
+                placeholder="e.g. Smart Casual / Traditional Festive"
+                value={dressCode}
+                onChange={(e) => setDressCode(e.target.value)}
+              />
+              <Input
+                label="Food & Drinks"
+                placeholder="e.g. Full Buffet (Veg & Non-Veg), Open Bar"
+                value={foodInfo}
+                onChange={(e) => setFoodInfo(e.target.value)}
+              />
+              <Input
+                label="Parking"
+                placeholder="e.g. Valet available at Main Gate"
+                value={parkingInfo}
+                onChange={(e) => setParkingInfo(e.target.value)}
+              />
+              <Input
+                label="Accommodation"
+                placeholder="e.g. Room block at Taj / Nearby hotels"
+                value={accommodationInfo}
+                onChange={(e) => setAccommodationInfo(e.target.value)}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/60">
+              <div>
                 <Input
-                  label="Performers / Key Activities"
-                  placeholder="e.g. DJ Spark, Live Acoustic"
-                  value={performers}
-                  onChange={(e) => setPerformers(e.target.value)}
+                  label="Music / Spotify Playlist"
+                  placeholder="https://open.spotify.com/playlist/..."
+                  value={musicUrl}
+                  onChange={(e) => setMusicUrl(e.target.value)}
                 />
-                <Input
-                  label="Host UPI / Payment ID"
-                  placeholder="username@okhdfcbank"
-                  value={paymentHandle}
-                  onChange={(e) => setPaymentHandle(e.target.value)}
-                />
-                <Input
-                  label="Parking Info"
-                  placeholder="e.g. Valet at Main Gate"
-                  value={parkingInfo}
-                  onChange={(e) => setParkingInfo(e.target.value)}
-                />
-                <Input
-                  label="Accommodation"
-                  placeholder="e.g. Nearby hotels"
-                  value={accommodationInfo}
-                  onChange={(e) => setAccommodationInfo(e.target.value)}
-                />
+                {musicUrl.trim() && (
+                  <a
+                    href={normalizeExternalUrl(musicUrl)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                  >
+                    <Music className="w-3 h-3" />
+                    Test playlist ↗
+                  </a>
+                )}
               </div>
-            </Card>
-          )}
+              <Input
+                label="Performers / Activities"
+                placeholder="e.g. DJ Spark, Live Acoustic"
+                value={performers}
+                onChange={(e) => setPerformers(e.target.value)}
+              />
+              <Input
+                label="Cost Per Person (optional)"
+                type="number"
+                min={0}
+                placeholder="₹ 0 (Free if empty)"
+                value={costPerPerson}
+                onChange={(e) => setCostPerPerson(e.target.value === '' ? '' : Number(e.target.value))}
+              />
+              <Input
+                label="Host UPI / Payment ID"
+                placeholder="username@okhdfcbank"
+                value={paymentHandle}
+                onChange={(e) => setPaymentHandle(e.target.value)}
+              />
+            </div>
+          </Card>
 
           {/* Decorations, Style & Invitation Sections */}
           <Card className="space-y-4">
@@ -1240,26 +976,14 @@ export default function NewEventPage() {
                   />
                 </div>
                 <Button
-                  variant="primary"
-                  size="sm"
-                  type="button"
-                  onClick={() => {
-                    void handleGenerateDriveAlbum();
-                  }}
-                  isLoading={generatingDrive}
-                  className="shrink-0 text-xs"
-                >
-                  {dict.event.driveAutoBtn}
-                </Button>
-                <Button
                   variant="outline"
                   size="sm"
                   type="button"
                   onClick={handleOpenDriveToCreateFolder}
-                  className="shrink-0 text-xs"
+                  className="shrink-0 text-xs border-primary/40 text-primary hover:bg-primary/10"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  {dict.event.driveOpenManual}
+                  {dict.event.driveAutoBtn}
                 </Button>
                 {isValidDriveUrl(driveAlbumUrl) && (
                   <a
@@ -1269,15 +993,10 @@ export default function NewEventPage() {
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-success/40 bg-success/10 text-success text-xs font-semibold hover:bg-success/20 transition-colors shrink-0"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
-                    Open album
+                    Open Drive
                   </a>
                 )}
               </div>
-              {isValidDriveUrl(driveAlbumUrl) && (
-                <p className="text-xs text-success mt-1.5 font-medium">
-                  Guests can open this link and upload photos to your Drive folder.
-                </p>
-              )}
 
               {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && (
                 <p className="text-xs text-amber-500 mt-1 font-medium">
@@ -1523,25 +1242,19 @@ export default function NewEventPage() {
               </span>
             </div>
 
-            {/* Cover feeds the live 3D preview — upload/crop above */}
+            {/* Compact 3D Mini Preview — cover image feeds this surface */}
             <div className="mb-4 flex justify-center">
               <EventPreview3D
                 title={title || 'Your Event Title'}
-                description={
-                  [hostNickname && `Hosted by ${hostNickname}`, description || 'Event summary preview']
-                    .filter(Boolean)
-                    .join(' · ')
-                }
+                description={description || 'Event summary preview'}
                 startAt={startAt}
                 href="/sample"
-                actionLabel="3D Cover Preview"
+                actionLabel="3D Card Preview"
                 accentColor={accentColor || getThemeById(themeId).colors.primary}
                 textColor={getThemeById(themeId).colors.onPrimary}
+                coverImage={customCoverUrl || getThemeById(themeId).coverPath}
               />
             </div>
-            <p className="text-[11px] text-muted text-center mb-3">
-              Cover, font &amp; effect update this preview live — then publish &amp; share
-            </p>
 
             {/* Shared Theme Engine Invitation Card */}
             <InviteCardRenderer
@@ -1566,7 +1279,6 @@ export default function NewEventPage() {
                 costPerPerson: costPerPerson ? Number(costPerPerson) : 0,
                 emojiDecorations,
                 stickerId,
-                hostName: hostNickname || undefined,
                 compact: true,
               }}
             >
@@ -1579,19 +1291,6 @@ export default function NewEventPage() {
             </InviteCardRenderer>
           </div>
         </div>
-      </div>
-
-      {/* Inviteo Theme Studio — 20 Curated 3D Themes inside Create */}
-      <div className="pt-8 border-t border-border/60">
-        <ThemeStudioSection
-          selectedThemeId={themeId}
-          onSelectTheme={(tmpl) => {
-            setThemeId(tmpl.id);
-            setFontId(tmpl.defaultFont);
-            setEffectId(tmpl.defaultEffect);
-            setAccentColor(tmpl.colors.primary);
-          }}
-        />
       </div>
 
       <ImageCropperModal

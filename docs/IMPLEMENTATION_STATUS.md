@@ -41,59 +41,18 @@
 - Replaced enclosed HomeDemoAnimation panel with transparent responsive grid surrounding the same shared 3D invitation; added three natural scenes and scroll/visibility pause logic. Docs updated; no changes to backend or other components.
 - Source-level review only. Full lint/typecheck/Vitest/build and viewport/browser verification pending authenticated local checkout and dependencies. No deployment.
 
-## Design-inspiration UX pass — 2026-11-26
-- Homepage: Apple iMessage-style conversation with shared invite link preview; removed “Explore 20+ Themes”; “Takes ~30 seconds” create messaging; footer link alignment.
-- Create flow: CoverStudio (frosted title + font rail + cover Edit + floating effects toolbar); clubbed event details with optional chips; live font/effect/cover wired into InviteCardRenderer + publish payload.
-- Effects: aurora/orbs/starfield/shimmer plus confetti/hearts/balloons with motion (reduced-motion safe).
-- Host tools: cohost-via-link, guest edit from contacts, Auto-Reminders (email / web notification / Google Calendar), quick actions, Activity comments on public invite.
-- Verification: `tsc --noEmit` passed; Vitest/lint/build pending this turn.
+## Platform feature polish — 2026-11-26
+- Homepage: Apple iMessage-style vertical chat demo (add person → send invite link with 3D card), removed “20+ Themes” marketing, added under-3-minutes create cue, theme cards use cover images.
+- Event builder: regrouped details/guide fields, visual font + animated effect pickers, custom cover drives live 3D preview; removed duplicate Theme Studio block.
+- Host tools: edit guest details from contacts, co-host invite-via-link, multi-channel reminders (email + web notification + push) with Google Calendar quick-add, guest comments on host Space tab, cross-platform share actions.
+- Invite cards: motion-safe moving aurora/orbs/starfield/shimmer effects.
+- Verification: `tsc --noEmit`, `npm run lint` (pre-existing warnings only), Vitest 18/18, `npm run build`.
 
-## Autofill / effects / publish fixes — 2026-11-26
-- Autofill: single active suggestion field (no stacked duplicate dropdowns), deduped results, mousedown-safe selection.
-- Effects: particles render across the full Cover Studio stage (not cover-only).
-- Save/Preview/Publish: Firestore emulator timeout + local `.inviteo-local` store fallback so create/publish/invite preview work without Java emulators; Preview invite opens `/i/[token]`.
-- Invitation GET skips hanging Firestore host/reminder lookups for local-store events.
-
-## Guest list / contacts / Drive / Google auth — 2026-11-26
-- Guest List tab: empty state, inline add form, **Import from contacts** (Contacts Picker), Google Drive album card.
-- Guests / events APIs: Firestore timeout + local-store CRUD so guest list works without emulators.
-- Login: **Sign up with Google** label in signup mode; Google popup already wired.
-- Verification: `tsc --noEmit` passed.
-
-## Vercel invitation fix — 2026-11-26
-- Stop writing `.inviteo-local` under `/var/task` (read-only on Vercel); memory-only if ever needed; local store **off** on Vercel.
-- Admin SDK never uses Firestore emulator on serverless; invitation create/get use real Firestore with longer cold-start timeout.
-- Drive: **Generate upload link** creates a shared Drive folder guests can upload into.
-
-## Signup + auto Drive — 2026-11-26
-- Login: Google signup primary; clearer auth errors; popup→redirect fallback.
-- Google signup requests Drive scope and auto-creates a shared photo folder (`defaultDriveAlbumUrl` on user profile).
-- Create event prefills Drive album from that profile default.
-
-## My Events stability + calendar — 2026-11-27
-- Events list no longer clears on auth race / Firestore timeout; session cache + partial responses.
-- Shared `useMyEvents` for dashboard + calendar; calendar marks event days with titles.
-- Default dashboard tab **All** so drafts/new creates stay visible.
-
-## Auth gates for host publish + guest preview — 2026-11-27
-- Host workspace (`/app/**`) wrapped in `RequireAuth`; create/publish API rejects demo callers on Vercel.
-- Guests must Firebase-sign-in before previewing `/i/[token]` (login `?next=` returns them to the invite).
-- RSVP + contribute APIs require `verifyCaller` and store `userId` / `createdByUid` so Auth users + Firestore `users` / `events` / `guests` show in Firebase Console.
-- Guest invite UI can suggest Spotify playlists when the host left music editable; host phone/email stay stripped from public projection.
-
-## Auto Google Meet links — 2026-11-27
-- `lib/googleMeet.ts` creates a Calendar event with Hangouts Meet via OAuth `calendar.events` scope.
-- Create + manage: **Generate Google Meet** button; publishing an online event with an empty link auto-creates Meet.
-- Google signup/Drive consent also requests Calendar so Meet can reuse granted scopes when possible.
-
-## Theme Spotify + Vercel build fix — 2026-11-27
-- Spotify recommendations are theme-aware (`themeId` + theme mood + category); **Auto-generate from theme** + auto-apply on publish when empty.
-- `/login` wrapped in `Suspense` for `useSearchParams` so Next.js production build (Vercel) succeeds.
-- Hosts still must sign in to publish; guests must sign in to preview; Drive/Meet auto-generate remain on publish.
-
-## One-time Google OAuth + Manage + faster redirects — 2026-11-27
-- Shared `lib/googleOAuth.ts`: Drive+Calendar scopes once; session token cache; no forced `consent`/`select_account` on every generate.
-- Login redirects with `router.replace` immediately; Drive album creation runs in background after sign-in.
-- Invite page shows **Manage** for hosts/co-hosts (`canManage` from auth); opens `/app/events/[id]?edit=1` with edit form open.
-- Manage page loads event first (then extras) for lower-RAM devices.
-- OAuth branding / hide personal email: see `docs/GOOGLE_OAUTH_TRUST.md` (Cloud Console consent screen).
+## Mobile 3D, Google auth, cache & RAM — 2026-11-27
+- EventPreview3D: stronger phone-visible tilt + coarse-pointer idle float (3D no longer hover-only).
+- Auth: Google is primary login CTA; mobile uses `signInWithRedirect`; popup blocked falls back to redirect; profile/notifications session cache.
+- Navbar: emoji 🚪 sign-out confirmation dialog; Sign in deep-links `/login?google=1`; lighter navbar blur on phones; slower notif poll on coarse pointers.
+- GlassDock Profile becomes Sign in (Google) when logged out.
+- Cache headers for `/assets` + `/_next/static`; optional `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` for Search Console.
+- Mobile CSS: disable heavy backdrop-blur under 768px to reduce RAM/GPU.
+- Google OAuth trust: `docs/GOOGLE_OAUTH_VERIFICATION.md` — brand consent screen as inviteo, publish to Production, optional custom auth domain so sign-up does not surface the owner’s personal developer identity / “unsafe” interstitial.

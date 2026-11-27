@@ -88,66 +88,44 @@ export function InviteCardRenderer({
           ['--invite-on-primary' as string]: theme.colors.onPrimary,
         }}
       >
-      {/* Ambient Background Effect Layer — motion catches the eye, respects reduced-motion */}
+      {/* Ambient Background Effect Layer — eye-catching, motion-safe */}
       {effect === 'aurora' && (
-        <div
-          aria-hidden="true"
-          className={`${styles.effectLayer} ${styles.aurora}`}
-          style={{ ['--fx' as string]: primary }}
-        />
+        <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`}>
+          <span className={styles.auroraBlob} style={{ backgroundColor: primary, top: '-8%', left: '-6%' }} />
+          <span className={styles.auroraBlob} style={{ backgroundColor: primary, bottom: '-12%', right: '-10%' }} />
+        </div>
       )}
       {effect === 'orbs' && (
-        <div aria-hidden="true" className={`${styles.effectLayer} ${styles.orbs}`}>
-          <span style={{ backgroundColor: primary }} />
-          <span style={{ backgroundColor: primary }} />
-          <span style={{ backgroundColor: primary }} />
+        <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`}>
+          <span className={styles.orb} style={{ backgroundColor: primary, width: 180, height: 180, top: -40, right: -30 }} />
+          <span className={styles.orb} style={{ backgroundColor: primary, width: 220, height: 220, bottom: -50, left: -40 }} />
         </div>
       )}
       {effect === 'starfield' && (
-        <div
-          aria-hidden="true"
-          className={`${styles.effectLayer} ${styles.starfield}`}
-          style={{ ['--fx-text' as string]: theme.colors.text }}
-        />
+        <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`} style={{ color: theme.colors.text }}>
+          {[12, 28, 44, 61, 73, 19, 36, 82, 55, 8].map((left, i) => (
+            <span
+              key={i}
+              className={styles.starSpeck}
+              style={{ left: `${left}%`, top: `${(i * 17) % 90}%`, animationDelay: `${i * 0.22}s` }}
+            />
+          ))}
+        </div>
       )}
       {effect === 'shimmer' && (
-        <div
-          aria-hidden="true"
-          className={`${styles.effectLayer} ${styles.shimmer}`}
-          style={{ ['--fx' as string]: primary }}
-        />
+        <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`}>
+          <span className={styles.shimmerSweep} />
+        </div>
       )}
       {effect === 'grain' && (
         <div
           aria-hidden="true"
-          className={`${styles.effectLayer} ${styles.grain}`}
-          style={{ ['--fx-muted' as string]: theme.colors.muted }}
+          className="pointer-events-none absolute inset-0 opacity-15"
+          style={{
+            backgroundImage: `radial-gradient(${theme.colors.muted} 0.75px, transparent 0.75px)`,
+            backgroundSize: '10px 10px',
+          }}
         />
-      )}
-      {effect === 'confetti' && (
-        <div aria-hidden="true" className={`${styles.effectLayer} ${styles.confetti}`}>
-          {Array.from({ length: 14 }).map((_, i) => (
-            <span key={i} style={{ ['--i' as string]: String(i) }} />
-          ))}
-        </div>
-      )}
-      {effect === 'hearts' && (
-        <div aria-hidden="true" className={`${styles.effectLayer} ${styles.hearts}`}>
-          {Array.from({ length: 8 }).map((_, i) => (
-            <span key={i} style={{ ['--i' as string]: String(i) }}>
-              ♥
-            </span>
-          ))}
-        </div>
-      )}
-      {effect === 'balloons' && (
-        <div aria-hidden="true" className={`${styles.effectLayer} ${styles.balloons}`}>
-          {['🎈', '🎉', '🎈', '✨', '🎈', '🎊'].map((glyph, i) => (
-            <span key={i} style={{ ['--i' as string]: String(i) }}>
-              {glyph}
-            </span>
-          ))}
-        </div>
       )}
 
       {/* Cover Hero */}
