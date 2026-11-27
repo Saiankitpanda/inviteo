@@ -4,7 +4,14 @@
 
 .hero {
   position: relative;
-  padding: 28px 0 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 20px 0 40px;
+}
+
+.heroCopy {
+  min-width: 0;
 }
 
 .kicker {
@@ -38,7 +45,8 @@
 
 .sticker {
   display: inline-block;
-  margin-top: 14px;
+  width: fit-content;
+  margin: 16px 0 0;
   padding: 8px 12px;
   background: #ff3d9a;
   color: #151515;
@@ -194,7 +202,8 @@
 .cover {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 5 / 2;
+  max-height: 112px;
   object-fit: cover;
   border-bottom: 1px solid #151515;
 }
@@ -202,8 +211,8 @@
 .sheetBody {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 14px 14px 16px;
+  gap: 2px;
+  padding: 8px 12px 10px;
   flex: 1;
 }
 
@@ -218,7 +227,7 @@
 
 .sheetTitle {
   margin: 0;
-  font-size: 1.45rem;
+  font-size: 1.15rem;
   line-height: 1.05;
 }
 
@@ -229,8 +238,7 @@
 }
 
 .preview {
-  margin-top: auto;
-  padding-top: 10px;
+  margin-top: 4px;
   font-family: 'Space Grotesk', 'Inter', sans-serif;
   font-size: 0.8rem;
   font-weight: 700;
@@ -346,16 +354,17 @@
   }
 
   .hero {
-    padding-top: 48px;
-    padding-bottom: 72px;
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr);
+    align-items: start;
+    column-gap: 28px;
+    padding-top: 8px;
+    padding-bottom: 28px;
   }
 
-  .sticker {
-    position: absolute;
-    right: 4%;
-    top: 8%;
-    margin-top: 0;
-    transform: rotate(8deg);
+  .headline {
+    max-width: 11ch;
+    font-size: clamp(2.8rem, 3.8vw, 4.6rem);
   }
 
   .sheets {
@@ -364,7 +373,7 @@
   }
 
   .sheet:nth-child(1) {
-    margin-top: 28px;
+    margin-top: 10px;
   }
 
   .sheet:nth-child(2) {
@@ -372,7 +381,7 @@
   }
 
   .sheet:nth-child(4) {
-    margin-top: 36px;
+    margin-top: 14px;
   }
 
   .steps {

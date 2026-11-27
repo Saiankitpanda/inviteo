@@ -78,38 +78,34 @@ export default function HomePage() {
   return (
     <div className="relative">
       <section className={styles.hero}>
-        <p className={`${styles.kicker} ${styles.pop}`}>
-          <span aria-hidden="true">✶</span>
-          Digital invitations, human plans
-        </p>
-        <h1 className={styles.headline}>
-          Life happens <em>together.</em>
-          <span className={styles.sticker}>you’re invited</span>
-        </h1>
-        <p className={styles.lede}>
-          One link for the invite, the RSVPs, and the chatter in between. No app. No group-chat
-          archaeology.
-        </p>
-        <div className={styles.actions}>
-          <Link href="/app/events/new">
-            <Button variant="primary" size="lg" className="min-h-[44px]">
-              Create an Invitation
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-          </Link>
-          <Link href="/sample" className={styles.quietLink}>
-            Open Sample Event
-          </Link>
+        <div className={styles.heroCopy}>
+          <p className={`${styles.kicker} ${styles.pop}`}>
+            <span aria-hidden="true">✶</span>
+            Digital invitations, human plans
+          </p>
+          <h1 className={styles.headline}>
+            Life happens <em>together.</em>
+          </h1>
+          <p className={styles.sticker}>you’re invited</p>
+          <p className={styles.lede}>
+            One link for the invite, the RSVPs, and the chatter in between. No app. No group-chat
+            archaeology.
+          </p>
+          <div className={styles.actions}>
+            <Link href="/app/events/new">
+              <Button variant="primary" size="lg" className="min-h-[44px]">
+                Create an Invitation
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+            <Link href="/sample" className={styles.quietLink}>
+              Open Sample Event
+            </Link>
+          </div>
+          <p className={`${styles.fine} text-muted`}>
+            Takes about 30 seconds · Preview, then share anywhere
+          </p>
         </div>
-        <p className={`${styles.fine} text-muted`}>
-          Takes about 30 seconds · Preview, then share anywhere
-        </p>
-      </section>
-
-      <section
-        className={`${styles.bleed} ${styles.stageBand}`}
-        aria-label="Illustrative conversation"
-      >
         <HomeDemoAnimation />
       </section>
 

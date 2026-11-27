@@ -1,134 +1,126 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw, Sparkles } from 'lucide-react';
 import styles from './HomeDemoAnimation.module.css';
 
 type Side = 'left' | 'right';
-type Bubble =
-  | { kind: 'text'; side: Side; sender: string; color: string; text: string; delay: number }
-  | { kind: 'link'; side: Side; sender: string; color: string; delay: number }
-  | { kind: 'typing'; side: Side; sender: string; color: string; delay: number };
-
-type Scene = {
-  label: string;
-  status: string;
-  bubbles: Bubble[];
+type ChatMessage = {
+  id: string;
+  kind: 'text' | 'link';
+  side: Side;
+  sender: string;
+  color: string;
+  text?: string;
 };
 
-const SCENES: Scene[] = [
+const MESSAGES: ChatMessage[] = [
   {
-    label: 'Friday plans',
-    status: 'Meera shared the invite',
-    bubbles: [
-      {
-        kind: 'text',
-        side: 'left',
-        sender: 'Riya',
-        color: '#f0cdbd',
-        text: "what's happening friday???",
-        delay: 0,
-      },
-      {
-        kind: 'text',
-        side: 'left',
-        sender: 'Kabir',
-        color: '#cbdcc9',
-        text: 'nothing yet lol',
-        delay: 0.55,
-      },
-      {
-        kind: 'text',
-        side: 'right',
-        sender: 'Meera',
-        color: '#e2d1f3',
-        text: 'party @ mine?',
-        delay: 1.1,
-      },
-      { kind: 'link', side: 'right', sender: 'Meera', color: '#e2d1f3', delay: 1.65 },
-      { kind: 'typing', side: 'left', sender: 'Riya', color: '#f0cdbd', delay: 2.35 },
-    ],
+    id: 'riya-friday',
+    kind: 'text',
+    side: 'left',
+    sender: 'Riya',
+    color: '#f0cdbd',
+    text: "what's happening friday???",
   },
   {
-    label: 'Everyone RSVPs',
-    status: '4/4 friends signed up · Going',
-    bubbles: [
-      {
-        kind: 'text',
-        side: 'left',
-        sender: 'Kabir',
-        color: '#cbdcc9',
-        text: 'signed up! +1 for me 🎸',
-        delay: 0,
-      },
-      {
-        kind: 'text',
-        side: 'left',
-        sender: 'Riya',
-        color: '#f0cdbd',
-        text: "i'm in too! added my veggie note",
-        delay: 0.55,
-      },
-      {
-        kind: 'text',
-        side: 'right',
-        sender: 'Arjun',
-        color: '#e8d9af',
-        text: "just RSVP'd Going 🥂",
-        delay: 1.1,
-      },
-      { kind: 'link', side: 'right', sender: 'Meera', color: '#e2d1f3', delay: 1.65 },
-      {
-        kind: 'text',
-        side: 'left',
-        sender: 'Riya',
-        color: '#f0cdbd',
-        text: 'see you saturday!!',
-        delay: 2.25,
-      },
-    ],
+    id: 'kabir-nothing',
+    kind: 'text',
+    side: 'left',
+    sender: 'Kabir',
+    color: '#cbdcc9',
+    text: 'nothing yet lol',
   },
   {
-    label: 'Reminders land',
-    status: 'Email · Web · Calendar synced',
-    bubbles: [
-      {
-        kind: 'text',
-        side: 'right',
-        sender: 'Meera',
-        color: '#e2d1f3',
-        text: '📣 Reminder: doors at 7:30 — ring buzzer #12',
-        delay: 0,
-      },
-      { kind: 'link', side: 'right', sender: 'Meera', color: '#e2d1f3', delay: 0.7 },
-      {
-        kind: 'text',
-        side: 'left',
-        sender: 'Arjun',
-        color: '#e8d9af',
-        text: 'added to Google Calendar ✓',
-        delay: 1.35,
-      },
-      {
-        kind: 'text',
-        side: 'left',
-        sender: 'Kabir',
-        color: '#cbdcc9',
-        text: 'got the email + web ping too',
-        delay: 1.9,
-      },
-      {
-        kind: 'text',
-        side: 'left',
-        sender: 'Riya',
-        color: '#f0cdbd',
-        text: 'perfect — on my way 🫶',
-        delay: 2.45,
-      },
-    ],
+    id: 'meera-party',
+    kind: 'text',
+    side: 'right',
+    sender: 'Meera',
+    color: '#e2d1f3',
+    text: 'party @ mine?',
+  },
+  { id: 'meera-link', kind: 'link', side: 'right', sender: 'Meera', color: '#e2d1f3' },
+  {
+    id: 'kabir-signed',
+    kind: 'text',
+    side: 'left',
+    sender: 'Kabir',
+    color: '#cbdcc9',
+    text: 'signed up! +1 for me 🎸',
+  },
+  {
+    id: 'riya-in',
+    kind: 'text',
+    side: 'left',
+    sender: 'Riya',
+    color: '#f0cdbd',
+    text: "i'm in too! added my veggie note",
+  },
+  {
+    id: 'arjun-going',
+    kind: 'text',
+    side: 'right',
+    sender: 'Arjun',
+    color: '#e8d9af',
+    text: "just RSVP'd Going 🥂",
+  },
+  {
+    id: 'riya-saturday',
+    kind: 'text',
+    side: 'left',
+    sender: 'Riya',
+    color: '#f0cdbd',
+    text: 'see you saturday!!',
+  },
+  {
+    id: 'meera-reminder',
+    kind: 'text',
+    side: 'right',
+    sender: 'Meera',
+    color: '#e2d1f3',
+    text: 'doors at 7:30 — ring buzzer #12',
+  },
+  {
+    id: 'arjun-cal',
+    kind: 'text',
+    side: 'left',
+    sender: 'Arjun',
+    color: '#e8d9af',
+    text: 'added to Google Calendar ✓',
+  },
+  {
+    id: 'kabir-ping',
+    kind: 'text',
+    side: 'left',
+    sender: 'Kabir',
+    color: '#cbdcc9',
+    text: 'got the email + web ping too',
+  },
+  {
+    id: 'riya-way',
+    kind: 'text',
+    side: 'left',
+    sender: 'Riya',
+    color: '#f0cdbd',
+    text: 'perfect — on my way 🫶',
   },
 ];
+
+const NOTES: Array<{
+  after: number;
+  text: string;
+  tone: 'noteLime' | 'notePink' | 'noteInk';
+  place: 'left' | 'right';
+}> = [
+  { after: 1, text: 'Plans are taking shape...', tone: 'noteLime', place: 'left' },
+  { after: 4, text: "One link. Everyone's invited.", tone: 'noteInk', place: 'right' },
+  { after: 6, text: 'Another one on the list!', tone: 'notePink', place: 'left' },
+  { after: 8, text: 'No downloads. Just RSVP.', tone: 'noteLime', place: 'right' },
+  { after: 10, text: 'Never lose track of a plan.', tone: 'noteInk', place: 'left' },
+];
+
+const STEP_MS = 1150;
+const RESTART_MS = 2800;
 
 function Avatar({ name, color }: { name: string; color: string }) {
   return (
@@ -158,28 +150,6 @@ function LinkPreview() {
   );
 }
 
-const SCENE_NOTES: Array<
-  Array<{
-    text: string;
-    tone: 'noteLime' | 'notePink' | 'noteInk';
-    place: 'left' | 'right';
-    slot: 'a' | 'b';
-  }>
-> = [
-  [
-    { text: 'Plans are taking shape...', tone: 'noteLime', place: 'left', slot: 'a' },
-    { text: "One link. Everyone's invited.", tone: 'noteInk', place: 'right', slot: 'b' },
-  ],
-  [
-    { text: 'Another one on the list!', tone: 'notePink', place: 'left', slot: 'a' },
-    { text: 'No downloads. Just RSVP.', tone: 'noteLime', place: 'right', slot: 'b' },
-  ],
-  [
-    { text: 'Never lose track of a plan.', tone: 'noteInk', place: 'left', slot: 'a' },
-    { text: 'Reminders, without the chase.', tone: 'notePink', place: 'right', slot: 'b' },
-  ],
-];
-
 function NoteArrow() {
   return (
     <svg className={styles.noteArrow} viewBox="0 0 42 16" aria-hidden="true">
@@ -195,24 +165,27 @@ function NoteArrow() {
   );
 }
 
+function notesFor(count: number) {
+  const passed = NOTES.filter((note) => count >= note.after);
+  const left = [...passed].reverse().find((note) => note.place === 'left');
+  const right = [...passed].reverse().find((note) => note.place === 'right');
+  return [left, right].filter((note): note is (typeof NOTES)[number] => Boolean(note));
+}
+
 export function HomeDemoAnimation() {
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(true);
-  const [visible, setVisible] = useState(false);
+  const [count, setCount] = useState(0);
+  const [cycle, setCycle] = useState(0);
   const [reduced, setReduced] = useState(false);
-  const [scrolling, setScrolling] = useState(false);
-  const [hovered, setHovered] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
   const sectionRef = useRef<HTMLElement | null>(null);
-  const active = playing && visible && !reduced && !scrolling && !hovered && tabVisible;
-  const scene = SCENES[index];
+  const threadRef = useRef<HTMLDivElement | null>(null);
+  const running = !reduced && visible && tabVisible;
+  const visibleMessages = reduced ? MESSAGES : MESSAGES.slice(0, count);
 
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => {
-      setReduced(query.matches);
-      if (query.matches) setPlaying(false);
-    };
+    const update = () => setReduced(query.matches);
     update();
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
@@ -235,59 +208,47 @@ export function HomeDemoAnimation() {
   }, []);
 
   useEffect(() => {
-    let timer: number | undefined;
-    const onScroll = () => {
-      setScrolling(true);
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setScrolling(false), 220);
-    };
     const onVisibility = () => setTabVisible(!document.hidden);
     onVisibility();
-    window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('scroll', onScroll);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
   useEffect(() => {
-    if (!active) return;
-    const timer = window.setTimeout(() => setIndex((i) => (i + 1) % SCENES.length), 7000);
+    if (!running) return;
+    const wait = count >= MESSAGES.length ? RESTART_MS : count === 0 ? 700 : STEP_MS;
+    const timer = window.setTimeout(() => {
+      if (count >= MESSAGES.length) {
+        setCount(0);
+        setCycle((value) => value + 1);
+        return;
+      }
+      setCount((value) => value + 1);
+    }, wait);
     return () => window.clearTimeout(timer);
-  }, [active, index]);
+  }, [running, count]);
 
-  const navigate = (next: number) => {
-    setPlaying(false);
-    setIndex((next + SCENES.length) % SCENES.length);
-  };
+  useLayoutEffect(() => {
+    const thread = threadRef.current;
+    if (!thread) return;
+    thread.scrollTo({
+      top: count === 0 ? 0 : thread.scrollHeight,
+      behavior: reduced || count === 0 ? 'auto' : 'smooth',
+    });
+  }, [count, cycle, reduced]);
 
   return (
     <section
       ref={sectionRef}
       className={styles.section}
-      aria-label="Illustrative Inviteo iMessage conversation"
-      data-running={active}
+      aria-label="Illustrative Inviteo group chat"
     >
-      <header className={styles.header}>
-        <span className={styles.eyebrow}>MORE THAN AN INVITE</span>
-        <h2 className={styles.title}>Share in a natural conversation</h2>
-        <p className={styles.subtitle}>
-          Drop the invite into chat — guests RSVP from the link, no app install needed.
-        </p>
-        <span className={styles.demoNotice}>
-          <Sparkles size={12} aria-hidden="true" /> {scene.label} · Illustrative demo
-        </span>
-      </header>
-
-      <div className={styles.stage}>
-        {SCENE_NOTES[index].map((note) => (
+      <div className={styles.phoneStage}>
+        {notesFor(reduced ? MESSAGES.length : count).map((note) => (
           <p
-            key={`${index}-${note.text}`}
+            key={`${cycle}-${note.text}`}
             className={`${styles.note} ${styles[note.tone]} ${note.tone === 'notePink' ? styles.noteFloat : ''}`}
             data-place={note.place}
-            data-slot={note.slot}
           >
             <span>
               <NoteArrow />
@@ -296,74 +257,43 @@ export function HomeDemoAnimation() {
           </p>
         ))}
 
-        <div className={styles.phoneColumn}>
-          <div
-            className={styles.phone}
-            onPointerEnter={(e) => {
-              if (e.pointerType === 'mouse') setHovered(true);
-            }}
-            onPointerLeave={() => setHovered(false)}
-            onFocusCapture={() => setPlaying(false)}
-          >
+        <div className={styles.phone}>
+          <div className={styles.screen}>
             <div className={styles.phoneChrome} aria-hidden="true">
-              <span className={styles.notch} />
+              <span className={styles.island} />
               <span>Messages</span>
             </div>
 
-            <div className={styles.thread} role="log" aria-live="polite">
-              {scene.bubbles.map((bubble, i) => {
-                const key = `${index}-${i}-${bubble.kind}`;
-                if (bubble.kind === 'typing') {
+            <div className={styles.thread} ref={threadRef} role="log" aria-live="polite">
+              {visibleMessages.map((message) => {
+                if (message.kind === 'link') {
                   return (
-                    <div
-                      key={key}
-                      className={`${styles.row} ${styles.left}`}
-                      style={{ ['--arrive-delay' as string]: `${bubble.delay}s` }}
-                      data-enter={active}
-                    >
-                      <Avatar name={bubble.sender} color={bubble.color} />
-                      <div className={`${styles.bubble} ${styles.incoming} ${styles.typing}`}>
-                        <span />
-                        <span />
-                        <span />
-                      </div>
-                    </div>
-                  );
-                }
-
-                if (bubble.kind === 'link') {
-                  return (
-                    <div
-                      key={key}
-                      className={`${styles.row} ${styles.right}`}
-                      style={{ ['--arrive-delay' as string]: `${bubble.delay}s` }}
-                      data-enter={active}
-                    >
+                    <div key={`${cycle}-${message.id}`} className={`${styles.row} ${styles.right}`}>
                       <div className={styles.stack}>
                         <LinkPreview />
                       </div>
-                      <Avatar name={bubble.sender} color={bubble.color} />
+                      <Avatar name={message.sender} color={message.color} />
                     </div>
                   );
                 }
 
                 return (
                   <div
-                    key={key}
-                    className={`${styles.row} ${bubble.side === 'right' ? styles.right : styles.left}`}
-                    style={{ ['--arrive-delay' as string]: `${bubble.delay}s` }}
-                    data-enter={active}
+                    key={`${cycle}-${message.id}`}
+                    className={`${styles.row} ${message.side === 'right' ? styles.right : styles.left}`}
                   >
-                    {bubble.side === 'left' && <Avatar name={bubble.sender} color={bubble.color} />}
+                    {message.side === 'left' && (
+                      <Avatar name={message.sender} color={message.color} />
+                    )}
                     <p
                       className={`${styles.bubble} ${
-                        bubble.side === 'right' ? styles.outgoing : styles.incoming
+                        message.side === 'right' ? styles.outgoing : styles.incoming
                       }`}
                     >
-                      {bubble.text}
+                      {message.text}
                     </p>
-                    {bubble.side === 'right' && (
-                      <Avatar name={bubble.sender} color={bubble.color} />
+                    {message.side === 'right' && (
+                      <Avatar name={message.sender} color={message.color} />
                     )}
                   </div>
                 );
@@ -375,46 +305,6 @@ export function HomeDemoAnimation() {
               <span className={styles.inputFake}>iMessage</span>
             </div>
           </div>
-
-          <p className={styles.status}>{scene.status}</p>
-
-          <footer className={styles.footer}>
-            <div className={styles.progress} aria-label={`Scene ${index + 1} of ${SCENES.length}`}>
-              {SCENES.map((_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  aria-label={`Show scene ${i + 1}`}
-                  aria-current={i === index ? 'step' : undefined}
-                  onClick={() => navigate(i)}
-                  className={i === index ? styles.current : ''}
-                >
-                  <span />
-                </button>
-              ))}
-            </div>
-            <div className={styles.controls}>
-              <button type="button" onClick={() => navigate(0)} aria-label="Replay conversation">
-                <RotateCcw size={15} />
-              </button>
-              <button type="button" onClick={() => navigate(index - 1)} aria-label="Previous scene">
-                <ArrowLeft size={15} />
-              </button>
-              {!reduced && (
-                <button
-                  type="button"
-                  onClick={() => setPlaying((p) => !p)}
-                  aria-label={playing ? 'Pause conversation' : 'Play conversation'}
-                >
-                  {playing ? <Pause size={14} /> : <Play size={14} />}
-                  {playing ? 'Pause' : 'Play'}
-                </button>
-              )}
-              <button type="button" onClick={() => navigate(index + 1)} aria-label="Next scene">
-                <ArrowRight size={15} />
-              </button>
-            </div>
-          </footer>
         </div>
       </div>
     </section>
