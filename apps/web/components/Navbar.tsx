@@ -38,7 +38,7 @@ export const Navbar: React.FC = () => {
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-canvas border-b border-border transition-colors">
+    <header className="sticky top-0 z-[80] w-full bg-canvas border-b border-border transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand Logo (Cleanly aligned, zero overlap) */}
         <Link href="/" className="flex items-center gap-3 group shrink-0">

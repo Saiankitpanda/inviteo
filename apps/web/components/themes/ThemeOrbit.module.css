@@ -1,5 +1,7 @@
 .orbit {
   position: relative;
+  z-index: 0;
+  isolation: isolate;
 }
 
 .stage {
@@ -7,15 +9,17 @@
   --card-w: 176px;
   --card-h: 248px;
   position: relative;
-  height: 320px;
+  z-index: 0;
+  height: 380px;
   overflow: hidden;
   touch-action: pan-y;
+  isolation: isolate;
 }
 
 .card {
   position: absolute;
   left: 50%;
-  top: 42%;
+  top: 54%;
   width: var(--card-w);
   height: var(--card-h);
   transform: translate(-50%, -50%);
@@ -108,7 +112,7 @@
     --radius: 96px;
     --card-w: 142px;
     --card-h: 204px;
-    height: 260px;
+    height: 300px;
   }
 }
 

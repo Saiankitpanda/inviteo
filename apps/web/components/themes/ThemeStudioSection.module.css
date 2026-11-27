@@ -1,11 +1,15 @@
 .studio {
-  overflow-x: clip;
+  max-width: 100%;
 }
 
 .banded {
   width: 100vw;
   margin-left: calc(50% - 50vw);
   margin-top: -1.5rem;
+  /* The footer sits after this section. Pulling it up keeps the ink
+     band on screen at the end of the scroll, so the ring can stay
+     parked under the top bar instead of sliding through it. */
+  margin-bottom: -220px;
 }
 
 .paper,
@@ -122,7 +126,9 @@
 }
 
 .orbitWrap {
-  position: relative;
+  position: sticky;
+  top: -1rem;
+  z-index: 0;
   max-width: 80rem;
   margin: 0 auto;
 }
