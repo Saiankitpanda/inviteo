@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Card } from '@/components/ui/Card';
@@ -9,11 +9,14 @@ import { Input } from '@/components/ui/Input';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Sparkles, Phone, ShieldCheck, UserCheck, Mail } from 'lucide-react';
 
+const GOOGLE_AUTOSTART_KEY = 'inviteo_google_autostart';
+
 function LoginInner() {
   const { user, profile, loading: authLoading, signInWithGoogle, signInAsDemoUser, signUpWithEmail, signInWithEmail, signInWithPhone } = useAuth();
   const { dict } = useAppTheme();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const googleEntry = searchParams.get('google') === '1';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,17 +30,28 @@ function LoginInner() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
+  const autoStartedRef = useRef(false);
 
-  const handleGoogle = async () => {
+  const handleGoogle = async (opts?: { fromAutostart?: boolean }) => {
     setError(null);
     setGoogleLoading(true);
+    setShowMore(false);
     try {
+      if (opts?.fromAutostart && typeof window !== 'undefined') {
+        sessionStorage.setItem(GOOGLE_AUTOSTART_KEY, '1');
+      }
       await signInWithGoogle();
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem(GOOGLE_AUTOSTART_KEY);
+      }
       router.push('/app');
     } catch (err: any) {
       console.warn(err);
       if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true') {
         await signInAsDemoUser(true);
+        if (typeof window !== 'undefined') {
+          sessionStorage.removeItem(GOOGLE_AUTOSTART_KEY);
+        }
         router.push('/app');
       } else if (err?.code === 'auth/operation-not-allowed') {
         setError(
@@ -62,12 +76,19 @@ function LoginInner() {
     }
   };
 
+  // Home "Sign in" and dock Profile → /login?google=1 share this same Google path
+  // as the "Continue with Google" button (one handler, one AuthContext method).
   useEffect(() => {
-    if (authLoading || user) return;
-    if (searchParams.get('google') === '1') {
-      setShowMore(false);
+    if (authLoading || user || !googleEntry || autoStartedRef.current) return;
+    setShowMore(false);
+    if (typeof window !== 'undefined' && sessionStorage.getItem(GOOGLE_AUTOSTART_KEY) === '1') {
+      // Already prompted this visit (e.g. user cancelled Google) — show the button, don't loop.
+      return;
     }
-  }, [authLoading, user, searchParams]);
+    autoStartedRef.current = true;
+    void handleGoogle({ fromAutostart: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional one-shot on entry
+  }, [authLoading, user, googleEntry]);
 
   if (authLoading) {
     return (
@@ -206,7 +227,7 @@ function LoginInner() {
             variant="primary"
             className="w-full flex items-center justify-center gap-2 min-h-[48px]"
             isLoading={googleLoading}
-            onClick={handleGoogle}
+            onClick={() => void handleGoogle()}
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -229,7 +250,7 @@ function LoginInner() {
             Continue with Google
           </Button>
           <p className="text-[11px] text-muted">
-            Recommended on phone — opens Google’s account picker (redirect on mobile).
+            Same Google sign-in as the home Sign in button — account picker (redirect on mobile).
           </p>
         </div>
 

@@ -18,16 +18,23 @@ export function GlassDock() {
     return null;
   }
 
-  const dockItems = [
+  const dockItems: Array<{
+    href: string;
+    label: string;
+    icon: typeof Home;
+    title?: string;
+  }> = [
     { href: '/', label: 'Home', icon: Home },
     { href: '/app', label: 'Events', icon: LayoutGrid },
     { href: '/app/templates', label: 'Themes', icon: Palette },
     { href: '/app/events/new', label: 'Create', icon: PlusCircle },
     { href: '/app/calendar', label: 'Calendar', icon: CalendarDays },
     {
+      // Same Google entry as navbar Sign in + login "Continue with Google"
       href: user ? '/app/settings' : '/login?google=1',
       label: user ? 'Profile' : 'Sign in',
       icon: User,
+      title: user ? 'Profile & preferences' : 'Sign in with Google',
     },
   ];
 
@@ -47,6 +54,8 @@ export function GlassDock() {
             <Link
               key={`${item.label}-${item.href}`}
               href={item.href}
+              title={item.title || item.label}
+              aria-label={item.title || item.label}
               aria-current={isActive ? 'page' : undefined}
               className={`${styles.item} ${isActive ? styles.itemActive : ''}`}
             >

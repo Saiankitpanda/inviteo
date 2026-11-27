@@ -154,7 +154,11 @@ export const Navbar: React.FC = () => {
               </Button>
             </div>
           ) : (
-            <Link href="/login?google=1">
+            <Link
+              href="/login?google=1"
+              aria-label="Sign in with Google"
+              title="Sign in with Google"
+            >
               <Button variant="primary" size="sm">
                 <LogIn className="w-3.5 h-3.5" />
                 {dict.nav.signIn}
