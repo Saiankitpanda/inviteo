@@ -5,6 +5,7 @@ import {
   User,
   onAuthStateChanged,
   signOut as fbSignOut,
+  signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
   GoogleAuthProvider,
@@ -246,12 +247,52 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setGoogleAuthError(null);
     const provider = makeLoginGoogleProvider();
 
-    // Always full-page redirect for login/signup.
-    // Popup + Vercel COOP leaves the button spinning; cross-origin firebaseapp.com
-    // redirect often fails to restore session on phones.
+    if (typeof window !== 'undefined') {
+      // Prefer ?next= from login URL, else Event Studio.
+      const params = new URLSearchParams(window.location.search);
+      const next = params.get('next');
+      const returnTo =
+        next && next.startsWith('/') && !next.startsWith('//') ? next : '/app';
+      sessionStorage.setItem(GOOGLE_RETURN_TO_KEY, returnTo);
+    }
+
+    // On Vercel, full-page redirect via firebaseapp.com often loses the session
+    // (third-party storage). Popup keeps auth on this origin when COOP allows it.
+    // Fall back to redirect only when the popup is blocked / unsupported.
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+    const preferRedirect =
+      /iPhone|iPad|iPod/i.test(ua) ||
+      /FBAN|FBAV|Instagram|Line\//i.test(ua) ||
+      /Android.+wv\)/i.test(ua);
+
+    if (!preferRedirect) {
+      try {
+        setGoogleRedirectPending(true);
+        const cred = await signInWithPopup(auth, provider);
+        if (cred?.user) {
+          setGoogleAuthError(null);
+          setGoogleRedirectPending(false);
+          return;
+        }
+      } catch (err: any) {
+        const code = err?.code || '';
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+          setGoogleRedirectPending(false);
+          return;
+        }
+        if (code !== 'auth/popup-blocked') {
+          setGoogleRedirectPending(false);
+          const mapped = mapGoogleAuthError(err);
+          if (mapped) setGoogleAuthError(mapped);
+          throw err;
+        }
+        // Popup blocked — fall through to full-page redirect.
+        console.warn('Google popup blocked, falling back to redirect');
+      }
+    }
+
     if (typeof window !== 'undefined') {
       sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, '1');
-      sessionStorage.setItem(GOOGLE_RETURN_TO_KEY, '/app');
     }
     setGoogleRedirectPending(true);
     await signInWithRedirect(auth, provider);
