@@ -7,26 +7,56 @@ import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Button } from '@/components/ui/Button';
 import { Settings, LogIn, LogOut, Bell, CalendarDays } from 'lucide-react';
 
+const NOTIF_CACHE_KEY = 'inviteo_notifications_cache';
+
 export const Navbar: React.FC = () => {
   const { user, signOut } = useAuth();
   const { dict } = useAppTheme();
   const [notifications, setNotifications] = useState<any[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!user) return;
+    try {
+      const cached = sessionStorage.getItem(`${NOTIF_CACHE_KEY}_${user.uid}`);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) setNotifications(parsed);
+      }
+    } catch {
+      // ignore
+    }
+
+    let cancelled = false;
     const load = () => {
       fetch(`/api/notifications?userId=${encodeURIComponent(user.uid)}`)
         .then((r) => r.json())
         .then((d) => {
-          if (d.success) setNotifications(d.notifications);
+          if (cancelled || !d.success) return;
+          setNotifications(d.notifications);
+          try {
+            sessionStorage.setItem(
+              `${NOTIF_CACHE_KEY}_${user.uid}`,
+              JSON.stringify(d.notifications)
+            );
+          } catch {
+            // ignore quota
+          }
         })
-        .catch(() => { });
+        .catch(() => {});
     };
     load();
-    const id = setInterval(load, 30000);
-    return () => clearInterval(id);
+    // Slower poll on phones to cut RAM/network churn
+    const coarse =
+      typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+    const id = window.setInterval(load, coarse ? 90000 : 45000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
   }, [user]);
 
   useEffect(() => {
@@ -37,10 +67,19 @@ export const Navbar: React.FC = () => {
     return () => document.removeEventListener('mousedown', close);
   }, []);
 
+  const confirmSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut();
+      setSignOutOpen(false);
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
   return (
-    <header className="sticky top-0 z-50 w-full backdrop-blur-xl bg-canvas/80 border-b border-border transition-colors">
+    <header className="sticky top-0 z-50 w-full border-b border-border bg-canvas/90 md:bg-canvas/80 md:backdrop-blur-xl transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        {/* Brand Logo (Cleanly aligned, zero overlap) */}
         <Link href="/" className="flex items-center gap-3 group shrink-0">
           <img
             src="/assets/brand/icon.svg"
@@ -57,7 +96,6 @@ export const Navbar: React.FC = () => {
           </div>
         </Link>
 
-        {/* Right: My Events + Auth / Profile */}
         <div className="flex items-center gap-2 sm:gap-3">
           <Link
             href="/app"
@@ -70,9 +108,12 @@ export const Navbar: React.FC = () => {
             <div className="flex items-center gap-2">
               <div className="relative" ref={notifRef}>
                 <button
+                  type="button"
                   onClick={() => setNotifOpen((o) => !o)}
                   className="p-2 rounded-lg border border-border text-muted hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5 transition-colors relative"
                   title={dict.nav.notifications}
+                  aria-expanded={notifOpen}
+                  aria-label={dict.nav.notifications}
                 >
                   <Bell className="w-4 h-4" />
                   {notifications.length > 0 && (
@@ -80,7 +121,7 @@ export const Navbar: React.FC = () => {
                   )}
                 </button>
                 {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 max-h-96 overflow-y-auto rounded-2xl border border-border bg-surface shadow-2xl p-2 z-50">
+                  <div className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] max-h-96 overflow-y-auto rounded-2xl border border-border bg-surface shadow-2xl p-2 z-50">
                     <p className="px-3 py-2 text-xs font-bold text-foreground uppercase tracking-wider">
                       {dict.nav.notifications}
                     </p>
@@ -107,13 +148,13 @@ export const Navbar: React.FC = () => {
                   <Settings className="w-4 h-4" />
                 </Button>
               </Link>
-              <Button variant="outline" size="sm" onClick={() => signOut()}>
+              <Button variant="outline" size="sm" onClick={() => setSignOutOpen(true)}>
                 <LogOut className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{dict.nav.signOut}</span>
               </Button>
             </div>
           ) : (
-            <Link href="/login">
+            <Link href="/login?google=1">
               <Button variant="primary" size="sm">
                 <LogIn className="w-3.5 h-3.5" />
                 {dict.nav.signIn}
@@ -122,6 +163,52 @@ export const Navbar: React.FC = () => {
           )}
         </div>
       </div>
+
+      {signOutOpen && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="signout-title"
+          onClick={() => !signingOut && setSignOutOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-3xl border border-border bg-surface p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-4xl text-center leading-none" aria-hidden="true">
+              🚪
+            </p>
+            <h2 id="signout-title" className="mt-3 text-center text-lg font-serif font-bold text-foreground">
+              Sign out?
+            </h2>
+            <p className="mt-2 text-center text-sm text-muted">
+              Are you sure you want to leave this session? You can sign back in with Google anytime.
+            </p>
+            <div className="mt-5 flex flex-col sm:flex-row gap-2">
+              <Button
+                variant="secondary"
+                className="w-full"
+                type="button"
+                disabled={signingOut}
+                onClick={() => setSignOutOpen(false)}
+              >
+                Stay signed in
+              </Button>
+              <Button
+                variant="primary"
+                className="w-full"
+                type="button"
+                isLoading={signingOut}
+                onClick={confirmSignOut}
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Yes, sign out
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 };

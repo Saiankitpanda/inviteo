@@ -6,38 +6,46 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, CalendarDays, PlusCircle, LayoutGrid, Palette, User } from 'lucide-react';
+import { useAuth } from '@/lib/context/AuthContext';
 import styles from './GlassDock.module.css';
-
-const DOCK_ITEMS = [
-  { href: '/', label: 'Home', icon: Home },
-  { href: '/app', label: 'Events', icon: LayoutGrid },
-  { href: '/app/templates', label: 'Themes', icon: Palette },
-  { href: '/app/events/new', label: 'Create', icon: PlusCircle },
-  { href: '/app/calendar', label: 'Calendar', icon: CalendarDays },
-  { href: '/app/settings', label: 'Profile', icon: User },
-];
 
 export function GlassDock() {
   const pathname = usePathname() || '';
+  const { user } = useAuth();
 
   // Never overlay public guest RSVP controls or auth screens
   if (pathname !== '/' && !pathname.startsWith('/app')) {
     return null;
   }
 
+  const dockItems = [
+    { href: '/', label: 'Home', icon: Home },
+    { href: '/app', label: 'Events', icon: LayoutGrid },
+    { href: '/app/templates', label: 'Themes', icon: Palette },
+    { href: '/app/events/new', label: 'Create', icon: PlusCircle },
+    { href: '/app/calendar', label: 'Calendar', icon: CalendarDays },
+    {
+      href: user ? '/app/settings' : '/login?google=1',
+      label: user ? 'Profile' : 'Sign in',
+      icon: User,
+    },
+  ];
+
   return (
     <nav aria-label="Primary application dock" className={styles.dockWrap}>
       <div className={styles.dock}>
-        {DOCK_ITEMS.map((item) => {
+        {dockItems.map((item) => {
           const Icon = item.icon;
           const isActive =
             item.href === '/app'
-              ? pathname === '/app' || pathname.startsWith('/app/events/') && pathname !== '/app/events/new'
-              : pathname === item.href;
+              ? pathname === '/app' || (pathname.startsWith('/app/events/') && pathname !== '/app/events/new')
+              : item.href.startsWith('/login')
+                ? pathname.startsWith('/login')
+                : pathname === item.href;
 
           return (
             <Link
-              key={item.href}
+              key={`${item.label}-${item.href}`}
               href={item.href}
               aria-current={isActive ? 'page' : undefined}
               className={`${styles.item} ${isActive ? styles.itemActive : ''}`}

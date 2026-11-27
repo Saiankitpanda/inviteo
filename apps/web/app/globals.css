@@ -10,3 +10,13 @@ body {
   min-height: 100vh;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
+
+/* Phones: prefer solid surfaces over heavy backdrop-blur (RAM/GPU) */
+@media (max-width: 767px) {
+  .backdrop-blur-xl,
+  .backdrop-blur-md,
+  .backdrop-blur-sm {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
