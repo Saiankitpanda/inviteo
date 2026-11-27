@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Card } from '@/components/ui/Card';
@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/Input';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Sparkles, Phone, ShieldCheck, UserCheck, Mail } from 'lucide-react';
 import { auth } from '@/lib/firebase/client';
+import { FeedbackState } from '@/components/feedback/FeedbackState';
 
 function safeNextPath(raw: string | null): string {
   if (!raw) return '/app';
@@ -51,7 +52,7 @@ function friendlyAuthError(err: any): string {
   return err?.message || 'Authentication failed. Please try again.';
 }
 
-export default function LoginPage() {
+function LoginPageInner() {
   const {
     user,
     profile,
@@ -399,5 +400,13 @@ export default function LoginPage() {
         )}
       </Card>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<FeedbackState variant="loading" title="Opening sign-in..." />}>
+      <LoginPageInner />
+    </Suspense>
   );
 }

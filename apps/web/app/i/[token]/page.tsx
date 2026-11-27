@@ -712,7 +712,13 @@ export default function PublicInvitationPage() {
                     Suggest a Spotify playlist
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {getSpotifyRecommendations(invitation.category || invitation.title || '').slice(0, 3).map((rec) => (
+                    {getSpotifyRecommendations({
+                      category: invitation.category,
+                      themeId: invitation.themeConfig?.themeId || invitation.templateId,
+                      themeCategory: invitation.themeConfig?.themeCategory,
+                    })
+                      .slice(0, 3)
+                      .map((rec) => (
                       <button
                         key={rec.url}
                         type="button"

@@ -13,7 +13,11 @@ import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { createSharedPhotoAlbumFolder } from '@/lib/googleDriveAlbum';
 import { createGoogleMeetLink, isValidMeetUrl } from '@/lib/googleMeet';
-import { getSpotifyRecommendations, isValidSpotifyUrl } from '@/lib/spotifyPlaylists';
+import {
+  getSpotifyRecommendations,
+  isValidSpotifyUrl,
+  pickSpotifyPlaylistForTheme,
+} from '@/lib/spotifyPlaylists';
 import { authFetch } from '@/lib/authFetch';
 import { upsertEventInCache } from '@/lib/hooks/useMyEvents';
 import {
@@ -266,6 +270,23 @@ export default function NewEventPage() {
     return generated || '';
   };
 
+  const handleAutoGenerateSpotify = () => {
+    const activeTheme = getThemeById(themeId);
+    const picked = pickSpotifyPlaylistForTheme({
+      category,
+      themeId,
+      themeCategory: activeTheme.category,
+    });
+    setMusicUrl(picked.url);
+    setShowOptional((s) => ({ ...s, playlist: true }));
+    return picked.url;
+  };
+
+  const ensureSpotifyForPublish = (): string => {
+    if (isValidSpotifyUrl(musicUrl)) return musicUrl.trim();
+    return handleAutoGenerateSpotify();
+  };
+
   const sticker = STICKERS.find((s) => s.id === stickerId);
 
   const toggleEmoji = (emoji: string) => {
@@ -402,6 +423,12 @@ export default function NewEventPage() {
         resolvedOnline = await ensureMeetLinkForPublish();
       }
 
+      // Auto-pick a theme-matched Spotify playlist when publishing without music
+      let resolvedMusic = musicUrl;
+      if (publishNow && !isValidSpotifyUrl(resolvedMusic)) {
+        resolvedMusic = ensureSpotifyForPublish();
+      }
+
       const isoDate = startAt ? new Date(startAt).toISOString() : new Date(Date.now() + 86400000 * 7).toISOString();
 
       const performerList = performers
@@ -432,7 +459,7 @@ export default function NewEventPage() {
             onlineUrl: isOnline ? resolvedOnline || onlineUrl : '',
             hideUntilRsvp,
           },
-          musicUrl,
+          musicUrl: resolvedMusic || musicUrl,
           performers: performerList,
           costPerPerson: costPerPerson ? Number(costPerPerson) : 0,
           paymentHandle,
@@ -785,9 +812,27 @@ export default function NewEventPage() {
                   value={musicUrl}
                   onChange={(e) => setMusicUrl(e.target.value)}
                 />
-                <p className="text-[11px] text-muted">Recommended for {category}:</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleAutoGenerateSpotify}
+                    className="text-xs"
+                  >
+                    <Music className="w-3.5 h-3.5" />
+                    Auto-generate from theme
+                  </Button>
+                  <p className="text-[11px] text-muted">
+                    Matched to {getThemeById(themeId).name} · {category}
+                  </p>
+                </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {getSpotifyRecommendations(category).map((rec) => (
+                  {getSpotifyRecommendations({
+                    category,
+                    themeId,
+                    themeCategory: getThemeById(themeId).category,
+                  }).map((rec) => (
                     <button
                       key={rec.id}
                       type="button"

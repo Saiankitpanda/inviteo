@@ -85,3 +85,8 @@
 - `lib/googleMeet.ts` creates a Calendar event with Hangouts Meet via OAuth `calendar.events` scope.
 - Create + manage: **Generate Google Meet** button; publishing an online event with an empty link auto-creates Meet.
 - Google signup/Drive consent also requests Calendar so Meet can reuse granted scopes when possible.
+
+## Theme Spotify + Vercel build fix — 2026-11-27
+- Spotify recommendations are theme-aware (`themeId` + theme mood + category); **Auto-generate from theme** + auto-apply on publish when empty.
+- `/login` wrapped in `Suspense` for `useSearchParams` so Next.js production build (Vercel) succeeds.
+- Hosts still must sign in to publish; guests must sign in to preview; Drive/Meet auto-generate remain on publish.
