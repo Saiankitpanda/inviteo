@@ -54,6 +54,17 @@ function resolveWindow(startAt?: string | Date | null, endAt?: string | Date | n
   return { start: safeStart, end: safeEnd };
 }
 
+function formatCalendarApiError(raw: string): string {
+  const msg = String(raw || '');
+  if (/has not been used|is disabled|ACCESS_TOKEN_SCOPE_insufficient|accessNotConfigured/i.test(msg)) {
+    return (
+      'Enable the Google Calendar API for project inviteo-2411, wait ~1 minute, then retry.\n\n' +
+      'https://console.developers.google.com/apis/api/calendar-json.googleapis.com/overview?project=284008052369'
+    );
+  }
+  return msg;
+}
+
 async function calendarFetch(path: string, accessToken: string, init?: RequestInit) {
   const res = await fetch(`${CALENDAR_API}${path}`, {
     ...init,
@@ -68,7 +79,7 @@ async function calendarFetch(path: string, accessToken: string, init?: RequestIn
     const message =
       (data as { error?: { message?: string } })?.error?.message ||
       `Calendar API error (${res.status})`;
-    throw new Error(message);
+    throw new Error(formatCalendarApiError(message));
   }
   return data as Record<string, unknown>;
 }

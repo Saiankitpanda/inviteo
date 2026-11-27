@@ -35,6 +35,21 @@ export function accessTokenFromCredential(result: UserCredential): string | null
   return GoogleAuthProvider.credentialFromResult(result)?.accessToken || null;
 }
 
+const DRIVE_API_ENABLE_URL =
+  'https://console.developers.google.com/apis/api/drive.googleapis.com/overview?project=284008052369';
+
+export function formatGoogleApiError(raw: string, api: 'drive' | 'calendar' = 'drive'): string {
+  const msg = String(raw || '');
+  if (/has not been used|is disabled|ACCESS_TOKEN_SCOPE_insufficient|accessNotConfigured/i.test(msg)) {
+    const url =
+      api === 'calendar'
+        ? 'https://console.developers.google.com/apis/api/calendar-json.googleapis.com/overview?project=284008052369'
+        : DRIVE_API_ENABLE_URL;
+    return `Enable the Google ${api === 'calendar' ? 'Calendar' : 'Drive'} API for project inviteo-2411, wait ~1 minute, then retry.\n\n${url}`;
+  }
+  return msg;
+}
+
 async function driveFetch(path: string, accessToken: string, init?: RequestInit) {
   const res = await fetch(`${DRIVE_API}${path}`, {
     ...init,
@@ -49,7 +64,7 @@ async function driveFetch(path: string, accessToken: string, init?: RequestInit)
     const message =
       (data as { error?: { message?: string } })?.error?.message ||
       `Drive API error (${res.status})`;
-    throw new Error(message);
+    throw new Error(formatGoogleApiError(message, 'drive'));
   }
   return data;
 }

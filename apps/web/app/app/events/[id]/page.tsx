@@ -250,7 +250,9 @@ export default function ManageEventPage() {
         err?.code === 'auth/popup-closed-by-user'
           ? 'Google sign-in was cancelled.'
           : err?.message || 'Could not create Drive folder.';
-      alert(`${msg}\n\nTip: Allow Drive access in the Google popup, or paste a folder link manually.`);
+      alert(
+        `${msg}\n\nTip: Enable Drive API for project inviteo-2411 (and billing if asked), allow Drive in the Google popup, or paste a folder link manually.`
+      );
     } finally {
       setGeneratingDrive(false);
     }

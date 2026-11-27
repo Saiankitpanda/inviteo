@@ -209,7 +209,7 @@ export default function NewEventPage() {
     setShowDriveHelp(true);
   };
 
-  const handleGenerateDriveAlbum = async (): Promise<string | null> => {
+  const handleGenerateDriveAlbum = async (opts?: { quiet?: boolean }): Promise<string | null> => {
     setGeneratingDrive(true);
     try {
       const { url } = await createSharedPhotoAlbumFolder(title || selectedTemplate.title, user);
@@ -220,7 +220,11 @@ export default function NewEventPage() {
         err?.code === 'auth/popup-closed-by-user'
           ? 'Google sign-in was cancelled.'
           : err?.message || 'Could not create Drive folder.';
-      alert(`${msg}\n\nTip: Allow Drive access in the Google popup, or paste a folder link manually.`);
+      if (!opts?.quiet) {
+        alert(`${msg}\n\nTip: Enable Drive API if prompted, allow Drive in the Google popup, or paste a folder link manually.`);
+      } else {
+        console.warn('[inviteo] Drive auto-generate skipped:', msg);
+      }
       return null;
     } finally {
       setGeneratingDrive(false);
@@ -234,7 +238,8 @@ export default function NewEventPage() {
       setDriveAlbumUrl(fromProfile);
       return fromProfile;
     }
-    const generated = await handleGenerateDriveAlbum();
+    // Quiet on publish so a missing Drive API never blocks Meet/Spotify publish
+    const generated = await handleGenerateDriveAlbum({ quiet: true });
     return generated || '';
   };
 
