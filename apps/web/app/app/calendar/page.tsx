@@ -1,54 +1,31 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { authFetch } from '@/lib/authFetch';
-import { useAuth } from '@/lib/context/AuthContext';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
-import { CalendarDays, Download, ExternalLink, ChevronLeft, ChevronRight, Plus, Share2, FileText } from 'lucide-react';
+import { useMyEvents } from '@/lib/hooks/useMyEvents';
+import {
+  CalendarDays,
+  Download,
+  ExternalLink,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Share2,
+  FileText,
+} from 'lucide-react';
 
 export default function CalendarPage() {
-  const { user } = useAuth();
-  const [events, setEvents] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { events, loading, error, reload } = useMyEvents();
   const [inviteCopied, setInviteCopied] = useState(false);
   const [currentMonth, setCurrentMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
   const [selectedDay, setSelectedDay] = useState<number | null>(() => new Date().getDate());
-
-  const loadEvents = async () => {
-    setLoading(true);
-    setError(null);
-    if (!user) {
-      setEvents([]);
-      setLoading(false);
-      return;
-    }
-    try {
-      const res = await authFetch(`/api/events?userId=${user.uid}`);
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Could not load calendar');
-      const sorted = (data.events || []).sort((a: any, b: any) =>
-        String(a.startAt || '').localeCompare(String(b.startAt || ''))
-      );
-      setEvents(sorted);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadEvents();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
 
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
@@ -57,6 +34,31 @@ export default function CalendarPage() {
   const firstDayOffset = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const monthLabel = currentMonth.toLocaleString(undefined, { month: 'long', year: 'numeric' });
+
+  const eventsInMonth = useMemo(
+    () =>
+      events.filter((ev) => {
+        if (!ev.startAt) return false;
+        const d = new Date(ev.startAt);
+        return d.getFullYear() === year && d.getMonth() === month;
+      }),
+    [events, year, month]
+  );
+
+  const eventsByDay = useMemo(() => {
+    const map = new Map<number, any[]>();
+    for (const ev of eventsInMonth) {
+      const day = new Date(ev.startAt).getDate();
+      const list = map.get(day) || [];
+      list.push(ev);
+      map.set(day, list);
+    }
+    return map;
+  }, [eventsInMonth]);
+
+  const eventsOnSelectedDay = selectedDay
+    ? eventsByDay.get(selectedDay) || []
+    : eventsInMonth;
 
   const calendarMood =
     monthDiff <= -2
@@ -97,7 +99,8 @@ export default function CalendarPage() {
                 title: selectedDay
                   ? `Make ${monthLabel.split(' ')[0]} ${selectedDay} happen!`
                   : `This month (${monthLabel}) is wide open`,
-                description: 'Invite friends into Inviteo, save a draft to refine later, or create and publish your event now.',
+                description:
+                  'Invite friends into inviteo, save a draft to refine later, or create and publish your event now.',
                 isCurrentMonth: true,
               };
 
@@ -105,7 +108,7 @@ export default function CalendarPage() {
     const url = typeof window !== 'undefined' ? window.location.origin : 'https://inviteo.app';
     try {
       if (navigator.clipboard) {
-        await navigator.clipboard.writeText(`Join me on Inviteo to plan & RSVP together: ${url}`);
+        await navigator.clipboard.writeText(`Join me on inviteo to plan & RSVP together: ${url}`);
       }
     } catch {
       // Clipboard may be restricted
@@ -114,16 +117,6 @@ export default function CalendarPage() {
     window.setTimeout(() => setInviteCopied(false), 2500);
   };
 
-  const eventsInMonth = events.filter((ev) => {
-    if (!ev.startAt) return false;
-    const d = new Date(ev.startAt);
-    return d.getFullYear() === year && d.getMonth() === month;
-  });
-
-  const eventsOnSelectedDay = selectedDay
-    ? eventsInMonth.filter((ev) => new Date(ev.startAt).getDate() === selectedDay)
-    : eventsInMonth;
-
   const exportAllICS = () => {
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//inviteo//Calendar//EN'];
     for (const ev of events) {
@@ -131,8 +124,8 @@ export default function CalendarPage() {
       const start = new Date(ev.startAt).toISOString().replace(/-|:|\.\d+/g, '');
       lines.push(
         'BEGIN:VEVENT',
-        `SUMMARY:${ev.title || 'Inviteo Event'}`,
-        `LOCATION:${ev.location?.name || ''}`,
+        `SUMMARY:${(ev.title || 'inviteo Event').replace(/,/g, '\\,')}`,
+        `LOCATION:${(ev.location?.name || '').replace(/,/g, '\\,')}`,
         `DTSTART:${start}`,
         'END:VEVENT'
       );
@@ -155,7 +148,9 @@ export default function CalendarPage() {
             <CalendarDays className="w-7 h-7 text-primary" />
             Event Calendar
           </h1>
-          <p className="text-sm text-muted">Pick a date to view plans or add a new celebration.</p>
+          <p className="text-sm text-muted">
+            Your events appear on the days they start — tap a day to open them.
+          </p>
         </div>
         <div className="flex items-center gap-2">
           {events.length > 0 && (
@@ -167,13 +162,21 @@ export default function CalendarPage() {
           <Link href="/app/events/new">
             <Button variant="primary" size="sm">
               <Plus className="w-4 h-4" />
-              + Create Event
+              Create Event
             </Button>
           </Link>
         </div>
       </div>
 
-      {/* Interactive Monthly Calendar Grid */}
+      {error && (
+        <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-foreground flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <Button variant="secondary" size="sm" type="button" onClick={() => reload()}>
+            Retry
+          </Button>
+        </div>
+      )}
+
       <Card className="p-4 sm:p-6 space-y-4">
         <div className="flex items-center justify-between">
           <button
@@ -203,7 +206,9 @@ export default function CalendarPage() {
 
         <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-muted uppercase">
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-            <div key={d} className="py-1">{d}</div>
+            <div key={d} className="py-1">
+              {d}
+            </div>
           ))}
         </div>
 
@@ -213,14 +218,16 @@ export default function CalendarPage() {
           ))}
           {Array.from({ length: daysInMonth }).map((_, idx) => {
             const dayNum = idx + 1;
-            const hasEvent = eventsInMonth.some((ev) => new Date(ev.startAt).getDate() === dayNum);
+            const dayEvents = eventsByDay.get(dayNum) || [];
+            const hasEvent = dayEvents.length > 0;
             const isSelected = selectedDay === dayNum;
+            const firstTitle = dayEvents[0]?.title as string | undefined;
             return (
               <button
                 key={dayNum}
                 type="button"
                 onClick={() => setSelectedDay(dayNum)}
-                className={`min-h-[44px] rounded-xl border text-xs font-semibold flex flex-col items-center justify-center gap-0.5 transition-all ${
+                className={`min-h-[56px] sm:min-h-[72px] rounded-xl border text-xs font-semibold flex flex-col items-center justify-start gap-0.5 p-1.5 transition-all ${
                   isSelected
                     ? 'bg-primary text-white border-primary shadow-md'
                     : hasEvent
@@ -228,32 +235,52 @@ export default function CalendarPage() {
                       : 'border-border/60 bg-black/5 dark:bg-white/5 text-foreground hover:border-primary/40'
                 }`}
               >
-                <span>{dayNum}</span>
+                <span className="leading-none">{dayNum}</span>
                 {hasEvent && (
-                  <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-primary'}`} />
+                  <>
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-primary'}`}
+                    />
+                    <span
+                      className={`hidden sm:block w-full text-[9px] font-medium truncate px-0.5 ${
+                        isSelected ? 'text-white/90' : 'text-muted'
+                      }`}
+                      title={firstTitle}
+                    >
+                      {dayEvents.length > 1 ? `${dayEvents.length} events` : firstTitle}
+                    </span>
+                  </>
                 )}
               </button>
             );
           })}
         </div>
+
+        {eventsInMonth.length > 0 && (
+          <p className="text-xs text-muted text-center">
+            {eventsInMonth.length} event{eventsInMonth.length === 1 ? '' : 's'} in {monthLabel}
+            {selectedDay ? ` · showing ${selectedDay}` : ''}
+          </p>
+        )}
       </Card>
 
-      {loading ? (
+      {loading && events.length === 0 ? (
         <FeedbackState variant="loading" title="Loading your calendar..." />
-      ) : error ? (
-        <FeedbackState variant="network-error" title="Could not load calendar" description={error} onRetry={loadEvents} />
+      ) : error && events.length === 0 ? (
+        <FeedbackState
+          variant="network-error"
+          title="Could not load calendar"
+          description={error}
+          onRetry={reload}
+        />
       ) : eventsOnSelectedDay.length === 0 ? (
         <Card className="p-8 text-center space-y-5">
           <div className="text-5xl leading-none" role="img" aria-label={calendarMood.label}>
             {calendarMood.emoji}
           </div>
           <div className="space-y-1.5 max-w-md mx-auto">
-            <h2 className="text-xl font-serif font-bold text-foreground">
-              {calendarMood.title}
-            </h2>
-            <p className="text-sm text-muted">
-              {calendarMood.description}
-            </p>
+            <h2 className="text-xl font-serif font-bold text-foreground">{calendarMood.title}</h2>
+            <p className="text-sm text-muted">{calendarMood.description}</p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3">
             {calendarMood.isCurrentMonth && (
@@ -265,53 +292,61 @@ export default function CalendarPage() {
             <Link href="/app/events/new">
               <Button variant="secondary">
                 <FileText className="w-4 h-4" />
-                Publish to Draft
+                Save a draft
               </Button>
             </Link>
             <Link href="/app/events/new">
               <Button variant="primary">
                 <Plus className="w-4 h-4" />
-                + Create Event
+                Create Event
               </Button>
             </Link>
           </div>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {eventsOnSelectedDay.map((ev) => {
-            const gcalParams = new URLSearchParams({
-              action: 'TEMPLATE',
-              text: ev.title || 'Inviteo Event',
-              dates: `${new Date(ev.startAt).toISOString().replace(/-|:|\.\d+/g, '')}/${new Date(
-                new Date(ev.startAt).getTime() + 7200000
-              )
-                .toISOString()
-                .replace(/-|:|\.\d+/g, '')}`,
-              location: ev.location?.name || '',
-            });
-            return (
-              <div key={ev.id} className="space-y-2">
-                <EventPreview3D
-                  title={ev.title}
-                  description={ev.description}
-                  startAt={ev.startAt}
-                  href={`/app/events/${ev.id}`}
-                  accentColor={ev.themeConfig?.accentColor || ev.accentColor || '#6d28d9'}
-                />
-                <div className="flex justify-end">
-                  <a
-                    href={`https://calendar.google.com/calendar/render?${gcalParams.toString()}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    Add to Google Calendar
-                  </a>
+        <div className="space-y-4">
+          <h3 className="text-sm font-semibold text-foreground">
+            {selectedDay
+              ? `Events on ${monthLabel.split(' ')[0]} ${selectedDay}`
+              : `All events in ${monthLabel}`}
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {eventsOnSelectedDay.map((ev) => {
+              const gcalParams = new URLSearchParams({
+                action: 'TEMPLATE',
+                text: ev.title || 'inviteo Event',
+                dates: `${new Date(ev.startAt).toISOString().replace(/-|:|\.\d+/g, '')}/${new Date(
+                  new Date(ev.startAt).getTime() + 7200000
+                )
+                  .toISOString()
+                  .replace(/-|:|\.\d+/g, '')}`,
+                location: ev.location?.name || '',
+              });
+              return (
+                <div key={ev.id} className="space-y-2">
+                  <EventPreview3D
+                    title={ev.title}
+                    description={ev.description}
+                    startAt={ev.startAt}
+                    href={`/app/events/${ev.id}`}
+                    accentColor={ev.themeConfig?.accentColor || ev.accentColor || '#6d28d9'}
+                    metaText={ev.status === 'draft' ? 'Draft' : undefined}
+                  />
+                  <div className="flex justify-end">
+                    <a
+                      href={`https://calendar.google.com/calendar/render?${gcalParams.toString()}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Add to Google Calendar
+                    </a>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

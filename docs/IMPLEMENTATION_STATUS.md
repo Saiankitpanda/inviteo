@@ -69,3 +69,8 @@
 - Login: Google signup primary; clearer auth errors; popup→redirect fallback.
 - Google signup requests Drive scope and auto-creates a shared photo folder (`defaultDriveAlbumUrl` on user profile).
 - Create event prefills Drive album from that profile default.
+
+## My Events stability + calendar — 2026-11-27
+- Events list no longer clears on auth race / Firestore timeout; session cache + partial responses.
+- Shared `useMyEvents` for dashboard + calendar; calendar marks event days with titles.
+- Default dashboard tab **All** so drafts/new creates stay visible.

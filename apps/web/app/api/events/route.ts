@@ -5,7 +5,23 @@ import { adminDb } from '@/lib/firebase/admin';
 import { normalizeExternalUrl } from '@/lib/url';
 import { verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
 import { hashEventPassword } from '@/lib/server/password';
-import { localListEvents } from '@/lib/server/localEventStore';
+import { isLocalStoreEnabled, localListEvents } from '@/lib/server/localEventStore';
+
+const FIRESTORE_TIMEOUT_MS = process.env.VERCEL ? 12000 : 4000;
+
+async function withTimeout<T>(promise: Promise<T>, ms = FIRESTORE_TIMEOUT_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Firestore timeout')), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -16,57 +32,106 @@ export async function GET(req: NextRequest) {
     const requestedUid = caller.isDemo ? (searchParams.get('userId') || caller.uid) : caller.uid;
 
     const eventMap = new Map<string, any>();
+    let ownedOk = false;
+    let partial = false;
 
-    // Local-store fallback events (when Firestore emulator is offline)
-    for (const local of localListEvents(requestedUid)) {
-      eventMap.set(local.id, { ...local, myRole: 'owner' });
+    if (isLocalStoreEnabled()) {
+      for (const local of localListEvents(requestedUid)) {
+        eventMap.set(local.id, { ...local, myRole: 'owner' });
+      }
     }
 
     // 1. Events owned by the user
     try {
-      const ownedSnap = await Promise.race([
-        adminDb.collection('events').where('ownerId', '==', requestedUid).get(),
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 2500)),
-      ]);
+      const ownedSnap = await withTimeout(
+        adminDb.collection('events').where('ownerId', '==', requestedUid).get()
+      );
       for (const doc of ownedSnap.docs) {
         eventMap.set(doc.id, { ...doc.data(), myRole: 'owner' });
       }
+      ownedOk = true;
     } catch (err) {
+      partial = true;
       console.warn('[GET /api/events] owned lookup skipped:', (err as Error).message);
     }
 
-    // 2. Events where the user is a co-host (linked by uid, phone number, or email)
+    // 2. Co-host membership (bounded — never block forever)
     const callerDigits = (caller.phoneNumber || '').replace(/\D/g, '');
     const callerEmail = (caller.email || '').toLowerCase();
     try {
-      const allEventsSnap = await adminDb.collection('events').limit(100).get();
+      const membersSnap = await withTimeout(
+        adminDb
+          .collectionGroup('members')
+          .where('userId', '==', requestedUid)
+          .limit(50)
+          .get()
+      );
       await Promise.all(
-        allEventsSnap.docs.map(async (evDoc) => {
-          if (eventMap.has(evDoc.id)) return;
-          const membersSnap = await evDoc.ref.collection('members').get();
-          for (const mDoc of membersSnap.docs) {
+        membersSnap.docs.map(async (mDoc) => {
+          const eventRef = mDoc.ref.parent.parent;
+          if (!eventRef || eventMap.has(eventRef.id)) return;
+          try {
+            const evSnap = await withTimeout(eventRef.get(), Math.min(FIRESTORE_TIMEOUT_MS, 4000));
+            if (!evSnap.exists) return;
             const m = mDoc.data() as any;
-            const mDigits = String(m.phoneNumber || '').replace(/\D/g, '');
-            const mEmail = String(m.email || '').toLowerCase();
-            const uidMatch = m.userId === requestedUid || mDoc.id === requestedUid;
-            const phoneMatch = callerDigits.length >= 7 && mDigits.endsWith(callerDigits.slice(-10));
-            const emailMatch = callerEmail && mEmail === callerEmail;
-            if (uidMatch || phoneMatch || emailMatch) {
-              if (!m.userId && !caller.isDemo) {
-                await mDoc.ref.set({ userId: caller.uid }, { merge: true }).catch(() => {});
-              }
-              eventMap.set(evDoc.id, { ...evDoc.data(), myRole: m.role || 'co-host' });
-              break;
-            }
+            eventMap.set(evSnap.id, {
+              ...evSnap.data(),
+              myRole: m.role === 'owner' ? 'owner' : 'co-host',
+            });
+          } catch {
+            // skip one bad member doc
           }
         })
       );
     } catch (e) {
-      console.warn('Co-host event lookup warning:', e);
+      // Fallback: scan recent events (capped) if collection group unavailable
+      try {
+        const allEventsSnap = await withTimeout(
+          adminDb.collection('events').orderBy('updatedAt', 'desc').limit(40).get()
+        );
+        await Promise.all(
+          allEventsSnap.docs.map(async (evDoc) => {
+            if (eventMap.has(evDoc.id)) return;
+            try {
+              const membersSnap = await withTimeout(evDoc.ref.collection('members').limit(20).get(), 3000);
+              for (const mDoc of membersSnap.docs) {
+                const m = mDoc.data() as any;
+                const mDigits = String(m.phoneNumber || '').replace(/\D/g, '');
+                const mEmail = String(m.email || '').toLowerCase();
+                const uidMatch = m.userId === requestedUid || mDoc.id === requestedUid;
+                const phoneMatch = callerDigits.length >= 7 && mDigits.endsWith(callerDigits.slice(-10));
+                const emailMatch = callerEmail && mEmail === callerEmail;
+                if (uidMatch || phoneMatch || emailMatch) {
+                  eventMap.set(evDoc.id, { ...evDoc.data(), myRole: m.role || 'co-host' });
+                  break;
+                }
+              }
+            } catch {
+              // skip
+            }
+          })
+        );
+      } catch (err) {
+        partial = true;
+        console.warn('Co-host event lookup warning:', err);
+      }
     }
 
-    const events = Array.from(eventMap.values());
-    return NextResponse.json({ success: true, events });
+    const events = Array.from(eventMap.values()).sort((a, b) =>
+      String(b.startAt || b.updatedAt || '').localeCompare(String(a.startAt || a.updatedAt || ''))
+    );
+
+    // If ownership query failed and we have nothing, surface partial so clients keep cache
+    if (!ownedOk && events.length === 0) {
+      return NextResponse.json({
+        success: true,
+        events: [],
+        partial: true,
+        warning: 'Events are still syncing. Try again in a moment.',
+      });
+    }
+
+    return NextResponse.json({ success: true, events, partial });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
@@ -89,8 +154,6 @@ export async function POST(req: NextRequest) {
     const ownerId = caller.isDemo ? (body.ownerId || caller.uid) : caller.uid;
     const publishNow = Boolean(body.publish);
 
-    // Owner-directed invite personalization (kept outside the domain schema
-    // while the domain package is being refactored by the concurrent session).
     const extras = {
       emojiDecorations: Array.isArray(rawEvent.emojiDecorations)
         ? rawEvent.emojiDecorations.filter((e: unknown) => typeof e === 'string' && e.length <= 8).slice(0, 6)
@@ -136,15 +199,9 @@ export async function POST(req: NextRequest) {
     const event = await EventService.createEvent(ownerId, { ...validated, ...extras }, publishNow);
     Object.assign(event, extras);
 
-    // Persist extras when Firestore is available; local-store events already include them.
     if (!event._localStore && Object.keys(extras).length) {
       try {
-        await Promise.race([
-          adminDb.collection('events').doc(event.id).set(extras, { merge: true }),
-          new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('Firestore timeout')), process.env.VERCEL ? 12000 : 2500)
-          ),
-        ]);
+        await withTimeout(adminDb.collection('events').doc(event.id).set(extras, { merge: true }));
       } catch (err) {
         console.warn('[POST /api/events] extras merge skipped:', (err as Error).message);
       }

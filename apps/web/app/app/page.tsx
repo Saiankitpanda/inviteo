@@ -1,115 +1,92 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
-import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
 import { EventModel } from '@inviteo/domain';
-import { Plus, Calendar, MapPin, Users, Share2, Sparkles, Search, Video } from 'lucide-react';
+import { Plus, Search, CalendarDays } from 'lucide-react';
 import { AdBanner } from '@/components/AdBanner';
-import { authFetch } from '@/lib/authFetch';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
+import { useMyEvents } from '@/lib/hooks/useMyEvents';
 
 export default function EventDashboardPage() {
-  const router = useRouter();
-  const { user } = useAuth();
   const { dict } = useAppTheme();
+  const { events, loading, error, reload } = useMyEvents();
 
-  const [events, setEvents] = useState<EventModel[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [tab, setTab] = useState<'upcoming' | 'drafts' | 'past' | 'archived'>('upcoming');
+  const [tab, setTab] = useState<'upcoming' | 'drafts' | 'past' | 'archived' | 'all'>('all');
 
-  const fetchEvents = async () => {
-    try {
-      const res = await authFetch(`/api/events?userId=${user?.uid || 'demo-host-1'}`);
-      const data = await res.json();
-      if (data.success) {
-        setEvents(data.events);
+  const filteredEvents = useMemo(() => {
+    const now = Date.now();
+    return (events as EventModel[]).filter((e) => {
+      const matchesSearch = (e.title || '').toLowerCase().includes(search.toLowerCase());
+      if (!matchesSearch) return false;
+      if (tab === 'all') return e.status !== 'archived';
+      if (tab === 'drafts') return e.status === 'draft';
+      if (tab === 'archived') return e.status === 'archived';
+      if (tab === 'past') {
+        return e.status !== 'archived' && e.status !== 'draft' && new Date(e.startAt).getTime() < now;
       }
-    } catch (err) {
-      console.error('Error fetching events:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchEvents();
-  }, [user]);
-
-  const filteredEvents = events.filter((e) => {
-    const matchesSearch = e.title.toLowerCase().includes(search.toLowerCase());
-    if (tab === 'drafts') return matchesSearch && e.status === 'draft';
-    if (tab === 'archived') return matchesSearch && e.status === 'archived';
-    if (tab === 'past') return matchesSearch && e.status !== 'archived' && new Date(e.startAt) < new Date();
-    return matchesSearch && e.status !== 'draft' && e.status !== 'archived';
-  });
+      // upcoming: published/non-draft future-or-ongoing, plus drafts so new creates stay visible
+      return (
+        e.status !== 'archived' &&
+        (e.status === 'draft' || new Date(e.startAt).getTime() >= now - 6 * 60 * 60 * 1000)
+      );
+    });
+  }, [events, search, tab]);
 
   return (
     <div className="max-w-7xl mx-auto py-6">
-      {/* Welcome Banner */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-serif font-bold tracking-tight text-foreground">
             {dict.nav.events}
           </h1>
           <p className="text-sm text-muted mt-1">
-            Manage your invitations, guest lists, and collaborative event spaces. Click any event to open its live space.
+            Manage your invitations, guest lists, and collaborative event spaces.
           </p>
         </div>
-        <Link href="/app/events/new">
-          <Button variant="primary" size="md">
-            <Plus className="w-4 h-4" />
-            {dict.nav.create}
-          </Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/app/calendar">
+            <Button variant="secondary" size="md">
+              <CalendarDays className="w-4 h-4" />
+              Calendar
+            </Button>
+          </Link>
+          <Link href="/app/events/new">
+            <Button variant="primary" size="md">
+              <Plus className="w-4 h-4" />
+              {dict.nav.create}
+            </Button>
+          </Link>
+        </div>
       </div>
 
-      {/* Tabs and Search */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
-        <div className="flex items-center gap-2 p-1 bg-black/5 dark:bg-white/5 rounded-2xl border border-border">
-          <button
-            onClick={() => setTab('upcoming')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${tab === 'upcoming'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted hover:text-foreground'
+        <div className="flex flex-wrap items-center gap-2 p-1 bg-black/5 dark:bg-white/5 rounded-2xl border border-border">
+          {(
+            [
+              ['all', 'All'],
+              ['upcoming', dict.dashboard.upcoming],
+              ['drafts', dict.dashboard.drafts],
+              ['past', dict.dashboard.past],
+              ['archived', 'Archived'],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
+                tab === key
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted hover:text-foreground'
               }`}
-          >
-            {dict.dashboard.upcoming}
-          </button>
-          <button
-            onClick={() => setTab('drafts')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${tab === 'drafts'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted hover:text-foreground'
-              }`}
-          >
-            {dict.dashboard.drafts}
-          </button>
-          <button
-            onClick={() => setTab('past')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${tab === 'past'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted hover:text-foreground'
-              }`}
-          >
-            {dict.dashboard.past}
-          </button>
-          <button
-            onClick={() => setTab('archived')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${tab === 'archived'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted hover:text-foreground'
-              }`}
-          >
-            Archived
-          </button>
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         <div className="relative w-full sm:w-64">
@@ -124,14 +101,22 @@ export default function EventDashboardPage() {
         </div>
       </div>
 
-      {/* Event Cards Grid */}
-      {loading ? (
+      {error && (
+        <div className="mb-4 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-foreground flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <Button variant="secondary" size="sm" type="button" onClick={() => reload()}>
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {loading && events.length === 0 ? (
         <FeedbackState variant="loading" title="Retrieving your events..." />
       ) : filteredEvents.length === 0 ? (
         <FeedbackState
           variant="empty"
           title={dict.dashboard.noEvents}
-          description="Create an invitation in seconds with our curated themes, automated RSVP tracking, and live guest space."
+          description="Create an invitation in seconds with curated themes, RSVP tracking, and a live guest space."
           actionHref="/app/events/new"
           actionLabel={dict.nav.create}
         />
@@ -145,15 +130,18 @@ export default function EventDashboardPage() {
                 startAt={event.startAt}
                 href={`/app/events/${event.id}`}
                 actionLabel={dict.dashboard.manage}
-                accentColor={(event as any).themeConfig?.accentColor || (event as any).accentColor || '#6d28d9'}
-                metaText={`${event.stats?.goingCount || 0} ${dict.dashboard.going} • ${event.stats?.totalHeadcount || 0} total`}
+                accentColor={
+                  (event as any).themeConfig?.accentColor || (event as any).accentColor || '#6d28d9'
+                }
+                metaText={`${event.stats?.goingCount || 0} ${dict.dashboard.going} • ${
+                  event.stats?.totalHeadcount || 0
+                } total${event.status === 'draft' ? ' • Draft' : ''}`}
               />
             </div>
           ))}
         </div>
       )}
 
-      {/* Non-intrusive bottom sponsored banner */}
       <AdBanner slotId="dashboard-bottom-banner" format="horizontal" />
     </div>
   );

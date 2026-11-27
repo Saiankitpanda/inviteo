@@ -13,6 +13,7 @@ import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { createSharedPhotoAlbumFolder } from '@/lib/googleDriveAlbum';
 import { authFetch } from '@/lib/authFetch';
+import { upsertEventInCache } from '@/lib/hooks/useMyEvents';
 import {
   INVITE_THEMES,
   pickRandomThemeSelection,
@@ -421,6 +422,9 @@ export default function NewEventPage() {
       }
 
       localStorage.removeItem('inviteo_event_draft');
+      if (user?.uid && data.event) {
+        upsertEventInCache(user.uid, data.event);
+      }
 
       const token = data.event?.invitationToken;
       if (openPublicInvite && token) {
