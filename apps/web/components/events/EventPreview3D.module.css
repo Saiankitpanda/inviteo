@@ -179,3 +179,154 @@
   .featureShell { max-width: 240px; padding: 14px; }
   .featureCard .previewContent { min-height: 0; }
 }
+
+/* Enlarged preview — same 3D layers & proportions, readable scale */
+.dialogShell {
+  max-width: min(560px, 100%);
+  min-width: 0;
+  width: 100%;
+  padding: 18px;
+}
+
+.dialogCard .previewTitle {
+  font-size: clamp(1.25rem, 3.5vw, 1.75rem);
+  -webkit-line-clamp: unset;
+  display: block;
+  overflow: visible;
+}
+
+.dialogCard .previewDescription {
+  font-size: clamp(0.9rem, 2.4vw, 1.05rem);
+  line-height: 1.5;
+  -webkit-line-clamp: unset;
+  display: block;
+  overflow: visible;
+  margin-top: 10px;
+}
+
+.dialogCard .previewMeta {
+  font-size: 0.85rem;
+}
+
+.dialogCard .previewDate {
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+}
+
+.dialogCard .month {
+  font-size: 11px;
+}
+
+.dialogCard .day {
+  font-size: 22px;
+}
+
+.dialogCard .previewAction {
+  margin-top: 16px;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+
+.dialogCard .previewContent {
+  padding: 36px 18px 20px;
+}
+
+/* Keep immersive preview stable — no hover tilt inside the dialog */
+@media (hover: hover) and (pointer: fine) {
+  .dialogCard:hover {
+    transform: rotateY(-9deg) rotateX(5deg);
+    background-position: 0 0, 0 0;
+  }
+}
+.dialogCard:focus-within {
+  transform: rotateY(-9deg) rotateX(5deg);
+}
+
+/* Compact card for iMessage conversation demo */
+.chatShell {
+  max-width: 168px;
+  min-width: 132px;
+  padding: 8px;
+  margin-inline: 0;
+}
+
+.chatShell .previewTitle {
+  font-size: 13px;
+}
+
+.chatShell .previewDescription {
+  font-size: 10px;
+}
+
+.chatShell .previewAction {
+  min-height: 32px;
+  padding: 5px 8px;
+  font-size: 10px;
+}
+
+.enlargeable {
+  position: relative;
+  cursor: zoom-in;
+}
+
+.enlargeable:focus-within .previewCard {
+  outline: 3px solid #6240b4;
+  outline-offset: 4px;
+}
+
+.expandBtn {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #25212a;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.expandLabel {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .enlargeable .expandBtn {
+    opacity: 0;
+    transition: opacity 160ms ease;
+  }
+  .enlargeable:hover .expandBtn,
+  .enlargeable:focus-within .expandBtn {
+    opacity: 1;
+  }
+  .enlargeable:hover .expandLabel,
+  .enlargeable:focus-within .expandLabel {
+    display: inline;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .expandBtn {
+    opacity: 1;
+  }
+  .expandLabel {
+    display: inline;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enlargeable .expandBtn {
+    transition: none;
+    opacity: 1;
+  }
+}
