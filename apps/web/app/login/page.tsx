@@ -6,6 +6,7 @@ import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Sparkles, Phone, ShieldCheck, UserCheck, Mail } from 'lucide-react';
 
@@ -289,6 +290,18 @@ function LoginInner() {
           </Button>
           <p className="text-[11px] text-muted">
             Tap once to verify with Google, then you&apos;ll return signed in to inviteo.
+          </p>
+          <p className="text-[11px] text-muted leading-relaxed">
+            Safe sign-in uses only your Google name and email.{' '}
+            <Link href="/legal/privacy" className="text-primary underline-offset-2 hover:underline">
+              Privacy
+            </Link>
+            {' · '}
+            <Link href="/legal/terms" className="text-primary underline-offset-2 hover:underline">
+              Terms
+            </Link>
+            . If Google says the app isn&apos;t verified yet, the project owner must publish the OAuth
+            consent screen as <span className="font-semibold text-foreground">inviteo</span> (Production).
           </p>
         </div>
 

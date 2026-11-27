@@ -94,8 +94,8 @@ function mapGoogleAuthError(err: { code?: string; message?: string } | null | un
   if (code === 'auth/account-exists-with-different-credential') {
     return 'An account already exists with this email using a different sign-in method.';
   }
-  if (/not verified|access blocked|unverified|has not completed/i.test(message)) {
-    return 'Google still marks inviteo as unverified. Publish the OAuth consent screen in Google Cloud, then try again.';
+  if (/not verified|access blocked|unverified|has not completed|access_denied/i.test(message + code)) {
+    return 'Google still shows inviteo as unverified. In Google Cloud → OAuth consent screen: set App name to inviteo, add Privacy/Terms URLs, then Publish app (Production). Only keep email/profile scopes. See docs/GOOGLE_OAUTH_VERIFICATION.md.';
   }
   if (code === 'auth/network-request-failed') {
     return 'Network error during Google sign-in. Check your connection and try again.';
@@ -104,9 +104,10 @@ function mapGoogleAuthError(err: { code?: string; message?: string } | null | un
 }
 
 function makeGoogleProvider() {
+  // Default GoogleAuthProvider scopes are openid + email + profile (non-sensitive).
+  // Do not add extra scopes — sensitive scopes force Google’s long verification review
+  // and keep the “unverified / unsafe” interstitial longer.
   const provider = new GoogleAuthProvider();
-  provider.addScope('email');
-  provider.addScope('profile');
   provider.setCustomParameters({ prompt: 'select_account' });
   return provider;
 }
