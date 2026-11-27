@@ -11,9 +11,22 @@ import {
 import { getFirestore, connectFirestoreEmulator, Firestore } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator, FirebaseStorage } from 'firebase/storage';
 
+function resolveAuthDomain(): string {
+  const fromEnv = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || 'demo-inviteo.firebaseapp.com';
+  if (typeof window === 'undefined') return fromEnv;
+  if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true') return fromEnv;
+
+  const host = window.location.hostname;
+  if (host === 'localhost' || host === '127.0.0.1') return fromEnv;
+
+  // Same-origin auth domain (Next rewrites /__/auth/* → Firebase).
+  // Fixes Google redirect signup when app is on Vercel and auth was on firebaseapp.com.
+  return host;
+}
+
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || 'fake-api-key',
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || 'demo-inviteo.firebaseapp.com',
+  authDomain: resolveAuthDomain(),
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'demo-inviteo',
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || 'demo-inviteo.appspot.com',
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '123456789',
@@ -31,8 +44,6 @@ if (!getApps().length) {
   app = getApp();
 }
 
-// Browser: initialize Auth with redirect/popup resolver + durable persistence.
-// Without this, getRedirectResult often returns null after Google returns (Next.js / mobile).
 if (typeof window !== 'undefined') {
   try {
     auth = initializeAuth(app, {
@@ -40,7 +51,6 @@ if (typeof window !== 'undefined') {
       popupRedirectResolver: browserPopupRedirectResolver,
     });
   } catch {
-    // Hot reload / already initialized
     auth = getAuth(app);
   }
 } else {
@@ -50,9 +60,7 @@ if (typeof window !== 'undefined') {
 db = getFirestore(app);
 storage = getStorage(app);
 
-// Connect to emulators in development or if emulator flag is set
 if (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true') {
-  // Prevent re-connecting during hot reload
   const g = window as unknown as { _firebaseEmulatorsConnected?: boolean };
   if (!g._firebaseEmulatorsConnected) {
     try {

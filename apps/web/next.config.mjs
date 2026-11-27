@@ -5,6 +5,17 @@ const nextConfig = {
   images: {
     remotePatterns: [],
   },
+  async rewrites() {
+    // Proxy Firebase Auth handler onto the app origin so Google redirect
+    // keeps sessionStorage/indexedDB on the same host (fixes broken mobile signup).
+    const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'inviteo-2411';
+    return [
+      {
+        source: '/__/auth/:path*',
+        destination: `https://${projectId}.firebaseapp.com/__/auth/:path*`,
+      },
+    ];
+  },
   async headers() {
     return [
       {
@@ -13,12 +24,11 @@ const nextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          // Lets Firebase Auth complete Google sign-in without COOP blocking window.closed
+          // Required for Firebase Google popup; also fine with redirect.
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
         ],
       },
       {
-        // Cache static assets so phones don't re-download after deploys for unchanged files
         source: '/assets/:path*',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },

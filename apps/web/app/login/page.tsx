@@ -50,9 +50,8 @@ function LoginInner() {
     setGoogleLoading(true);
     setShowMore(false);
     try {
+      // Full-page redirect — this promise usually does not resolve before navigation.
       await signInWithGoogle();
-      // Popup completes here. Redirect leaves the page before this runs.
-      router.replace('/app');
     } catch (err: any) {
       console.warn(err);
       if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true') {
@@ -61,7 +60,6 @@ function LoginInner() {
         return;
       }
       setError(err?.message || 'Google sign-in failed. Please try again.');
-    } finally {
       setGoogleLoading(false);
     }
   };
@@ -74,15 +72,19 @@ function LoginInner() {
     if (googleAuthError) setError(googleAuthError);
   }, [googleAuthError]);
 
-  // After a successful popup/redirect, move into the app from the verified card or auto-continue.
+  // After Google redirect returns and session is ready, enter the app.
   useEffect(() => {
     if (!user || authLoading || googleRedirectPending) return;
-    if (googleEntry) {
-      // Stay on login briefly so the verified Google card can show, then go to studio.
-      const t = window.setTimeout(() => router.replace('/app'), 900);
-      return () => window.clearTimeout(t);
+    const returnTo =
+      (typeof window !== 'undefined' && sessionStorage.getItem('inviteo_google_return_to')) || '/app';
+    try {
+      sessionStorage.removeItem('inviteo_google_return_to');
+    } catch {
+      // ignore
     }
-  }, [user, authLoading, googleRedirectPending, googleEntry, router]);
+    const t = window.setTimeout(() => router.replace(returnTo), 600);
+    return () => window.clearTimeout(t);
+  }, [user, authLoading, googleRedirectPending, router]);
 
   if (authLoading || googleRedirectPending) {
     return (
@@ -289,7 +291,7 @@ function LoginInner() {
             {googleLoading ? 'Opening Google…' : 'Continue with Google'}
           </Button>
           <p className="text-[11px] text-muted">
-            Tap once — you&apos;ll open Google, then return signed in to inviteo.
+            Tap once — Google opens, then you return signed in to inviteo.
           </p>
           <p className="text-[11px] text-muted leading-relaxed">
             Use{' '}
@@ -297,9 +299,9 @@ function LoginInner() {
               href="https://inviteo-gules.vercel.app/login"
               className="text-primary underline-offset-2 hover:underline"
             >
-              inviteo-gules.vercel.app
-            </a>{' '}
-            (old teo-gules host is offline). Safe sign-in uses only your Google name and email.{' '}
+              inviteo-gules.vercel.app/login
+            </a>
+            . Sign-in asks only for your Google name and email.{' '}
             <Link href="/legal/privacy" className="text-primary underline-offset-2 hover:underline">
               Privacy
             </Link>
@@ -307,8 +309,7 @@ function LoginInner() {
             <Link href="/legal/terms" className="text-primary underline-offset-2 hover:underline">
               Terms
             </Link>
-            . If Google says the app isn&apos;t verified, publish OAuth consent as{' '}
-            <span className="font-semibold text-foreground">inviteo</span> (Production).
+            .
           </p>
         </div>
 

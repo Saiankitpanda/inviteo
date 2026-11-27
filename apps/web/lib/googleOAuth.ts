@@ -7,7 +7,6 @@
 import {
   GoogleAuthProvider,
   signInWithPopup,
-  signInWithRedirect,
   getRedirectResult,
   type User,
   type UserCredential,
@@ -80,9 +79,10 @@ export async function getGoogleAccessToken(user?: User | null): Promise<string> 
   void user;
   const provider = buildInviteoGoogleProvider();
 
+  // Popup only — never redirect here. Redirect with Drive/Calendar scopes
+  // breaks login signup (sensitive-scope unverified wall + stolen redirect result).
   let result: UserCredential;
   try {
-    // Popup without forced consent — Google only shows the wall when new scopes are needed
     result = await signInWithPopup(auth, provider);
   } catch (err: any) {
     const code = err?.code || '';
@@ -91,8 +91,7 @@ export async function getGoogleAccessToken(user?: User | null): Promise<string> 
       code === 'auth/popup-closed-by-user' ||
       code === 'auth/cancelled-popup-request'
     ) {
-      await signInWithRedirect(auth, provider);
-      throw new Error('Redirecting to Google sign-in…');
+      throw new Error('Allow popups for inviteo, then try Generate Drive / Calendar again.');
     }
     throw err;
   }
@@ -121,8 +120,7 @@ export async function signInWithGooglePopupOrRedirect(): Promise<{
       code === 'auth/popup-closed-by-user' ||
       code === 'auth/cancelled-popup-request'
     ) {
-      await signInWithRedirect(auth, provider);
-      return { result: null, redirected: true };
+      throw new Error('Allow popups for inviteo, then try again.');
     }
     throw err;
   }
