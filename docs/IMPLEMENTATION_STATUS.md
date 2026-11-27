@@ -96,7 +96,7 @@
 - The other 10 theme records stay in the engine. Every theme colour now comes from the Experimental Pop palette.
 - Reduced motion keeps the arc still and moves it with the arrows. Narrow screens use a smaller ring and hide the back cards.
 - The ring parks under the top bar when the page scrolls, so the invitations no longer cover the logo or Sign Out. The studio bands run the full width of the page.
-- Filters are All, Celebration, Meal, Cultural, Nightlife, Outdoor, Minimal and Night-in. Sleepover is a night-in. Supper and brunch are meals.
+- Filters are All, Meal, Cultural, Nightlife, Outdoor, Minimal and Night-in. Sleepover and game night are night-in. Supper and brunch are meals.
 
 ## One-time Google OAuth + Manage + faster redirects — 2026-11-27
 - Shared `lib/googleOAuth.ts`: Drive+Calendar scopes once; session token cache; no forced `consent`/`select_account` on every generate.

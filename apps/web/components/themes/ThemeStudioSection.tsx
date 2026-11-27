@@ -7,7 +7,6 @@ import styles from './ThemeStudioSection.module.css';
 
 const FILTERS: Array<{ id: 'all' | InviteThemeConfig['category']; label: string }> = [
   { id: 'all', label: 'All' },
-  { id: 'celebration', label: 'Celebration' },
   { id: 'meal', label: 'Meal' },
   { id: 'cultural', label: 'Cultural' },
   { id: 'nightlife', label: 'Nightlife' },

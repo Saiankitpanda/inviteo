@@ -261,7 +261,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
   {
     id: 'graduation',
     name: 'Board Game Night',
-    category: 'celebration',
+    category: 'night-in',
     isDark: false,
     coverPath: '/assets/covers/graduation.svg',
     defaultFont: 'editorial',
