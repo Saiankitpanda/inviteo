@@ -5,7 +5,6 @@ import {
   User,
   onAuthStateChanged,
   signOut as fbSignOut,
-  signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
   GoogleAuthProvider,
@@ -19,6 +18,12 @@ interface AuthContextType {
   user: User | null;
   profile: UserProfile | null;
   loading: boolean;
+  /** True while Firebase finishes a Google redirect return. */
+  googleRedirectPending: boolean;
+  googleAuthError: string | null;
+  clearGoogleAuthError: () => void;
+  /** True when the signed-in user authenticated via Google. */
+  isGoogleSignedIn: boolean;
   signInWithGoogle: () => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
@@ -29,6 +34,9 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
+
+const GOOGLE_REDIRECT_PENDING_KEY = 'inviteo_google_redirect_pending';
+const DEMO_SESSION_KEY = 'inviteo-demo-session';
 
 function buildMockUser(uid: string, name: string, email: string, phone: string | null): User {
   return {
@@ -51,6 +59,36 @@ function buildMockUser(uid: string, name: string, email: string, phone: string |
   } as unknown as User;
 }
 
+function isGoogleUser(user: User | null): boolean {
+  if (!user) return false;
+  return user.providerData.some((p) => p.providerId === 'google.com');
+}
+
+function mapGoogleAuthError(err: { code?: string; message?: string } | null | undefined): string | null {
+  if (!err) return null;
+  const code = err.code || '';
+  const message = err.message || '';
+  if (code === 'auth/operation-not-allowed') {
+    return 'Google sign-in is not enabled yet. In Firebase Console → Authentication → Sign-in method, enable Google.';
+  }
+  if (code === 'auth/unauthorized-domain') {
+    return 'This site is not an authorized domain. Add inviteo-gules.vercel.app (and your custom domain) in Firebase Authentication → Settings → Authorized domains.';
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return 'Google sign-in was cancelled. Tap Continue with Google to try again.';
+  }
+  if (code === 'auth/account-exists-with-different-credential') {
+    return 'An account already exists with this email using a different sign-in method.';
+  }
+  if (/not verified|access blocked|unverified|has not completed/i.test(message)) {
+    return 'Google still marks inviteo as unverified. Publish the OAuth consent screen in Google Cloud, then try again.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Network error during Google sign-in. Check your connection and try again.';
+  }
+  return message || 'Google sign-in failed. Please try again.';
+}
+
 // Server-side profile upsert: demo logins have no real Firebase Auth session,
 // so client Firestore writes are denied by rules. The API uses the Admin SDK.
 async function upsertProfile(uid: string, data: Record<string, unknown>) {
@@ -65,12 +103,12 @@ async function upsertProfile(uid: string, data: Record<string, unknown>) {
   }
 }
 
-const DEMO_SESSION_KEY = 'inviteo-demo-session';
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [googleRedirectPending, setGoogleRedirectPending] = useState(false);
+  const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
 
   // Restore the local demo session after a page refresh (emulator mode only)
   useEffect(() => {
@@ -93,10 +131,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
-    // Complete Google redirect sign-in (mobile Safari / in-app browsers)
-    getRedirectResult(auth).catch((err) => {
-      console.warn('Google redirect result:', err?.code || err);
-    });
+    let cancelled = false;
+    const pending =
+      typeof window !== 'undefined' && sessionStorage.getItem(GOOGLE_REDIRECT_PENDING_KEY) === '1';
+    if (pending) setGoogleRedirectPending(true);
+
+    // Complete Google redirect sign-in (avoids COOP/popup failures on Vercel)
+    (async () => {
+      try {
+        const result = await getRedirectResult(auth);
+        if (cancelled) return;
+        if (typeof window !== 'undefined') {
+          sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+          sessionStorage.removeItem('inviteo_google_autostart');
+        }
+        if (result?.user) {
+          setGoogleAuthError(null);
+        } else if (pending) {
+          // Returned from Google without a credential (user cancelled back-button, etc.)
+          setGoogleAuthError('Google sign-in did not finish. Tap Continue with Google to try again.');
+        }
+      } catch (err: any) {
+        console.warn('Google redirect result:', err?.code || err);
+        if (!cancelled) {
+          setGoogleAuthError(mapGoogleAuthError(err));
+        }
+        if (typeof window !== 'undefined') {
+          sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+          sessionStorage.removeItem('inviteo_google_autostart');
+        }
+      } finally {
+        if (!cancelled) setGoogleRedirectPending(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -105,6 +176,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (currentUser) {
         try {
           localStorage.removeItem(DEMO_SESSION_KEY);
+          if (typeof window !== 'undefined') {
+            sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+            sessionStorage.removeItem('inviteo_google_autostart');
+          }
+          setGoogleAuthError(null);
           const cacheKey = `inviteo_profile_${currentUser.uid}`;
           try {
             const cached = sessionStorage.getItem(cacheKey);
@@ -155,29 +231,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signInWithGoogle = async () => {
+    setGoogleAuthError(null);
     const provider = new GoogleAuthProvider();
+    provider.addScope('email');
+    provider.addScope('profile');
     provider.setCustomParameters({ prompt: 'select_account' });
-    const coarse =
-      typeof window !== 'undefined' &&
-      (window.matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent));
-    try {
-      if (coarse) {
-        await signInWithRedirect(auth, provider);
-        return;
-      }
-      await signInWithPopup(auth, provider);
-    } catch (err: any) {
-      // Popup blocked / cancelled → fall back to redirect so Google still works
-      if (
-        err?.code === 'auth/popup-blocked' ||
-        err?.code === 'auth/popup-closed-by-user' ||
-        err?.code === 'auth/cancelled-popup-request'
-      ) {
-        await signInWithRedirect(auth, provider);
-        return;
-      }
-      throw err;
+
+    // Always use redirect: Vercel/Next COOP breaks Firebase popup's window.closed handshake,
+    // which leaves "Continue with Google" spinning forever after the Google window closes.
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, '1');
     }
+    setGoogleRedirectPending(true);
+    await signInWithRedirect(auth, provider);
   };
 
   // Email/password authentication against the configured Firebase project.
@@ -224,12 +290,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signInAsDemoUser = async (asHost = true) => {
-    // In emulator / demo mode, we use custom token or sign-in with emulator REST API
     const uid = asHost ? 'demo-host-1' : 'demo-guest-1';
     const email = asHost ? 'host@inviteo.local' : 'guest@inviteo.local';
     const name = asHost ? 'Alex (Host Demo)' : 'Sam (Guest Demo)';
 
-    // Directly create or upsert profile in firestore
     const userProfile: UserProfile = {
       id: uid,
       displayName: name,
@@ -250,7 +314,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         DEMO_SESSION_KEY,
         JSON.stringify({ uid, name, email, phone: userProfile.phoneNumber })
       );
-      // Create a mocked User object for the context if client auth is in demo mode
       setUser(buildMockUser(uid, name, email, userProfile.phoneNumber || null));
     } catch (err) {
       console.error('Error signing in as demo user:', err);
@@ -268,11 +331,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.removeItem(DEMO_SESSION_KEY);
       if (uid) sessionStorage.removeItem(`inviteo_profile_${uid}`);
       sessionStorage.removeItem('inviteo_notifications_cache');
+      sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+      sessionStorage.removeItem('inviteo_google_autostart');
     } catch {
       // ignore
     }
     setUser(null);
     setProfile(null);
+    setGoogleAuthError(null);
   };
 
   const updateProfileData = async (data: Partial<UserProfile>) => {
@@ -293,6 +359,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         profile,
         loading,
+        googleRedirectPending,
+        googleAuthError,
+        clearGoogleAuthError: () => setGoogleAuthError(null),
+        isGoogleSignedIn: isGoogleUser(user),
         signInWithGoogle,
         signUpWithEmail,
         signInWithEmail,

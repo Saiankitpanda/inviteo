@@ -12,7 +12,20 @@ import { Sparkles, Phone, ShieldCheck, UserCheck, Mail } from 'lucide-react';
 const GOOGLE_AUTOSTART_KEY = 'inviteo_google_autostart';
 
 function LoginInner() {
-  const { user, profile, loading: authLoading, signInWithGoogle, signInAsDemoUser, signUpWithEmail, signInWithEmail, signInWithPhone } = useAuth();
+  const {
+    user,
+    profile,
+    loading: authLoading,
+    googleRedirectPending,
+    googleAuthError,
+    clearGoogleAuthError,
+    isGoogleSignedIn,
+    signInWithGoogle,
+    signInAsDemoUser,
+    signUpWithEmail,
+    signInWithEmail,
+    signInWithPhone,
+  } = useAuth();
   const { dict } = useAppTheme();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -34,17 +47,15 @@ function LoginInner() {
 
   const handleGoogle = async (opts?: { fromAutostart?: boolean }) => {
     setError(null);
+    clearGoogleAuthError();
     setGoogleLoading(true);
     setShowMore(false);
     try {
       if (opts?.fromAutostart && typeof window !== 'undefined') {
         sessionStorage.setItem(GOOGLE_AUTOSTART_KEY, '1');
       }
+      // Redirect-based Google auth — navigation leaves this page; no router.push here.
       await signInWithGoogle();
-      if (typeof window !== 'undefined') {
-        sessionStorage.removeItem(GOOGLE_AUTOSTART_KEY);
-      }
-      router.push('/app');
     } catch (err: any) {
       console.warn(err);
       if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true') {
@@ -53,65 +64,96 @@ function LoginInner() {
           sessionStorage.removeItem(GOOGLE_AUTOSTART_KEY);
         }
         router.push('/app');
-      } else if (err?.code === 'auth/operation-not-allowed') {
-        setError(
-          'Google sign-in is not enabled in Firebase Console yet. Open Authentication → Sign-in method → enable Google (and add this domain to Authorized domains).'
-        );
-      } else if (err?.code === 'auth/unauthorized-domain') {
-        setError(
-          'This domain is not authorized for Google sign-in. Add it in Firebase Console → Authentication → Settings → Authorized domains.'
-        );
-      } else if (
-        typeof err?.message === 'string' &&
-        /not verified|access blocked|unverified|has not completed/i.test(err.message)
-      ) {
-        setError(
-          'Google still marks this app as unverified. In Google Cloud, publish the OAuth consent screen as inviteo (brand name + support email), then try again.'
-        );
-      } else {
-        setError(err?.message || 'Google sign-in failed. Please try again.');
+        return;
       }
-    } finally {
+      setError(err?.message || 'Google sign-in failed. Please try again.');
       setGoogleLoading(false);
     }
   };
 
-  // Home "Sign in" and dock Profile → /login?google=1 share this same Google path
-  // as the "Continue with Google" button (one handler, one AuthContext method).
+  // Home Sign in / dock → /login?google=1 uses the same Google redirect as the CTA.
   useEffect(() => {
-    if (authLoading || user || !googleEntry || autoStartedRef.current) return;
+    if (authLoading || user || googleRedirectPending || !googleEntry || autoStartedRef.current) return;
     setShowMore(false);
     if (typeof window !== 'undefined' && sessionStorage.getItem(GOOGLE_AUTOSTART_KEY) === '1') {
-      // Already prompted this visit (e.g. user cancelled Google) — show the button, don't loop.
       return;
     }
     autoStartedRef.current = true;
     void handleGoogle({ fromAutostart: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional one-shot on entry
-  }, [authLoading, user, googleEntry]);
+  }, [authLoading, user, googleEntry, googleRedirectPending]);
 
-  if (authLoading) {
+  useEffect(() => {
+    if (googleAuthError) setError(googleAuthError);
+  }, [googleAuthError]);
+
+  if (authLoading || googleRedirectPending) {
     return (
-      <div className="max-w-md mx-auto my-12 text-center text-sm text-muted">
-        Checking your session…
+      <div className="max-w-md mx-auto my-12 px-4 text-center">
+        <Card>
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <ShieldCheck className="h-7 w-7" />
+          </div>
+          <h2 className="font-serif text-lg font-bold text-foreground">
+            {googleRedirectPending ? 'Confirming Google sign-in…' : 'Checking your session…'}
+          </h2>
+          <p className="mt-2 text-sm text-muted">
+            {googleRedirectPending
+              ? 'Google is verifying your account for inviteo. This only takes a moment.'
+              : 'Please wait.'}
+          </p>
+        </Card>
       </div>
     );
   }
 
   if (user) {
+    const googleEmail =
+      user.providerData.find((p) => p.providerId === 'google.com')?.email || user.email;
+    const googleName =
+      user.providerData.find((p) => p.providerId === 'google.com')?.displayName ||
+      user.displayName ||
+      profile?.displayName;
+    const photo =
+      user.providerData.find((p) => p.providerId === 'google.com')?.photoURL || user.photoURL;
+
     return (
-      <div className="max-w-md mx-auto my-12 text-center">
+      <div className="max-w-md mx-auto my-12 px-4 text-center">
         <Card>
-          <div className="w-16 h-16 bg-success/20 text-success rounded-full flex items-center justify-center mx-auto mb-4">
-            <ShieldCheck className="w-8 h-8" />
-          </div>
-          <h2 className="text-xl font-bold font-serif">You are signed in</h2>
-          <p className="text-sm text-muted mt-2">
-            Welcome back, <span className="font-semibold text-foreground">{profile?.displayName || user.displayName || user.email || 'User'}</span>
+          {photo ? (
+            <img
+              src={photo}
+              alt=""
+              className="mx-auto mb-4 h-16 w-16 rounded-full border border-border object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/20 text-success">
+              <ShieldCheck className="h-8 w-8" />
+            </div>
+          )}
+          <h2 className="font-serif text-xl font-bold text-foreground">
+            {isGoogleSignedIn ? 'Signed in with Google' : 'You are signed in'}
+          </h2>
+          {isGoogleSignedIn && (
+            <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-success/30 bg-success/10 px-3 py-1 text-xs font-semibold text-success">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Google account verified for inviteo
+            </div>
+          )}
+          <p className="mt-3 text-sm text-muted">
+            Welcome,{' '}
+            <span className="font-semibold text-foreground">{googleName || 'User'}</span>
           </p>
+          {googleEmail && (
+            <p className="mt-1 text-xs text-muted" data-testid="google-verified-email">
+              {googleEmail}
+              {user.emailVerified || isGoogleSignedIn ? ' · verified' : ''}
+            </p>
+          )}
           <div className="mt-6 flex flex-col gap-3">
             <Button variant="primary" onClick={() => router.push('/app')}>
-              Go to Event Studio
+              Continue to Event Studio
             </Button>
           </div>
         </Card>
@@ -226,7 +268,7 @@ function LoginInner() {
           <Button
             variant="primary"
             className="w-full flex items-center justify-center gap-2 min-h-[48px]"
-            isLoading={googleLoading}
+            isLoading={googleLoading || googleRedirectPending}
             onClick={() => void handleGoogle()}
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
@@ -247,10 +289,10 @@ function LoginInner() {
                 d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
               />
             </svg>
-            Continue with Google
+            {googleLoading ? 'Opening Google…' : 'Continue with Google'}
           </Button>
           <p className="text-[11px] text-muted">
-            Same Google sign-in as the home Sign in button — account picker (redirect on mobile).
+            Same path as home Sign in — Google verifies your account, then returns you to inviteo.
           </p>
         </div>
 

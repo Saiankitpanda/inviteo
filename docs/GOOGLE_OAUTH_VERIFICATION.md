@@ -63,13 +63,13 @@ Do this:
 Firebase → Authentication → Settings → **Authorized domains** — add every host users use, for example:
 
 - `localhost` (dev)
-- `teo-gules.vercel.app` (current preview)
+- `inviteo-gules.vercel.app` (current production host)
 - your custom domain (e.g. `inviteo.app` / `www.inviteo.app`)
 - preview pattern domains if you rely on them
 
 Also in Google Cloud → **Credentials** → your **Web client** OAuth 2.0 client:
 
-- Authorized JavaScript origins: `https://teo-gules.vercel.app`, production URL, `http://localhost:3000`
+- Authorized JavaScript origins: `https://inviteo-gules.vercel.app`, production URL, `http://localhost:3000`
 - Authorized redirect URIs: include the Firebase auth handler, typically  
   `https://<PROJECT_ID>.firebaseapp.com/__/auth/handler`  
   and, if you set a custom auth domain,  
