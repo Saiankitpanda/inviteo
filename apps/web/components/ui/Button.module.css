@@ -2,10 +2,10 @@
    MIT License, Copyright (c) augustin_4687 (Augustin Hiebel) */
 
 .tactileBtn {
-  --stone-50: var(--solid, #fafaf9);
-  --stone-800: var(--text, #292524);
-  --btn-fill: var(--invite-primary, var(--primary, #facc15));
-  --btn-text: var(--invite-on-primary, var(--on-primary, #ffffff));
+  --stone-50: var(--paper, #f5f2ea);
+  --stone-800: var(--ink, #151515);
+  --btn-fill: var(--invite-primary, var(--primary, #d7ff00));
+  --btn-text: var(--invite-on-primary, var(--on-primary, #151515));
 
   font-size: 0.9375rem;
   cursor: pointer;
@@ -23,7 +23,10 @@
   border: none;
   background-color: var(--stone-800);
   color: var(--btn-text);
-  transition: transform 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    opacity 150ms ease;
   text-align: center;
   box-shadow:
     0.5px 0.5px 0 0 var(--stone-800),
@@ -51,7 +54,7 @@
 
 .tactileBtn:active:not(:disabled),
 .tactileBtn:focus-visible {
-  outline-color: var(--btn-fill);
+  outline-color: var(--focus, var(--ink, #151515));
 }
 
 .tactileBtn:focus-visible {
@@ -70,9 +73,17 @@
   --btn-text: var(--text, #17152b);
 }
 
+.tactileSecondary .tactileInner {
+  border-color: var(--text, #151515);
+}
+
 .tactileDanger {
   --btn-fill: #dc2626;
   --btn-text: #ffffff;
+}
+
+.tactileDanger .tactileInner {
+  border-color: #ffffff;
 }
 
 .tactileInner {
@@ -80,13 +91,13 @@
   pointer-events: none;
   width: 100%;
   background-color: var(--btn-fill);
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  border: 2px solid var(--ink, #151515);
   border-radius: 9999px;
   overflow: hidden;
 }
 
 .tactileInner::before {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   border-radius: 9999px;
@@ -94,10 +105,10 @@
   background-image:
     radial-gradient(rgb(255 255 255 / 80%) 20%, transparent 20%),
     radial-gradient(rgb(255 255 255 / 100%) 20%, transparent 20%);
-  background-position: 0 0, 4px 4px;
+  background-position:
+    0 0,
+    4px 4px;
   background-size: 8px 8px;
-  mix-blend-mode: hard-light;
-  animation: ivHuskyDots 0.5s infinite linear;
 }
 
 .tactileLabel {
@@ -128,20 +139,8 @@
   font-size: 1rem;
 }
 
-@keyframes ivHuskyDots {
-  0% {
-    background-position: 0 0, 4px 4px;
-  }
-  100% {
-    background-position: 8px 0, 12px 4px;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .tactileBtn {
     transition: none;
-  }
-  .tactileInner::before {
-    animation: none;
   }
 }

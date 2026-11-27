@@ -3,6 +3,7 @@
 ---
 
 ## 1. Visual Direction
+
 - **Style**: Editorial glassmorphism, high-contrast typography, generous whitespace, image/gradient-led invitation cards.
 - **Host vs. Guest Separation**:
   - **Host Workspace (`/app/*`)**: Clean, structured productivity surfaces with opaque form controls and clear status indicators.
@@ -17,21 +18,24 @@
 
 ## 2. Core Tokens (`packages/tokens/theme.css`)
 
-| Token | Light Mode | Dark Mode | Usage |
-|---|---|---|---|
-| `--canvas` | `#f5f3ff` | `#10111d` | App background |
-| `--text` | `#17152b` | `#f4f3fa` | Primary text (≥4.5:1 contrast) |
-| `--muted` | `#59566d` | `#b9b7ca` | Secondary labels |
-| `--primary` | `#6d28d9` | `#c4b5fd` | Primary brand accent (Amethyst default) |
-| `--on-primary` | `#ffffff` | `#21113d` | Text on primary buttons |
-| `--glass` | `rgba(255,255,255,.78)` | `rgba(30,30,48,.86)` | Glass panel surface |
-| `--solid` | `#ffffff` | `#1e1e30` | Fallback when `backdrop-filter` unsupported |
-| `--border` | `rgba(75,55,120,.18)` | `rgba(255,255,255,.16)` | Hairline borders |
-| `--success` | `#047857` | `#6ee7b7` | Going / confirmed |
-| `--maybe` | `#92400e` | `#fcd34d` | Maybe / waitlist |
-| `--declined` | `#b91c1c` | `#fda4af` | Declined / error |
+Experimental Pop app chrome. Day Mode is Warm Paper. After Hours is Ink. Lime stays a fill in both modes. These are not inverses of each other.
 
-App Accent Themes: **Amethyst** (`#6d28d9`), **Emerald** (`#047857`), **Sapphire** (`#1d4ed8`), **Ruby** (`#be123c`).
+| Token                 | Day Mode        | After Hours          | Usage                                                     |
+| --------------------- | --------------- | -------------------- | --------------------------------------------------------- |
+| `--canvas`            | `#F5F2EA` paper | `#151515` ink        | App background                                            |
+| `--text`              | `#151515` ink   | `#F5F2EA` paper      | Primary text                                              |
+| `--muted`             | `#6E6E6E`       | `#878787`            | Secondary text. `#777777` fails 4.5:1 on both backgrounds |
+| `--primary`           | `#D7FF00` lime  | `#D7FF00` lime       | Primary fill only                                         |
+| `--on-primary`        | `#151515` ink   | `#151515` ink        | Text on lime                                              |
+| `--solid` / `--glass` | `#FFFFFF`       | `#221F1C` raised ink | Opaque cards. No blur                                     |
+| `--border`            | `#777777`       | `#777777`            | Hairline. Passes 3:1 on paper, white, and ink             |
+| `--focus`             | `#151515`       | `#D7FF00`            | 3px focus ring                                            |
+| `--pink`              | `#FF3D9A`       | `#FF3D9A`            | Sticker fill with ink text. Not body text on paper        |
+| `--success`           | `#047857`       | `#6ee7b7`            | Going / confirmed                                         |
+| `--maybe`             | `#92400e`       | `#fcd34d`            | Maybe / waitlist                                          |
+| `--declined`          | `#b91c1c`       | `#fda4af`            | Declined / error                                          |
+
+Footer and settings colour control: **Day** and **After Hours**. The light/dark toggle still sets the same appearance. Invitation themes keep their own palettes.
 
 ---
 
@@ -72,25 +76,30 @@ export interface InviteThemeConfig {
 ---
 
 ## 4. Accessibility & Motion Rules
+
 - **Touch Targets**: Minimum `44px × 44px` on all interactive controls, especially mobile sticky RSVP bars and bottom sheets.
-- **Focus**: `outline: 3px solid var(--primary); outline-offset: 3px;` via `:focus-visible`.
+- **Focus**: `outline: 3px solid var(--focus); outline-offset: 3px;` via `:focus-visible`. Day uses ink. After Hours uses lime, which clears the ink canvas.
 - **Reduced Motion**: Global `@media (prefers-reduced-motion: reduce)` disables animations/transitions; homepage illustrative animation pauses when off-screen via `IntersectionObserver`.
 - **No Color-Only Status**: All RSVP pills (`Going`, `Maybe`, `Declined`, `Waitlist`) render both icon/emoji and text label.
 
 ---
 
 ## 5. Approved Uiverse V3 Components
-1. **Directional RSVP Controller V3** (`components/rsvp/DirectionalRsvp.tsx` + `.module.css`) — *From Uiverse.io by GreyD097 (MIT)*. 200px circular metallic enclosure, 155px recessed handle, 102px mechanical button, 85px inner surface, four 8px raised dots, amber illuminated chevrons (`#e3a560`), 250ms 3D tilt, bounded `≥44px` hit targets, UP=`going`, LEFT=`declined`, RIGHT=`maybe`, DOWN=`Confirm RSVP`.
-2. **WashingMachine + FeedbackState** (`components/feedback/WashingMachine.tsx` + `FeedbackState.tsx`) — *From Uiverse.io by Shoh2008 (MIT)*. 120×150px animated washing machine for active loading; `.paused` state for empty/network-error/404 with real retry & navigation actions.
-3. **AnimatedFace** (`components/feedback/AnimatedFace.tsx` + `.module.css`) — *From Uiverse.io by preet_7613 (MIT)*. `viewBox="0 0 320 380"` expressive SVG face for password-protected, restricted, or expired invitations.
-4. **EventPreview3D** (`components/events/EventPreview3D.tsx` + `.module.css`) — *From Uiverse.io by Smit-Prajapati (MIT)*. Compact V4 spec: `180–220px` desktop / `144–168px` mobile, `1000px` perspective, resting tilt `rotateY(-9deg) rotateX(5deg)`, `rotate3d(.5,1,0,30deg)` hover, compact depth hierarchy (`25px`/`15px`/`10px` + `40px` date badge), semantic `<Link>` action, used across Homepage, Host Dashboard, Calendar, and Event Editor mini preview.
-5. **GlassDock** (`components/navigation/GlassDock.tsx` + `.module.css`) — *From Uiverse.io by mymiamo (MIT)*. 520px max-width floating liquid glass dock for authenticated `/app/*` routes (Home, Events, Create, Calendar, Profile), with `aria-current="page"` and safe-area support.
+
+1. **Directional RSVP Controller V3** (`components/rsvp/DirectionalRsvp.tsx` + `.module.css`) — _From Uiverse.io by GreyD097 (MIT)_. 200px circular metallic enclosure, 155px recessed handle, 102px mechanical button, 85px inner surface, four 8px raised dots, amber illuminated chevrons (`#e3a560`), 250ms 3D tilt, bounded `≥44px` hit targets, UP=`going`, LEFT=`declined`, RIGHT=`maybe`, DOWN=`Confirm RSVP`.
+2. **WashingMachine + FeedbackState** (`components/feedback/WashingMachine.tsx` + `FeedbackState.tsx`) — _From Uiverse.io by Shoh2008 (MIT)_. 120×150px animated washing machine for active loading; `.paused` state for empty/network-error/404 with real retry & navigation actions.
+3. **AnimatedFace** (`components/feedback/AnimatedFace.tsx` + `.module.css`) — _From Uiverse.io by preet_7613 (MIT)_. `viewBox="0 0 320 380"` expressive SVG face for password-protected, restricted, or expired invitations.
+4. **EventPreview3D** (`components/events/EventPreview3D.tsx` + `.module.css`) — _From Uiverse.io by Smit-Prajapati (MIT)_. Compact V4 spec: `180–220px` desktop / `144–168px` mobile, `1000px` perspective, resting tilt `rotateY(-9deg) rotateX(5deg)`, `rotate3d(.5,1,0,30deg)` hover, compact depth hierarchy (`25px`/`15px`/`10px` + `40px` date badge), semantic `<Link>` action, used across Homepage, Host Dashboard, Calendar, and Event Editor mini preview.
+5. **GlassDock** (`components/navigation/GlassDock.tsx` + `.module.css`) — _From Uiverse.io by mymiamo (MIT)_. 520px max-width floating dock for `/` and `/app/*` (Home, Events, Themes, Create, Calendar, Profile), opaque surface, lime selected pill, `aria-current="page"`, and safe-area support.
 
 ## 6. Homepage feature-card refinement (owner request, 2026-11-26)
+
 Keep the four Curated Design Themes cards unchanged. Replace the three flat How It Works panels with the shared EventPreview3D component using its optional featureStep variant. Preserve the titles and descriptions, patterned white frame, 1000px perspective, raised badge, resting tilt, 30° hover and reduced-motion behavior. Use STEP 01–03 badges instead of fictional dates; show full descriptions and real links to the editor, sample RSVP and host workspace. Compact feature variant max width 260px desktop / 240px mobile; one column below md, three above. Do not delete or modify cover and sticker assets. No change to event cards, RSVP, database or auth.
 
 ## 7. Homepage conversation vignette (owner request, 2026-11-26)
+
 Replace the iMessage-like product-script simulation with an original warm-paper group conversation titled The Saturday Club. Natural short messages, compact avatar initials, timestamps, lightweight typing dots, one actual shared EventPreview3D invitation (Rooftop Supper, raised date badge, hover/focus depth, link to /sample) and later fictional reactions/calendar activity; explicit demo label. Use a fixed-height scrollable transcript, visible progress and replay/previous/play/pause/next controls. Pause offscreen, on pointer interaction and keyboard focus, with manual navigation for reduced motion. No real messaging or backend writes. Preserve existing themes and feature cards.
 
 ## 8. Transparent floating homepage conversation (latest owner direction)
+
 Supersedes the enclosed chat panel in section 7: no enclosing background, border, chat window, scrolling transcript or fixed overlay. Use a full-width bounded three-column scene: two natural friend messages at each side near safe page edges, persistent compact EventPreview3D centrally, raised date badge and sample link. Mobile uses two message columns above and below the central invitation. Scene transitions stop on scroll, offscreen, hidden tab, hover and reduced motion; manual controls remain. Nothing covers content outside the section. Clearly label demo. Preserve the curated themes and three 3D feature cards.

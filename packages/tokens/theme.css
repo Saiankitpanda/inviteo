@@ -1,7 +1,120 @@
-:root { --canvas:#f5f3ff;--text:#17152b;--muted:#59566d;--primary:#6d28d9;--on-primary:#fff;--glass:rgba(255,255,255,.78);--solid:#fff;--border:rgba(75,55,120,.18);--success:#047857;--maybe:#92400e;--declined:#b91c1c;--radius:24px;--blur:16px;color-scheme:light; }
-:root[data-mode=dark]{--canvas:#10111d;--text:#f4f3fa;--muted:#b9b7ca;--primary:#c4b5fd;--on-primary:#21113d;--glass:rgba(30,30,48,.86);--solid:#1e1e30;--border:rgba(255,255,255,.16);--success:#6ee7b7;--maybe:#fcd34d;--declined:#fda4af;color-scheme:dark;}
-@media(prefers-color-scheme:dark){:root:not([data-mode]){--canvas:#10111d;--text:#f4f3fa;--muted:#b9b7ca;--primary:#c4b5fd;--on-primary:#21113d;--glass:rgba(30,30,48,.86);--solid:#1e1e30;--border:rgba(255,255,255,.16);--success:#6ee7b7;--maybe:#fcd34d;--declined:#fda4af;color-scheme:dark;}}
-.glass{background:var(--solid);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 8px 32px #20154714;}
-@supports(backdrop-filter:blur(16px)){.glass{background:var(--glass);backdrop-filter:blur(var(--blur));}}
-:focus-visible{outline:3px solid var(--primary);outline-offset:3px;}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;}}
+/*
+  Experimental Pop — app chrome tokens.
+  Defined here and imported by apps/web/app/globals.css.
+  Lime is a fill. Pink is a sticker fill, not body text on paper.
+*/
+
+:root {
+  --ink: #151515;
+  --paper: #f5f2ea;
+  --white: #ffffff;
+  --lime: #d7ff00;
+  --pink: #ff3d9a;
+  --concrete: #777777;
+  --tangerine: #ff764a;
+  --mint: #8cffcb;
+  --blue: #5b6cff;
+  /* Lifted ink for cards on an ink canvas. White cards stay on paper only. */
+  --raised: #221f1c;
+  /* #777777 is 4.00:1 on paper and 4.48:1 on white — body text uses the step below. */
+  --muted-day: #6e6e6e;
+  /* #777777 is 4.08:1 on ink and 3.66:1 on raised — body text uses the step above. */
+  --muted-night: #878787;
+
+  --canvas: var(--paper);
+  --text: var(--ink);
+  --muted: var(--muted-day);
+  --primary: var(--lime);
+  --on-primary: var(--ink);
+  --solid: var(--white);
+  --glass: var(--white);
+  --border: var(--concrete);
+  --focus: var(--ink);
+  --success: #047857;
+  --maybe: #92400e;
+  --declined: #b91c1c;
+  --radius: 24px;
+  --blur: 0px;
+  color-scheme: light;
+}
+
+:root[data-mode='dark'] {
+  --canvas: var(--ink);
+  --text: var(--paper);
+  --muted: var(--muted-night);
+  --primary: var(--lime);
+  --on-primary: var(--ink);
+  --solid: var(--raised);
+  --glass: var(--raised);
+  --border: var(--concrete);
+  --focus: var(--lime);
+  --success: #6ee7b7;
+  --maybe: #fcd34d;
+  --declined: #fda4af;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode]) {
+    --canvas: var(--ink);
+    --text: var(--paper);
+    --muted: var(--muted-night);
+    --primary: var(--lime);
+    --on-primary: var(--ink);
+    --solid: var(--raised);
+    --glass: var(--raised);
+    --border: var(--concrete);
+    --focus: var(--lime);
+    --success: #6ee7b7;
+    --maybe: #fcd34d;
+    --declined: #fda4af;
+    color-scheme: dark;
+  }
+}
+
+/* Fixed section fields. They do not follow a light/dark invert. */
+.band-paper {
+  --canvas: var(--paper);
+  --text: var(--ink);
+  --muted: var(--muted-day);
+  --solid: var(--white);
+  --glass: var(--white);
+  --border: var(--concrete);
+  --focus: var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+}
+
+.band-ink {
+  --canvas: var(--ink);
+  --text: var(--paper);
+  --muted: var(--muted-night);
+  --solid: var(--raised);
+  --glass: var(--raised);
+  --border: var(--concrete);
+  --focus: var(--lime);
+  background: var(--ink);
+  color: var(--paper);
+  color-scheme: dark;
+}
+
+.glass {
+  background: var(--solid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

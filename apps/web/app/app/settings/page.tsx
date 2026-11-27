@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useAuth } from '@/lib/context/AuthContext';
-import { useAppTheme, Theme, Appearance } from '@/lib/context/ThemeContext';
+import { useAppTheme, Appearance } from '@/lib/context/ThemeContext';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -11,7 +11,7 @@ import { EMOJI_SET } from '@/lib/emoji';
 
 export default function SettingsPage() {
   const { user, profile, updateProfileData, signOut } = useAuth();
-  const { locale, setLocale, theme, setTheme, appearance, setAppearance, dict } = useAppTheme();
+  const { locale, setLocale, appearance, setAppearance, dict } = useAppTheme();
 
   return (
     <div className="max-w-3xl mx-auto py-8 space-y-8">
@@ -34,11 +34,7 @@ export default function SettingsPage() {
             value={profile?.displayName || ''}
             onChange={(e) => updateProfileData({ displayName: e.target.value })}
           />
-          <Input
-            label="Email Address"
-            disabled
-            value={profile?.email || user?.email || 'N/A'}
-          />
+          <Input label="Email Address" disabled value={profile?.email || user?.email || 'N/A'} />
         </div>
 
         <div>
@@ -107,35 +103,41 @@ export default function SettingsPage() {
 
         <div>
           <label className="text-xs font-semibold text-muted uppercase tracking-wider block mb-3">
-            Jewel Accent Theme
+            Colour mode
           </label>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {(['amethyst', 'emerald', 'sapphire', 'ruby'] as Theme[]).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTheme(t)}
-                className={`py-3 px-4 rounded-xl border text-xs font-semibold capitalize transition-all flex items-center gap-2 ${
-                  theme === t
-                    ? 'border-primary ring-2 ring-primary/30 bg-primary/10'
-                    : 'border-border bg-black/5 dark:bg-white/5 text-muted hover:text-foreground'
-                }`}
-              >
-                <div
-                  className="w-3.5 h-3.5 rounded-full"
-                  style={{
-                    backgroundColor:
-                      t === 'amethyst'
-                        ? '#6d28d9'
-                        : t === 'emerald'
-                        ? '#059669'
-                        : t === 'sapphire'
-                        ? '#2563eb'
-                        : '#e11d48',
-                  }}
-                />
-                <span>{t}</span>
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setAppearance('light')}
+              aria-pressed={appearance === 'light'}
+              className={`py-3 px-4 rounded-xl border text-xs font-semibold transition-all flex items-center gap-2 ${
+                appearance === 'light'
+                  ? 'border-foreground bg-primary text-primary-foreground'
+                  : 'border-border bg-surface text-muted hover:text-foreground'
+              }`}
+            >
+              <span
+                className="w-3.5 h-3.5 rounded-full border border-ink"
+                style={{ backgroundColor: '#D7FF00' }}
+              />
+              <span>Day</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAppearance('dark')}
+              aria-pressed={appearance === 'dark'}
+              className={`py-3 px-4 rounded-xl border text-xs font-semibold transition-all flex items-center gap-2 ${
+                appearance === 'dark'
+                  ? 'border-foreground bg-primary text-primary-foreground'
+                  : 'border-border bg-surface text-muted hover:text-foreground'
+              }`}
+            >
+              <span
+                className="w-3.5 h-3.5 rounded-full border border-ink"
+                style={{ backgroundColor: '#FF3D9A' }}
+              />
+              <span>After Hours</span>
+            </button>
           </div>
         </div>
 

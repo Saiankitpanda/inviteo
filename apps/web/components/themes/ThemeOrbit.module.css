@@ -1,0 +1,123 @@
+.orbit {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+}
+
+.stage {
+  --radius: 250px;
+  --card-w: 176px;
+  --card-h: 248px;
+  position: relative;
+  z-index: 0;
+  height: 340px;
+  overflow: hidden;
+  touch-action: pan-y;
+  isolation: isolate;
+}
+
+.card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--card-w);
+  height: var(--card-h);
+  transform: translate(-50%, -50%);
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+.card:focus-within {
+  outline: 3px solid #d7ff00;
+  outline-offset: 4px;
+}
+
+.face,
+.use {
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+}
+
+.face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.use {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #d7ff00;
+  color: #151515;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.card:hover .use,
+.card:focus-within .use {
+  opacity: 1;
+}
+
+.selected {
+  outline: 2px solid #d7ff00;
+  outline-offset: 4px;
+}
+
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.arrow {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 242, 234, 0.55);
+  background: transparent;
+  color: #f5f2ea;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.arrow:focus-visible {
+  outline: 3px solid #d7ff00;
+  outline-offset: 3px;
+}
+
+.arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (max-width: 767px) {
+  .stage {
+    --radius: 96px;
+    --card-w: 142px;
+    --card-h: 204px;
+    height: 300px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    will-change: auto;
+  }
+}

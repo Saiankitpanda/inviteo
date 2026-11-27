@@ -30,7 +30,7 @@ export const Button: React.FC<ButtonProps> = ({
     return (
       <button
         type={type}
-        className={`inline-flex items-center justify-center font-medium transition-all duration-150 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 text-foreground disabled:opacity-50 disabled:pointer-events-none ${ghostSize} ${className}`}
+        className={`inline-flex items-center justify-center font-medium transition-all duration-150 rounded-xl hover:bg-surface text-foreground disabled:opacity-50 disabled:pointer-events-none ${ghostSize} ${className}`}
         disabled={disabled || isLoading}
         {...props}
       >
@@ -42,8 +42,7 @@ export const Button: React.FC<ButtonProps> = ({
     );
   }
 
-  const sizeClass =
-    size === 'sm' ? styles.sizeSm : size === 'lg' ? styles.sizeLg : styles.sizeMd;
+  const sizeClass = size === 'sm' ? styles.sizeSm : size === 'lg' ? styles.sizeLg : styles.sizeMd;
 
   const variantClass =
     variant === 'secondary' || variant === 'outline'

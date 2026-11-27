@@ -78,16 +78,19 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border bg-canvas/90 md:bg-canvas/80 md:backdrop-blur-xl transition-colors">
+    <header className="sticky top-0 z-[80] w-full bg-canvas border-b border-border transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-3 group shrink-0">
           <img
             src="/assets/brand/icon.svg"
             alt="inviteo"
-            className="w-9 h-9 rounded-xl shadow-sm group-hover:scale-105 transition-transform shrink-0"
+            className="w-9 h-9 rounded-xl group-hover:scale-105 transition-transform shrink-0"
           />
           <div className="flex flex-col leading-none">
-            <span className="text-xl font-bold tracking-tight text-foreground font-serif">
+            <span
+              className="text-xl font-bold tracking-tight text-foreground"
+              style={{ fontFamily: "'Space Grotesk', Inter, sans-serif" }}
+            >
               inviteo
             </span>
             <span className="text-[10px] text-muted hidden sm:inline tracking-wider font-sans uppercase mt-0.5">
@@ -99,10 +102,11 @@ export const Navbar: React.FC = () => {
         <div className="flex items-center gap-2 sm:gap-3">
           <Link
             href="/app"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border text-xs font-semibold text-foreground hover:border-primary/50 transition-colors"
+            aria-label="My Events"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border text-xs font-semibold text-foreground hover:border-foreground transition-colors"
           >
-            <CalendarDays className="w-3.5 h-3.5 text-primary" />
-            <span>My Events</span>
+            <CalendarDays className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">My Events</span>
           </Link>
           {user ? (
             <div className="flex items-center gap-2">
@@ -110,18 +114,18 @@ export const Navbar: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setNotifOpen((o) => !o)}
-                  className="p-2 rounded-lg border border-border text-muted hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5 transition-colors relative"
+                  className="p-2 rounded-lg border border-border text-muted hover:text-foreground hover:bg-surface transition-colors relative"
                   title={dict.nav.notifications}
                   aria-expanded={notifOpen}
                   aria-label={dict.nav.notifications}
                 >
                   <Bell className="w-4 h-4" />
                   {notifications.length > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-declined" />
+                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-pink" />
                   )}
                 </button>
                 {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] max-h-96 overflow-y-auto rounded-2xl border border-border bg-surface shadow-2xl p-2 z-50">
+                  <div className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] max-h-96 overflow-y-auto rounded-2xl border border-border bg-surface p-2 z-50">
                     <p className="px-3 py-2 text-xs font-bold text-foreground uppercase tracking-wider">
                       {dict.nav.notifications}
                     </p>
@@ -133,9 +137,11 @@ export const Navbar: React.FC = () => {
                           key={n.id}
                           href={`/app/events/${n.eventId}`}
                           onClick={() => setNotifOpen(false)}
-                          className="block px-3 py-2.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                          className="block px-3 py-2.5 rounded-xl hover:bg-canvas transition-colors"
                         >
-                          <p className="text-xs font-semibold text-foreground leading-snug">{n.text}</p>
+                          <p className="text-xs font-semibold text-foreground leading-snug">
+                            {n.text}
+                          </p>
                           <p className="text-[10px] text-muted mt-0.5 truncate">{n.eventTitle}</p>
                         </Link>
                       ))
@@ -148,7 +154,7 @@ export const Navbar: React.FC = () => {
                   <Settings className="w-4 h-4" />
                 </Button>
               </Link>
-              <Button variant="outline" size="sm" onClick={() => setSignOutOpen(true)}>
+              <Button variant="primary" size="sm" onClick={() => setSignOutOpen(true)}>
                 <LogOut className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{dict.nav.signOut}</span>
               </Button>
@@ -170,7 +176,7 @@ export const Navbar: React.FC = () => {
 
       {signOutOpen && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="signout-title"

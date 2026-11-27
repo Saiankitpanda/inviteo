@@ -1,93 +1,97 @@
 'use client';
 
-import React, { useState } from 'react';
-import { INVITE_THEMES, InviteThemeConfig } from '@/lib/themes';
-import { EventPreview3D } from '@/components/events/EventPreview3D';
-import { Sparkles } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { INVITE_THEMES, STUDIO_THEME_IDS, InviteThemeConfig } from '@/lib/themes';
+import { ThemeOrbit } from './ThemeOrbit';
+import styles from './ThemeStudioSection.module.css';
 
-const CATEGORIES: Array<'all' | InviteThemeConfig['category']> = [
-  'all',
-  'celebration',
-  'editorial',
-  'cultural',
-  'nightlife',
-  'outdoor',
-  'minimal',
+const FILTERS: Array<{ id: 'all' | InviteThemeConfig['category']; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'meal', label: 'Meal' },
+  { id: 'cultural', label: 'Cultural' },
+  { id: 'nightlife', label: 'Nightlife' },
+  { id: 'outdoor', label: 'Outdoor' },
+  { id: 'minimal', label: 'Minimal' },
+  { id: 'night-in', label: 'Night-in' },
 ];
+
+const STUDIO_THEMES = STUDIO_THEME_IDS.map(
+  (id) => INVITE_THEMES.find((theme) => theme.id === id)!,
+);
 
 interface ThemeStudioSectionProps {
   headingAs?: 'h1' | 'h2';
   selectedThemeId?: string;
   onSelectTheme?: (theme: InviteThemeConfig) => void;
+  /** Full-bleed paper and ink bands. Used on the Theme Studio page. */
+  banded?: boolean;
 }
 
 export function ThemeStudioSection({
   headingAs = 'h2',
   selectedThemeId,
   onSelectTheme,
+  banded = false,
 }: ThemeStudioSectionProps) {
   const [category, setCategory] = useState<'all' | InviteThemeConfig['category']>('all');
-
-  const filtered =
-    category === 'all'
-      ? INVITE_THEMES
-      : INVITE_THEMES.filter((t) => t.category === category);
-
   const HeadingTag = headingAs;
 
+  const filtered = useMemo(
+    () =>
+      category === 'all'
+        ? STUDIO_THEMES
+        : STUDIO_THEMES.filter((theme) => theme.category === category),
+    [category],
+  );
+
+  const select = (theme: InviteThemeConfig) => {
+    onSelectTheme?.(theme);
+  };
+
   return (
-    <section aria-label="Inviteo Theme Studio" className="max-w-6xl mx-auto space-y-8">
-      <div className="text-center space-y-2">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold">
-          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-          Curated Themes
+    <section
+      aria-label="Inviteo Theme Studio"
+      className={`${styles.studio} ${banded ? styles.banded : styles.plain}`}
+    >
+      <div className={styles.paper}>
+        <div className={styles.head}>
+          <p className={styles.kicker}>10 Curated Themes</p>
+          <HeadingTag className={styles.heading}>Inviteo Theme Studio</HeadingTag>
+          <p className={styles.sub}>
+            Pick a theme as your start. Change the type, the background and the cover in the
+            builder.
+          </p>
         </div>
-        <HeadingTag className="text-3xl font-serif font-bold text-foreground">
-          Inviteo Theme Studio
-        </HeadingTag>
-        <p className="text-sm text-muted">
-          Pick any 3D theme as your starting point — customize fonts, background effects, and covers in the builder.
-        </p>
+        <div className={styles.filters} role="group" aria-label="Theme filters">
+          {FILTERS.map((filter) => (
+            <button
+              key={filter.id}
+              type="button"
+              aria-pressed={category === filter.id}
+              onClick={() => setCategory(filter.id)}
+              className={`${styles.pill} ${category === filter.id ? styles.pillOn : ''}`}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
       </div>
-
-      {/* Category Filter Chips */}
-      <div className="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-2">
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => setCategory(cat)}
-            className={`shrink-0 px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full text-xs font-semibold capitalize border transition-colors ${
-              category === cat
-                ? 'bg-primary text-white border-primary'
-                : 'bg-surface border-border text-muted hover:text-foreground'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      {/* 3D Theme Cards Grid — exact same alignment as Curated Design Themes */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6 justify-items-center">
-        {filtered.map((tmpl, idx) => {
-          const isSelected = selectedThemeId === tmpl.id;
-          return (
-            <EventPreview3D
-              key={tmpl.id}
-              title={tmpl.name}
-              description={`${tmpl.category} • ${tmpl.defaultEffect}`}
-              badgeTop="THEME"
-              badgeBottom={String(idx + 1).padStart(2, '0')}
-              accentColor={tmpl.colors.primary}
-              textColor={tmpl.colors.onPrimary}
-              href={`/app/events/new?template=${tmpl.id}`}
-              onSelect={onSelectTheme ? () => onSelectTheme(tmpl) : undefined}
-              selected={isSelected}
-              actionLabel={isSelected ? 'Selected ✓' : 'Use Theme'}
-            />
-          );
-        })}
+      <div className={styles.ink}>
+        <div className={styles.orbitWrap}>
+          <p className={styles.sticker}>Pick one</p>
+          <ThemeOrbit
+            themes={filtered}
+            selectedThemeId={selectedThemeId}
+            onPreview={select}
+            onUse={select}
+            previewHref={
+              onSelectTheme ? undefined : (theme) => `/sample?theme=${theme.id}`
+            }
+            themeUseHref={
+              onSelectTheme ? undefined : (theme) => `/app/events/new?template=${theme.id}`
+            }
+          />
+        </div>
       </div>
     </section>
   );
