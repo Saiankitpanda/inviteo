@@ -20,8 +20,8 @@ const DOCK_ITEMS = [
 export function GlassDock() {
   const pathname = usePathname() || '';
 
-  // Authenticated product dock only — hide on marketing home and public guest/auth pages
-  if (!pathname.startsWith('/app')) {
+  // Never overlay public guest RSVP controls or auth screens
+  if (pathname !== '/' && !pathname.startsWith('/app')) {
     return null;
   }
 
