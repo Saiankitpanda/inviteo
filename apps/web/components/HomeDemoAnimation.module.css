@@ -10,14 +10,16 @@
 .phoneStage {
   position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
+  justify-content: center;
   width: 100%;
+  padding-top: 88px;
 }
 
 .note {
-  width: min(100%, 280px);
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  width: min(160px, 48%);
   margin: 0;
   padding: 10px 14px;
   font-family: 'Space Grotesk', 'Inter', sans-serif;
@@ -46,43 +48,42 @@
   color: #151515;
 }
 
+.note[data-place='left'] {
+  left: 0;
+}
+
+.note[data-place='right'] {
+  right: 0;
+}
+
 .noteArrow {
   display: none;
 }
 
 @media (min-width: 1024px) {
   .phoneStage {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 252px minmax(0, 1fr);
-    align-items: center;
-    column-gap: 14px;
+    padding-top: 0;
   }
 
   .phone {
-    grid-column: 2;
     width: 252px;
   }
 
   .note {
-    position: relative;
-    z-index: 2;
-    width: auto;
-    max-width: 150px;
+    width: 148px;
     animation: noteIn 480ms ease both;
   }
 
   .note[data-place='left'] {
-    grid-column: 1;
-    justify-self: end;
-    align-self: end;
-    margin-bottom: 72px;
+    top: 18%;
+    right: calc(50% + 138px);
+    left: auto;
   }
 
   .note[data-place='right'] {
-    grid-column: 3;
-    justify-self: start;
-    align-self: start;
-    margin-top: 96px;
+    top: 52%;
+    left: calc(50% + 138px);
+    right: auto;
   }
 
   .noteArrow {
@@ -107,11 +108,13 @@
   width: min(100%, 252px);
   aspect-ratio: 9 / 18.6;
   flex: none;
-  margin: 0 auto;
+  align-self: center;
+  margin: 0;
   padding: 10px 8px 12px;
   border-radius: 46px;
   background: #151515;
   box-shadow: 0 0 0 1px rgba(245, 242, 234, 0.38);
+  overflow: hidden;
 }
 
 .screen {

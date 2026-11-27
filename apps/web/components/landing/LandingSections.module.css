@@ -167,13 +167,15 @@
 .sheets {
   display: grid;
   grid-template-columns: 1fr;
+  align-items: start;
   gap: 22px;
 }
 
 .sheet {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  align-self: start;
+  height: auto;
   background: #ffffff;
   color: #151515;
   text-decoration: none;
