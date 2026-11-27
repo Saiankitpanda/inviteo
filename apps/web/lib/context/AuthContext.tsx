@@ -67,11 +67,15 @@ function isGoogleUser(user: User | null): boolean {
 
 function preferRedirectSignIn(): boolean {
   if (typeof window === 'undefined') return false;
-  // iOS / in-app browsers often block or break popups; use full-page redirect there.
+  // Prefer full-page redirect on phones / touch devices / in-app browsers.
+  // Vercel COOP still breaks Firebase popup's window.closed handshake for many users,
+  // which leaves "Continue with Google" spinning and never signs them in.
   const ua = navigator.userAgent || '';
-  const isIOS = /iPhone|iPad|iPod/i.test(ua);
-  const isInApp = /FBAN|FBAV|Instagram|Line\//i.test(ua);
-  return isIOS || isInApp;
+  const coarse =
+    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  const mobileUa = /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  const isInApp = /FBAN|FBAV|Instagram|Line\/|WhatsApp|Twitter|MicroMessenger/i.test(ua);
+  return coarse || mobileUa || isInApp;
 }
 
 function mapGoogleAuthError(err: { code?: string; message?: string } | null | undefined): string | null {
@@ -265,13 +269,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setGoogleAuthError(null);
     const provider = makeGoogleProvider();
 
-    // iOS / in-app: redirect. Elsewhere: popup (COOP is same-origin-allow-popups on Vercel).
-    if (preferRedirectSignIn()) {
+    const startRedirect = async () => {
       if (typeof window !== 'undefined') {
         sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, '1');
       }
       setGoogleRedirectPending(true);
       await signInWithRedirect(auth, provider);
+    };
+
+    // Phones / touch: always redirect (reliable). Desktop: try popup, fall back to redirect.
+    if (preferRedirectSignIn()) {
+      await startRedirect();
       return;
     }
 
@@ -279,18 +287,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await signInWithPopup(auth, provider);
       setGoogleAuthError(null);
     } catch (err: any) {
-      // Popup blocked / broken → full-page redirect so sign-in can still finish
+      // Any popup failure → full-page redirect so sign-in can still finish
       if (
         err?.code === 'auth/popup-blocked' ||
         err?.code === 'auth/popup-closed-by-user' ||
         err?.code === 'auth/cancelled-popup-request' ||
-        err?.code === 'auth/internal-error'
+        err?.code === 'auth/internal-error' ||
+        err?.code === 'auth/argument-error'
       ) {
-        if (typeof window !== 'undefined') {
-          sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, '1');
-        }
-        setGoogleRedirectPending(true);
-        await signInWithRedirect(auth, provider);
+        await startRedirect();
         return;
       }
       const mapped = mapGoogleAuthError(err);

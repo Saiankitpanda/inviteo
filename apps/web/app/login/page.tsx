@@ -289,10 +289,17 @@ function LoginInner() {
             {googleLoading ? 'Opening Google…' : 'Continue with Google'}
           </Button>
           <p className="text-[11px] text-muted">
-            Tap once to verify with Google, then you&apos;ll return signed in to inviteo.
+            Tap once — you&apos;ll open Google, then return signed in to inviteo.
           </p>
           <p className="text-[11px] text-muted leading-relaxed">
-            Safe sign-in uses only your Google name and email.{' '}
+            Use{' '}
+            <a
+              href="https://inviteo-gules.vercel.app/login"
+              className="text-primary underline-offset-2 hover:underline"
+            >
+              inviteo-gules.vercel.app
+            </a>{' '}
+            (old teo-gules host is offline). Safe sign-in uses only your Google name and email.{' '}
             <Link href="/legal/privacy" className="text-primary underline-offset-2 hover:underline">
               Privacy
             </Link>
@@ -300,8 +307,8 @@ function LoginInner() {
             <Link href="/legal/terms" className="text-primary underline-offset-2 hover:underline">
               Terms
             </Link>
-            . If Google says the app isn&apos;t verified yet, the project owner must publish the OAuth
-            consent screen as <span className="font-semibold text-foreground">inviteo</span> (Production).
+            . If Google says the app isn&apos;t verified, publish OAuth consent as{' '}
+            <span className="font-semibold text-foreground">inviteo</span> (Production).
           </p>
         </div>
 
