@@ -11,7 +11,6 @@ import {
   SOCIAL_TIMELINE_END_MS,
   groupStack,
   inviteReactions,
-  outerPortraits,
   personById,
   revealedSteps,
   showTyping,
@@ -21,6 +20,38 @@ import {
 import styles from './HomeDemoAnimation.module.css';
 
 const DESIGN_WIDTH = 320;
+
+const NOTES: Array<{
+  after: number;
+  text: string;
+  tone: 'noteLime' | 'notePink' | 'noteInk';
+  place: 'left' | 'right';
+}> = [
+  { after: 1, text: 'Plans are taking shape...', tone: 'noteLime', place: 'left' },
+  { after: 4, text: "One link. Everyone's invited.", tone: 'noteInk', place: 'right' },
+  { after: 6, text: 'Another one on the list!', tone: 'notePink', place: 'left' },
+  { after: 7, text: 'No downloads. Just RSVP.', tone: 'noteLime', place: 'right' },
+  { after: 7, text: 'Never lose track of a plan.', tone: 'noteInk', place: 'left' },
+];
+
+function NoteArrow() {
+  return (
+    <svg className={styles.noteArrow} viewBox="0 0 42 16" aria-hidden="true">
+      <path d="M1 8h32M28 2l8 6-8 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function notesFor(count: number) {
+  const passed = NOTES.filter((note) => count >= note.after);
+  const left = [...passed].reverse().find((note) => note.place === 'left');
+  const right = [...passed].reverse().find((note) => note.place === 'right');
+  return [left, right].filter((note): note is (typeof NOTES)[number] => Boolean(note));
+}
+
+function bubbleCount(steps: SocialStep[]) {
+  return steps.filter((step) => step.type === 'message' || step.type === 'existing-invitation').length;
+}
 
 function Face({
   person,
@@ -274,22 +305,20 @@ export function HomeDemoAnimation() {
 
   const close = () => setOpen(false);
 
+  const captions = notesFor(bubbleCount(steps));
+
   return (
     <section ref={sectionRef} className={styles.section} aria-label="Illustrative Inviteo group chat, the weekend crew">
       <div className={styles.stage}>
-        {outerPortraits().map((person) => (
-          <Face
-            key={person.id}
-            person={person}
-            decorative
-            className={`${styles.portrait} ${styles[portraitClass(person.position)]}`}
-          />
+        {captions.map((note) => (
+          <p key={note.text} className={`${styles.note} ${styles[note.tone]}`} data-place={note.place}>
+            <span>
+              <NoteArrow />
+              {note.text}
+            </span>
+          </p>
         ))}
-        {(reduced || elapsed >= 6800) && <p className={`${styles.status} ${styles.statusGoing}`}>Myra is going</p>}
-        {(reduced || elapsed >= SOCIAL_TIMELINE_END_MS) && (
-          <p className={`${styles.status} ${styles.statusJoined}`}>3 friends joined</p>
-        )}
-
+        <div className={styles.rig}>
         <div className={styles.phone}>
           <div className={styles.screen}>
             <div className={styles.chrome} aria-hidden="true">
@@ -355,16 +384,9 @@ export function HomeDemoAnimation() {
             </form>
           </div>
         </div>
+        </div>
       </div>
       {open && <InvitationDialog onClose={close} />}
     </section>
   );
-}
-
-function portraitClass(position: SocialPerson['position']) {
-  if (position === 'upper-left') return 'upperLeft';
-  if (position === 'upper-right') return 'upperRight';
-  if (position === 'lower-left') return 'lowerLeft';
-  if (position === 'lower-right') return 'lowerRight';
-  return 'upperLeft';
 }
