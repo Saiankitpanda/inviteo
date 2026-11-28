@@ -12,6 +12,7 @@ export function AdBanner({ slotId = 'default-ad-slot', format = 'horizontal', cl
   // If ads are disabled in development or client has not provided an Ad unit ID,
   // we render a clean, non-intrusive placeholder styled to match inviteo's glassmorphism.
   const adClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID || process.env.NEXT_PUBLIC_ADMOB_APP_ID;
+  if (!adClient) return null;
 
   return (
     <div

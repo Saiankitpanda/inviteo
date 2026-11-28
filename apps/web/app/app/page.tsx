@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Button } from '@/components/ui/Button';
@@ -10,6 +10,7 @@ import { AdBanner } from '@/components/AdBanner';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { useMyEvents } from '@/lib/hooks/useMyEvents';
+import { listEventDrafts, type StoredEventDraft } from '@/lib/createEventDraft';
 
 export default function EventDashboardPage() {
   const { dict } = useAppTheme();
@@ -17,6 +18,17 @@ export default function EventDashboardPage() {
 
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<'upcoming' | 'drafts' | 'past' | 'archived' | 'all'>('all');
+  const [localDrafts, setLocalDrafts] = useState<StoredEventDraft[]>([]);
+
+  useEffect(() => {
+    setLocalDrafts(listEventDrafts());
+  }, []);
+
+  const visibleDrafts = useMemo(() => {
+    if (tab !== 'drafts' && tab !== 'all') return [];
+    const query = search.trim().toLowerCase();
+    return localDrafts.filter((draft) => (draft.title || '').toLowerCase().includes(query));
+  }, [localDrafts, search, tab]);
 
   const filteredEvents = useMemo(() => {
     const now = Date.now();
@@ -44,15 +56,13 @@ export default function EventDashboardPage() {
           <h1 className="text-3xl font-serif font-bold tracking-tight text-foreground">
             {dict.nav.events}
           </h1>
-          <p className="text-sm text-muted mt-1">
-            Manage your invitations, guest lists, and collaborative event spaces.
-          </p>
+          <p className="text-sm text-muted mt-1">{dict.dashboard.subtitle}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/app/calendar">
             <Button variant="secondary" size="md">
               <CalendarDays className="w-4 h-4" />
-              Calendar
+              {dict.dashboard.calendar}
             </Button>
           </Link>
           <Link href="/app/events/new">
@@ -64,15 +74,27 @@ export default function EventDashboardPage() {
         </div>
       </div>
 
+      {localDrafts.length > 0 && (
+        <div className="mb-6 rounded-2xl border border-[#151515] bg-[#D7FF00] text-[#151515] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-semibold">
+            {dict.dashboard.draftSaved}: {localDrafts[0].title}
+            {localDrafts.length > 1 ? ` +${localDrafts.length - 1}` : ''}
+          </p>
+          <Link href={`/app/events/new?draft=${localDrafts[0].id}`}>
+            <Button variant="secondary" size="sm">{dict.dashboard.continueDraft}</Button>
+          </Link>
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
         <div className="flex flex-wrap items-center gap-2 p-1 bg-black/5 dark:bg-white/5 rounded-2xl border border-border">
           {(
             [
-              ['all', 'All'],
+              ['all', dict.dashboard.all],
               ['upcoming', dict.dashboard.upcoming],
               ['drafts', dict.dashboard.drafts],
               ['past', dict.dashboard.past],
-              ['archived', 'Archived'],
+              ['archived', dict.dashboard.archived],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -93,7 +115,7 @@ export default function EventDashboardPage() {
           <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Search events..."
+            placeholder={dict.dashboard.search}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2 rounded-xl border border-border bg-surface/50 text-xs text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
@@ -110,18 +132,38 @@ export default function EventDashboardPage() {
         </div>
       )}
 
-      {loading && events.length === 0 ? (
+      {loading && events.length === 0 && (tab !== 'drafts' || localDrafts.length === 0) ? (
         <FeedbackState variant="loading" title="Retrieving your events..." />
-      ) : filteredEvents.length === 0 ? (
+      ) : tab === 'drafts' && filteredEvents.length === 0 && visibleDrafts.length === 0 ? (
+        <FeedbackState
+          variant="empty"
+          title={dict.dashboard.noDrafts}
+          description={dict.dashboard.emptyDescription}
+          actionHref="/app/events/new"
+          actionLabel={dict.nav.create}
+        />
+      ) : filteredEvents.length === 0 && visibleDrafts.length === 0 ? (
         <FeedbackState
           variant="empty"
           title={dict.dashboard.noEvents}
-          description="Create an invitation in seconds with curated themes, RSVP tracking, and a live guest space."
+          description={dict.dashboard.emptyDescription}
           actionHref="/app/events/new"
           actionLabel={dict.nav.create}
         />
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 justify-items-center">
+          {visibleDrafts.map((draft) => (
+            <div key={draft.id} className="w-full flex flex-col items-center gap-1.5">
+              <EventPreview3D
+                title={draft.title || 'Untitled draft'}
+                description={draft.values.locationName || draft.values.description}
+                startAt={draft.values.startAt || undefined}
+                href={`/app/events/new?draft=${draft.id}`}
+                actionLabel={dict.dashboard.continueDraft}
+                metaText={dict.dashboard.draftBadge}
+              />
+            </div>
+          ))}
           {filteredEvents.map((event) => (
             <div key={event.id} className="w-full flex flex-col items-center gap-1.5">
               <EventPreview3D

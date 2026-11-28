@@ -15,12 +15,16 @@ import styles from './CoverStudio.module.css';
 /** Curated font rail order matching the inspiration UI. */
 const FONT_RAIL: FontOptionId[] = [
   'classic',
-  'serif-luxe',
   'fancy',
-  'mono-studio',
-  'editorial',
-  'elegant',
   'playful',
+  'elegant',
+  'editorial',
+  'modern',
+  'spray',
+  'doodle',
+  'serif-luxe',
+  'mono-studio',
+  'clean-sans',
 ];
 
 const EFFECT_GLYPHS: Record<BackgroundEffectId, string[]> = {
@@ -33,6 +37,8 @@ const EFFECT_GLYPHS: Record<BackgroundEffectId, string[]> = {
   confetti: ['🎊', '🎉', '✨', '🎊', '🎉', '✨', '🎊', '🎉', '✨', '🎊', '🎉', '✨', '🎊', '🎉'],
   hearts: ['💕', '💗', '💖', '💕', '💗', '💖', '💞', '💓', '💕', '💗', '💖', '💞'],
   balloons: ['🎈', '🏀', '🎈', '🎾', '🎈', '⚽', '🎈', '🏀', '🎈', '🎾', '🎈', '⚽', '🏀', '🎈'],
+  gingham: [],
+  stripes: [],
 };
 
 type StudioTab = 'cover' | 'effect' | 'font';
@@ -92,11 +98,7 @@ export function CoverStudio({
           onChange={(e) => onTitleChange(e.target.value)}
           placeholder="Untitled Event"
           aria-label="Event title"
-          style={{
-            fontFamily: font.displayFont,
-            textTransform: fontId === 'elegant' ? 'uppercase' : undefined,
-            letterSpacing: fontId === 'elegant' ? '0.08em' : undefined,
-          }}
+          style={{ fontFamily: font.displayFont }}
         />
         {(tab === 'font' || tab === 'cover') && (
           <div className={styles.fontRail} role="listbox" aria-label="Invite fonts">
@@ -108,17 +110,13 @@ export function CoverStudio({
                 aria-selected={fontId === item.id}
                 data-active={fontId === item.id}
                 className={styles.fontChip}
-                style={{
-                  fontFamily: item.displayFont,
-                  textTransform: item.id === 'elegant' ? 'uppercase' : undefined,
-                  letterSpacing: item.id === 'elegant' ? '0.06em' : undefined,
-                }}
+                style={{ fontFamily: item.displayFont }}
                 onClick={() => {
                   onFontChange(item.id);
                   setTab('font');
                 }}
               >
-                {item.label}
+                {item.sample}
               </button>
             ))}
           </div>

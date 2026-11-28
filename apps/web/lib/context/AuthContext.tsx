@@ -11,6 +11,7 @@ import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithCustomToken,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase/client';
 import { UserProfile } from '@inviteo/domain';
@@ -27,6 +28,7 @@ interface AuthContextType {
   signUpWithEmail: (email: string, password: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signInWithPhone: (phone: string) => Promise<void>;
+  signInWithVerifiedPhone: (customToken: string) => Promise<void>;
   signInAsDemoUser: (asHost?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
   updateProfileData: (data: Partial<UserProfile>) => Promise<void>;
@@ -123,24 +125,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [googleRedirectPending, setGoogleRedirectPending] = useState(false);
   const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR !== 'true') return;
+  const restoreDemoUser = () => {
+    if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR !== 'true') return false;
     try {
       const raw = localStorage.getItem(DEMO_SESSION_KEY);
-      if (raw) {
-        const demo = JSON.parse(raw) as { uid: string; name: string; email: string; phone: string | null };
-        setUser(buildMockUser(demo.uid, demo.name, demo.email, demo.phone));
-        fetch(`/api/users/upsert?uid=${encodeURIComponent(demo.uid)}`)
-          .then((r) => r.json())
-          .then((d) => {
-            if (d.success && d.profile) setProfile(d.profile);
-          })
-          .catch(() => {});
-      }
+      if (!raw) return false;
+      const demo = JSON.parse(raw) as { uid: string; name: string; email: string; phone: string | null };
+      if (!demo?.uid) return false;
+      setUser(buildMockUser(demo.uid, demo.name, demo.email, demo.phone));
+      fetch(`/api/users/upsert?uid=${encodeURIComponent(demo.uid)}`)
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.success && d.profile) setProfile(d.profile);
+        })
+        .catch(() => {});
+      return true;
     } catch {
-      // ignore
+      return false;
     }
-  }, []);
+  };
 
   // Complete Google redirect return (same-origin authDomain + /__/auth proxy).
   useEffect(() => {
@@ -185,8 +188,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser);
       if (currentUser) {
+        setUser(currentUser);
         try {
           localStorage.removeItem(DEMO_SESSION_KEY);
           if (typeof window !== 'undefined') {
@@ -234,7 +237,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } catch (e) {
           console.error('Failed to load user profile:', e);
         }
+      } else if (restoreDemoUser()) {
+        setLoading(false);
+        return;
       } else {
+        setUser(null);
         setProfile(null);
       }
       setLoading(false);
@@ -306,6 +313,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signInWithEmail = async (email: string, password: string) => {
     await signInWithEmailAndPassword(auth, email.trim(), password);
+  };
+
+  const signInWithVerifiedPhone = async (customToken: string) => {
+    await signInWithCustomToken(auth, customToken);
+    try {
+      localStorage.removeItem(DEMO_SESSION_KEY);
+    } catch {
+      // ignore
+    }
   };
 
   const signInWithPhone = async (phone: string) => {
@@ -417,6 +433,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signUpWithEmail,
         signInWithEmail,
         signInWithPhone,
+        signInWithVerifiedPhone,
         signInAsDemoUser,
         signOut,
         updateProfileData,

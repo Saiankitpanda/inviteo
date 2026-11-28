@@ -148,6 +148,45 @@ function Art({ theme }: { theme: InviteThemeConfig }) {
           <p className={styles.meta}>Bring a game. Or just show up.</p>
         </div>
       );
+    case 'birthday-party':
+      return (
+        <div className={`${styles.card} ${styles.sleep}`}>
+          <DateMark month="DEC" day="9" />
+          <p className={`${styles.sans} ${styles.titleSm}`}>Birthday</p>
+          <div className={styles.cake} aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
+          <p className={styles.sticker}>party</p>
+          <p className={styles.meta}>Cake at 4. Come as you are.</p>
+        </div>
+      );
+    case 'welcome-home':
+      return (
+        <div className={styles.card}>
+          <p className={styles.kicker}>Home</p>
+          <p className={`${styles.serif} ${styles.titleHome}`}>Welcome home</p>
+          <div className={styles.home} aria-hidden="true">
+            <i />
+          </div>
+          <DateMark month="DEC" day="21" />
+          <p className={styles.meta}>The door is open. Shoes off.</p>
+        </div>
+      );
+    case 'christmas-party':
+      return (
+        <div className={`${styles.card} ${styles.ink} ${styles.christmas}`}>
+          <div className={styles.tree} aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </div>
+          <p className={`${styles.sans} ${styles.titleSm}`}>Christmas</p>
+          <DateMark month="DEC" day="25" />
+          <p className={styles.meta}>Lights on. Cocoa after.</p>
+        </div>
+      );
     case 'studio-loft':
       return (
         <div className={`${styles.card} ${styles.ink} ${styles.studio}`}>

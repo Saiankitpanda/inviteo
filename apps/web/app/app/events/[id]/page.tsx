@@ -67,6 +67,9 @@ export default function ManageEventPage() {
   const [contactEmail, setContactEmail] = useState('');
   const [savedContacts, setSavedContacts] = useState<Array<{ name: string; phone: string; email: string }>>([]);
   const [copied, setCopied] = useState(false);
+  const [copyNote, setCopyNote] = useState<string | null>(null);
+  const [reminderNote, setReminderNote] = useState<string | null>(null);
+  const [reminderError, setReminderError] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -122,6 +125,7 @@ export default function ManageEventPage() {
   const [driveSuccess, setDriveSuccess] = useState(false);
 
   const [statusFilter, setStatusFilter] = useState<'all' | 'going' | 'maybe' | 'declined'>('all');
+  const [guestQuery, setGuestQuery] = useState('');
 
   // Edit event state (PATCH)
   const [editing, setEditing] = useState(false);
@@ -305,16 +309,23 @@ export default function ManageEventPage() {
   const handleVotePoll = async (pollId: string, optionId: string) => {
     try {
       const res = await authFetch(`/api/events/${id}/polls`, {
-        method: 'PATCH',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pollId, optionId, voterUid: user?.uid || 'guest-anon' }),
+        body: JSON.stringify({
+          action: 'vote',
+          pollId,
+          optionIds: [optionId],
+          voterId: user?.uid || 'guest-anon',
+        }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setPolls(polls.map((p) => (p.id === pollId ? data.poll : p)));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.poll) {
+        alert(data.error || 'Could not record that vote.');
+        return;
       }
+      setPolls(polls.map((p) => (p.id === pollId ? data.poll : p)));
     } catch (e) {
-      console.error('Failed to vote:', e);
+      alert(e instanceof Error ? e.message : 'Could not record that vote.');
     }
   };
 
@@ -436,19 +447,29 @@ export default function ManageEventPage() {
   };
 
   const handleExecuteReminderWorker = async (reminderId: string) => {
+    setReminderError(null);
+    setReminderNote(null);
     try {
       const res = await authFetch(`/api/events/${id}/reminders`, {
-        method: 'PATCH',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reminderId }),
+        body: JSON.stringify({ action: 'deliver_now', jobId: reminderId }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setReminders(reminders.map((r) => (r.id === reminderId ? data.reminder : r)));
-        alert(`Dispatched successfully! Processed by local deterministic worker for ${data.dispatchedTo} guests.`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setReminderError(data.error || `Delivery failed (${res.status}).`);
+        return;
       }
+      setReminders(
+        reminders.map((r) =>
+          r.id === reminderId
+            ? { ...r, status: 'delivered', deliveryCount: data.deliveryCount }
+            : r
+        )
+      );
+      setReminderNote(data.message || `Sent to ${data.deliveryCount ?? 0} guests.`);
     } catch (e) {
-      console.error('Failed to dispatch reminder:', e);
+      setReminderError(e instanceof Error ? e.message : 'Delivery failed.');
     }
   };
 
@@ -629,9 +650,18 @@ export default function ManageEventPage() {
 
   const copyInviteLink = async () => {
     if (!inviteUrl) return;
-    await navigator.clipboard.writeText(inviteUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+      setCopyNote(dict.space.copied);
+    } catch {
+      setCopied(false);
+      setCopyNote(inviteUrl);
+    }
+    setTimeout(() => {
+      setCopied(false);
+      setCopyNote(null);
+    }, 2500);
   };
 
   const handleRemoveLink = async (linkId: string) => {
@@ -779,6 +809,22 @@ export default function ManageEventPage() {
     await saveEventChanges(false);
   };
 
+  const handleCancelEvent = async () => {
+    if (!confirm('Cancel this event? Guests will see that the gathering is cancelled.')) return;
+    try {
+      const res = await authFetch(`/api/events/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'cancelled' }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Could not cancel event');
+      setEvent(data.event);
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
   const handleArchive = async (action: 'archive' | 'unarchive') => {
     try {
       const res = await authFetch(`/api/events/${id}/archive`, {
@@ -842,8 +888,11 @@ export default function ManageEventPage() {
   };
 
   const filteredGuests = guests.filter((g) => {
-    if (statusFilter === 'all') return true;
-    return g.status === statusFilter;
+    if (statusFilter !== 'all' && g.status !== statusFilter) return false;
+    const query = guestQuery.trim().toLowerCase();
+    if (!query) return true;
+    return [g.displayName, g.email, g.phoneNumber, (g as any).notes]
+      .some((value) => String(value || '').toLowerCase().includes(query));
   });
 
   return (
@@ -857,8 +906,18 @@ export default function ManageEventPage() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-serif font-bold text-foreground">{event.title}</h1>
-              <Badge variant={event.status === 'published' ? 'going' : 'pending'}>
-                {event.status === 'published' ? `✨ Live Celebration` : `✏️ ${dict.dashboard.draftBadge}`}
+              <Badge
+                variant={
+                  event.status === 'published' ? 'going' : event.status === 'cancelled' ? 'declined' : 'pending'
+                }
+              >
+                {event.status === 'published'
+                  ? '✨ Live Celebration'
+                  : event.status === 'archived'
+                  ? 'Archived'
+                  : event.status === 'cancelled'
+                  ? 'Cancelled'
+                  : `✏️ ${dict.dashboard.draftBadge}`}
               </Badge>
               {savedMsg && (
                 <span role="status" className="text-xs font-semibold" style={{ color: 'var(--success)' }}>
@@ -891,6 +950,12 @@ export default function ManageEventPage() {
             <Button variant="outline" size="sm" onClick={() => handleArchive('archive')}>
               <EyeOff className="w-4 h-4" />
               Archive
+            </Button>
+          )}
+
+          {event.status !== 'cancelled' && (
+            <Button variant="outline" size="sm" onClick={handleCancelEvent}>
+              Cancel event
             </Button>
           )}
 
@@ -1306,8 +1371,16 @@ export default function ManageEventPage() {
       {/* TAB 2: GUEST LIST */}
       {activeTab === 'guests' && (
         <Card className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="text-lg font-serif font-bold text-foreground">Registered Guests &amp; Responses</h2>
+            <input
+              type="search"
+              value={guestQuery}
+              onChange={(e) => setGuestQuery(e.target.value)}
+              placeholder="Search name, phone, or email"
+              aria-label="Search guests"
+              className="w-full sm:w-56 min-h-[44px] px-3 rounded-xl border border-border bg-surface text-xs text-foreground"
+            />
             <div className="flex gap-2">
               {(['all', 'going', 'maybe', 'declined'] as const).map((filter) => (
                 <button
@@ -1508,6 +1581,11 @@ export default function ManageEventPage() {
               </Button>
             </div>
             <p className="text-xs text-muted mb-4">{dict.space.shareNote}</p>
+            {copyNote && (
+              <p className="text-xs font-semibold text-foreground mb-3" role="status">
+                {copied ? dict.space.copied : copyNote}
+              </p>
+            )}
 
             <div className="flex flex-wrap gap-2 mb-3">
               <Button variant="primary" size="sm" onClick={copyInviteLink}>
@@ -1675,16 +1753,17 @@ export default function ManageEventPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {/* Make Co-host Button */}
+                    {g.status === 'going' && (
                     <button
                       type="button"
                       onClick={() => handlePromoteContactToCohost(g)}
-                      className="px-3 py-1.5 rounded-xl border border-primary/30 text-primary text-xs font-semibold hover:bg-primary/10 transition-colors flex items-center gap-1"
-                      title="Make this contact a co-host"
+                      className="min-h-[44px] px-3 py-1.5 rounded-xl border border-primary/30 text-primary text-xs font-semibold hover:bg-primary/10 transition-colors flex items-center gap-1"
+                      title={dict.space.cohostPromoteBtn}
                     >
                       <Users className="w-3 h-3" />
-                      <span>Co-host</span>
+                      <span>{dict.space.cohostPromoteBtn}</span>
                     </button>
+                    )}
                     {phone && (
                       <a
                         href={`https://wa.me/${phone}?text=${waText}`}
@@ -1710,7 +1789,7 @@ export default function ManageEventPage() {
               );
             })}
             {guests.length === 0 && (
-              <p className="text-xs text-muted py-4 text-center">{dict.dashboard.noEvents}</p>
+              <p className="text-xs text-muted py-4 text-center">{dict.space.noInvitesSent}</p>
             )}
           </div>
         </div>
@@ -2026,9 +2105,7 @@ export default function ManageEventPage() {
                 </form>
               </Card>
 
-              {/* In-app Uploaded Photos (Drive-first by default) */}
-              {process.env.NEXT_PUBLIC_ENABLE_DIRECT_STORAGE === 'true' ? (
-                <Card>
+              <Card>
                   <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
                     <ImagePlus className="w-4 h-4 text-primary" />
                     {dict.space.photosTitle}
@@ -2039,7 +2116,7 @@ export default function ManageEventPage() {
                       type="file"
                       accept="image/*"
                       onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-                      className="w-full text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                      className="w-full text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#151515]"
                       required
                     />
                     <div className="flex items-center gap-2">
@@ -2061,20 +2138,6 @@ export default function ManageEventPage() {
                     </Button>
                   </form>
                 </Card>
-              ) : (
-                <Card className="p-4 border-dashed">
-                  <p className="text-xs text-muted leading-relaxed">
-                    📸 <strong>Google Drive Album</strong> keeps your event photos free &amp; unlimited. Need direct in-app cloud photo hosting?{' '}
-                    <a
-                      href="mailto:support@inviteo.app?subject=Direct%20Photo%20Hosting%20Request"
-                      className="text-primary font-semibold hover:underline"
-                    >
-                      Reach out to us
-                    </a>
-                    .
-                  </p>
-                </Card>
-              )}
 
               {photos.length === 0 ? (
                 <p className="text-xs text-muted py-4 text-center">{dict.space.noPhotos}</p>
@@ -2215,8 +2278,14 @@ export default function ManageEventPage() {
           {/* Queued Reminders & Local Delivery Worker */}
           <div className="space-y-3">
             <h3 className="text-xs font-semibold text-muted uppercase tracking-wider">
-              Reminder Dispatch Queue (Deterministic Local Worker)
+              Reminder queue
             </h3>
+            {reminderNote && (
+              <p className="text-sm text-foreground" role="status">{reminderNote}</p>
+            )}
+            {reminderError && (
+              <p className="text-sm text-[#B91C1C]" role="alert">{reminderError}</p>
+            )}
             {reminders.map((r) => (
               <Card key={r.id} className="p-4 flex items-center justify-between gap-4">
                 <div>
@@ -2237,9 +2306,11 @@ export default function ManageEventPage() {
                     <Button
                       variant="primary"
                       size="sm"
+                      className="shrink-0 whitespace-nowrap"
+                      aria-label="Send this reminder now"
                       onClick={() => handleExecuteReminderWorker(r.id)}
                     >
-                      Execute Delivery Worker
+                      Send now
                     </Button>
                   )}
                   <button

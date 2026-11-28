@@ -39,7 +39,7 @@ const SAMPLE_PRESETS: SamplePreset[] = [
     label: '🌅 Rooftop Supper',
     themeId: 'rooftop-sunset',
     fontId: 'editorial',
-    effectId: 'aurora',
+    effectId: 'gingham',
     coverPath: '/assets/covers/festival.svg',
     hostName: 'Arjun',
     title: 'Saturday Rooftop Supper & Acoustic Night',
@@ -58,7 +58,7 @@ const SAMPLE_PRESETS: SamplePreset[] = [
     label: '🪩 Midnight House Party',
     themeId: 'midnight-disco',
     fontId: 'modern',
-    effectId: 'starfield',
+    effectId: 'stripes',
     coverPath: '/assets/covers/house-party.svg',
     hostName: 'Riya & Dev',
     title: 'Midnight Neon Vinyl & House Party',
@@ -77,7 +77,7 @@ const SAMPLE_PRESETS: SamplePreset[] = [
     label: '💍 Sangeet & Wedding',
     themeId: 'wedding',
     fontId: 'serif-luxe',
-    effectId: 'shimmer',
+    effectId: 'confetti',
     coverPath: '/assets/covers/wedding.svg',
     hostName: 'Meera & Kabir',
     title: 'Meera & Kabir — Sangeet Evening',
@@ -151,6 +151,7 @@ export default function SampleInvitationPage() {
       setDescription(presetMatch.description);
       return;
     }
+    setPresetId('');
     const matched = getThemeById(requestedTheme);
     setThemeId(matched.id);
     setFontId(matched.defaultFont);

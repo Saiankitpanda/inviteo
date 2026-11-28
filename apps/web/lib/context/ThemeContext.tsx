@@ -31,6 +31,7 @@ export const AppThemeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     if (savedLocale && (savedLocale === 'en' || savedLocale === 'hi')) {
       setLocaleState(savedLocale);
+      document.documentElement.lang = savedLocale;
     }
     if (savedTheme && ['emerald', 'sapphire', 'amethyst', 'ruby'].includes(savedTheme)) {
       setThemeState(savedTheme);
@@ -63,6 +64,7 @@ export const AppThemeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const setLocale = (l: Locale) => {
     setLocaleState(l);
     localStorage.setItem('inviteo_locale', l);
+    document.documentElement.lang = l;
   };
 
   const setTheme = (t: Theme) => {

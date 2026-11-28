@@ -24,6 +24,7 @@ function LoginInner() {
     signUpWithEmail,
     signInWithEmail,
     signInWithPhone,
+    signInWithVerifiedPhone,
   } = useAuth();
   const { dict } = useAppTheme();
   const router = useRouter();
@@ -39,6 +40,7 @@ function LoginInner() {
 
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
+  const [otpHint, setOtpHint] = useState<string | null>(null);
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -264,6 +266,7 @@ function LoginInner() {
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Could not send OTP');
+      setOtpHint(typeof data.message === 'string' ? data.message : null);
       setStep('otp');
     } catch (err: any) {
       setError(err.message || 'Could not send OTP');
@@ -288,8 +291,12 @@ function LoginInner() {
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Incorrect OTP');
-      await signInWithPhone(phone);
-      router.push('/app');
+      if (typeof data.customToken === 'string' && data.customToken) {
+        await signInWithVerifiedPhone(data.customToken);
+      } else {
+        await signInWithPhone(phone);
+      }
+      router.push(resolveReturnTo());
     } catch (err: any) {
       setError(err.message || 'Verification failed');
     } finally {
@@ -382,14 +389,14 @@ function LoginInner() {
             Tap once — Google verifies you, we create your profile, then you enter the app.
           </p>
           <p className="text-[11px] text-muted leading-relaxed">
-            Use{' '}
+            Sign-in asks only for your Google name and email. On the published site, open{' '}
             <a
               href="https://inviteo-gules.vercel.app/login"
               className="text-primary underline-offset-2 hover:underline"
             >
               inviteo-gules.vercel.app/login
             </a>
-            . Sign-in asks only for your Google name and email.{' '}
+            .{' '}
             <Link href="/legal/privacy" className="text-primary underline-offset-2 hover:underline">
               Privacy
             </Link>
@@ -412,7 +419,7 @@ function LoginInner() {
                 size="sm"
                 onClick={async () => {
                   await signInAsDemoUser(true);
-                  router.push('/app');
+                  router.push(resolveReturnTo());
                 }}
               >
                 <UserCheck className="w-3.5 h-3.5" />
@@ -423,7 +430,7 @@ function LoginInner() {
                 size="sm"
                 onClick={async () => {
                   await signInAsDemoUser(false);
-                  router.push('/app');
+                  router.push(resolveReturnTo());
                 }}
               >
                 Guest Demo
@@ -487,6 +494,11 @@ function LoginInner() {
             </form>
 
             <div className="mt-6 space-y-3">
+              {error && (
+                <p role="alert" className="p-3 rounded-xl bg-declined/10 text-declined text-xs border border-declined/20 text-left">
+                  {error}
+                </p>
+              )}
               {step === 'phone' ? (
                 <form onSubmit={handleSendOtp} className="space-y-3 text-left">
                   <Input
@@ -505,6 +517,11 @@ function LoginInner() {
                 </form>
               ) : (
                 <form onSubmit={handleVerifyOtp} className="space-y-3 text-left">
+                  {otpHint && (
+                    <p role="status" className="text-xs text-foreground text-left">
+                      {otpHint}
+                    </p>
+                  )}
                   <Input
                     label="SMS Verification Code"
                     inputMode="numeric"

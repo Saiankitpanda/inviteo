@@ -35,9 +35,7 @@ export function FontPicker({
         {previewTitle?.trim() || 'Pasta night at my place!'}
       </p>
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-thin">
-        {FONT_OPTIONS.filter((f) =>
-          ['classic', 'serif-luxe', 'fancy', 'mono-studio', 'editorial', 'elegant', 'playful'].includes(f.id)
-        ).map((font) => {
+        {FONT_OPTIONS.map((font) => {
           const selected = font.id === value;
           return (
             <button
@@ -45,18 +43,15 @@ export function FontPicker({
               type="button"
               onClick={() => onChange(font.id)}
               aria-pressed={selected}
-              className={`shrink-0 min-h-[44px] px-3.5 rounded-full border text-sm transition-all ${
+              aria-label={font.label}
+              className={`shrink-0 min-h-[44px] px-3.5 rounded-full border text-lg transition-all ${
                 selected
                   ? 'bg-foreground text-background border-foreground shadow-sm'
                   : 'bg-black/5 dark:bg-white/5 border-border text-foreground hover:border-primary/50'
               }`}
-              style={{
-                fontFamily: font.displayFont,
-                textTransform: font.id === 'elegant' ? 'uppercase' : undefined,
-                letterSpacing: font.id === 'elegant' ? '0.06em' : undefined,
-              }}
+              style={{ fontFamily: font.displayFont }}
             >
-              {font.label}
+              {font.sample}
             </button>
           );
         })}

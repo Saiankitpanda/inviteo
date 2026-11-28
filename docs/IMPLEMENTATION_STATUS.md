@@ -108,7 +108,11 @@
 - The other 10 theme records stay in the engine. Every theme colour now comes from the Experimental Pop palette.
 - Reduced motion keeps the arc still and moves it with the arrows. Narrow screens use a smaller ring and hide the back cards.
 - The ring parks under the top bar when the page scrolls, so the invitations no longer cover the logo or Sign Out. The studio bands run the full width of the page.
-- Filters are All, Meal, Cultural, Nightlife, Outdoor, Minimal and Night-in. Sleepover and game night are night-in. Supper and brunch are meals.
+- Filters are All, Celebration, Meal, Cultural, Nightlife, Outdoor, Minimal and Night-in. Celebration holds Birthday Party, Welcome Home Party and Christmas Party, and those three also appear in All. Sleepover and game night are night-in. Supper and brunch are meals.
+- Create keeps the tilted guest card, with its cover and hue. The small 3D card above it is gone. A predefined theme is optional to change. Font samples all read "event".
+- Create an event opens as Quick invite or Full setup. Acid lime is the primary accent (selected controls, progress, Done, Publish). Electric pink stays secondary (links, errors, and a theme's own RSVP colour).
+- The live card opens as the Sleepover cover with the Poster heading. Date, venue and description stay in Nunito. Description is on both Quick and Full.
+- Theme is Custom or Predefined. Custom opens with pastel accent colours, a palette and a hex field, then Gradient or Solid, the heading font, background effect and a photo. Predefined locks those to the chosen theme. The card does not print the theme name. Effects on the cover are Stars, Glow, Gingham, Stripes, paper confetti, hearts and balloons.
 
 ## One-time Google OAuth + Manage + faster redirects — 2026-11-27
 - Shared `lib/googleOAuth.ts`: Drive+Calendar scopes once; session token cache; no forced `consent`/`select_account` on every generate.
@@ -116,6 +120,21 @@
 - Invite page shows **Manage** for hosts/co-hosts (`canManage` from auth); opens `/app/events/[id]?edit=1` with edit form open.
 - Manage page loads event first (then extras) for lower-RAM devices.
 - OAuth branding / hide personal email: see `docs/GOOGLE_OAUTH_TRUST.md` (Cloud Console consent screen).
+
+## End-to-end fix pass — 2026-11-28
+- Demo sessions survive reload. Firebase `onAuthStateChanged(null)` no longer clears a local emulator session.
+- Demo login returns to `?next=` (the invitation), not always `/app`.
+- `verifyCaller` fails closed: emulator demo tokens require a known uid (`demo-host-1`, `demo-guest-1`, or `phone_` + digits). A missing token is not a host. Event lists and creates use the caller uid only. Notifications require the caller. Admin is the verified Firebase email `saiankitpanda21@gmail.com`, plus any addresses in `INVITEO_ADMIN_EMAILS`. Demo mode is not an admin grant.
+- Reminder “Send now” uses `POST { action: "deliver_now", jobId }` and shows success or the error.
+- Local drafts appear on My Events (All and Drafts). The invite hero refreshes its attending count and names Going or Maybe. New events store the theme name instead of the Birthday default.
+- Publish lists the missing essentials. Hindi covers the dashboard, settings, and dock, and `<html lang>` follows the locale. Appearance is one control. The dock follows light/dark, keeps 44px targets, and no longer clips Calendar. Sponsored placeholders stay hidden until an ad client exists. Pending guests are not offered co-host. Support asks for a name. Reports can be filed again.
+
+## Remaining host, guest, and account flows — 2026-11-28
+- Poll votes use `POST { action: "vote", optionIds }` and return the updated poll.
+- The host photo album upload is on the event space. Guest search filters the guest table. Archived and cancelled events use their own badges, and Cancel event sets `cancelled` on the public invite.
+- A hidden address stays hidden after Not Going. The entry QR shows for Going. The attending line uses total headcount, including plus-ones.
+- Phone OTP shows the server message beside the form. On the local emulator, with no SMS provider, the code is `123456`. A correct code signs the phone in with a Firebase custom token, so later API calls use a real ID token. Production SMS still needs `MSG91_AUTH_KEY` and `MSG91_TEMPLATE_ID`.
+- Online events can Generate Google Meet from the signed-in Google account. The sample page selects the requested theme. The invite text-size row wraps, and the calendar link sits under its card.
 
 ## Google Search Console verification token — 2026-11-28
 - Production HTML now always emits the full Search Console token `ZNm_nHBZSkquCi20E9iP8qFZELDGvSKCDo1cdd7oLJU`.

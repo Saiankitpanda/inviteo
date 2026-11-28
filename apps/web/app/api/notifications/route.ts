@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase/admin';
+import { unauthorizedResponse, verifyCaller } from '@/lib/server/auth';
 
 // Lightweight host activity feed: recent guest responses, photos, announcements
 // and reminders across the host's events. No paid services involved.
 export async function GET(req: NextRequest) {
   try {
-    const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId') || 'demo-host-1';
+    const caller = await verifyCaller(req);
+    if (!caller) return unauthorizedResponse();
+    const userId = caller.uid;
 
     const eventsSnap = await adminDb
       .collection('events')

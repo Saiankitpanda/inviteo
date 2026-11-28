@@ -65,6 +65,9 @@ export default function ReportAbusePage() {
             <p className="text-xs text-muted">
               Reference ID: <code className="font-mono text-foreground">{ticketId}</code>
             </p>
+            <Button variant="secondary" size="sm" onClick={() => setTicketId(null)}>
+              Submit another report
+            </Button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">

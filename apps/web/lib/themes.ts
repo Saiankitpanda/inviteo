@@ -1,13 +1,15 @@
 export type BackgroundEffectId =
   | 'none'
+  | 'orbs'
+  | 'confetti'
+  | 'hearts'
+  | 'balloons'
+  | 'gingham'
+  | 'stripes'
   | 'aurora'
   | 'grain'
   | 'starfield'
-  | 'orbs'
-  | 'shimmer'
-  | 'confetti'
-  | 'hearts'
-  | 'balloons';
+  | 'shimmer';
 
 export type ButtonStyleId = 'pill' | 'rounded' | 'sharp' | 'glass';
 
@@ -20,7 +22,9 @@ export type FontOptionId =
   | 'clean-sans'
   | 'classic'
   | 'fancy'
-  | 'elegant';
+  | 'elegant'
+  | 'spray'
+  | 'doodle';
 
 export interface FontOption {
   id: FontOptionId;
@@ -62,79 +66,92 @@ export interface InviteThemeConfig {
 export const FONT_OPTIONS: FontOption[] = [
   {
     id: 'classic',
-    label: 'Classic',
-    displayFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
-    bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
-    sample: 'Pasta night!',
-  },
-  {
-    id: 'serif-luxe',
-    label: 'Eclectic',
-    displayFont: '"Fraunces", Georgia, "Noto Sans Devanagari", serif',
-    bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
-    sample: 'Mehndi & Gala',
+    label: 'Handwritten',
+    displayFont: '"Caveat", "Comic Sans MS", cursive',
+    bodyFont: '"Caveat", "Comic Sans MS", cursive',
+    sample: 'event',
   },
   {
     id: 'fancy',
-    label: 'Fancy',
-    displayFont: '"Playfair Display", "Fraunces", Georgia, cursive',
-    bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
-    sample: 'dinna party',
-  },
-  {
-    id: 'mono-studio',
-    label: 'Digital',
-    displayFont: '"JetBrains Mono", ui-monospace, monospace',
-    bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
-    sample: 'LAUNCH // 2026',
-  },
-  {
-    id: 'editorial',
-    label: 'Literary',
-    displayFont: '"Playfair Display", Georgia, "Noto Sans Devanagari", serif',
-    bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
-    sample: 'Soirée & Supper',
-  },
-  {
-    id: 'elegant',
-    label: 'Elegant',
-    displayFont: '"Space Grotesk", "Inter", system-ui, sans-serif',
-    bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
-    sample: 'EVENING SOIRÉE',
+    label: 'Script',
+    displayFont: '"Pacifico", "Segoe Script", cursive',
+    bodyFont: '"Nunito", system-ui, sans-serif',
+    sample: 'event',
   },
   {
     id: 'playful',
-    label: 'Simple',
-    displayFont: '"Plus Jakarta Sans", system-ui, "Noto Sans Devanagari", sans-serif',
-    bodyFont: '"Plus Jakarta Sans", system-ui, "Noto Sans Devanagari", sans-serif',
-    sample: 'House Party!',
+    label: 'Bubbly',
+    displayFont: '"Fredoka", "Nunito", system-ui, sans-serif',
+    bodyFont: '"Fredoka", "Nunito", system-ui, sans-serif',
+    sample: 'event',
+  },
+  {
+    id: 'elegant',
+    label: 'Marker',
+    displayFont: '"Permanent Marker", "Comic Sans MS", cursive',
+    bodyFont: '"Nunito", system-ui, sans-serif',
+    sample: 'event',
+  },
+  {
+    id: 'editorial',
+    label: 'Poster',
+    displayFont: '"Abril Fatface", Georgia, serif',
+    bodyFont: '"Nunito", system-ui, sans-serif',
+    sample: 'event',
   },
   {
     id: 'modern',
-    label: 'Modern',
-    displayFont: '"Space Grotesk", "Inter", "Noto Sans Devanagari", sans-serif',
-    bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
-    sample: 'Rooftop Sessions',
+    label: 'Block',
+    displayFont: '"Lilita One", "Arial Black", system-ui, sans-serif',
+    bodyFont: '"Nunito", system-ui, sans-serif',
+    sample: 'event',
+  },
+  {
+    id: 'spray',
+    label: 'Spray',
+    displayFont: '"Bungee", "Arial Black", system-ui, sans-serif',
+    bodyFont: '"Nunito", system-ui, sans-serif',
+    sample: 'event',
+  },
+  {
+    id: 'doodle',
+    label: 'Doodle',
+    displayFont: '"Gochi Hand", "Comic Sans MS", cursive',
+    bodyFont: '"Gochi Hand", "Comic Sans MS", cursive',
+    sample: 'event',
+  },
+  {
+    id: 'serif-luxe',
+    label: 'Story',
+    displayFont: '"Fraunces", Georgia, serif',
+    bodyFont: '"Nunito", system-ui, sans-serif',
+    sample: 'event',
+  },
+  {
+    id: 'mono-studio',
+    label: 'Mono',
+    displayFont: '"JetBrains Mono", ui-monospace, monospace',
+    bodyFont: '"Nunito", system-ui, sans-serif',
+    sample: 'event',
   },
   {
     id: 'clean-sans',
-    label: 'Clean',
-    displayFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
-    bodyFont: '"Inter", system-ui, "Noto Sans Devanagari", sans-serif',
-    sample: 'Sunday Brunch',
+    label: 'Round',
+    displayFont: '"Nunito", system-ui, sans-serif',
+    bodyFont: '"Nunito", system-ui, sans-serif',
+    sample: 'event',
   },
 ];
 
 export const BACKGROUND_EFFECTS: BackgroundEffectOption[] = [
   { id: 'none', label: 'None', description: 'Clean surface', emoji: '🚫', category: 'classic' },
-  { id: 'aurora', label: 'Aurora', description: 'Drifting glow', emoji: '🌌', category: 'trending' },
-  { id: 'orbs', label: 'Orbs', description: 'Floating lights', emoji: '🫧', category: 'fun' },
-  { id: 'starfield', label: 'Stars', description: 'Twinkling night', emoji: '✨', category: 'classic' },
-  { id: 'shimmer', label: 'Shimmer', description: 'Silk light sweep', emoji: '💫', category: 'trending' },
-  { id: 'grain', label: 'Grain', description: 'Film texture', emoji: '🎞️', category: 'classic' },
-  { id: 'confetti', label: 'Confetti', description: 'Falling celebration', emoji: '🎊', category: 'trending' },
-  { id: 'hearts', label: 'Hearts', description: 'Floating hearts', emoji: '💕', category: 'seasonal' },
-  { id: 'balloons', label: 'Balloons', description: 'Rising balloons', emoji: '🎈', category: 'fun' },
+  { id: 'starfield', label: 'Stars', description: 'Sparkle circles', emoji: '✦', category: 'classic' },
+  { id: 'orbs', label: 'Glow', description: 'Soft light wash', emoji: '🌕', category: 'fun' },
+  { id: 'gingham', label: 'Gingham', description: 'White checks', emoji: '▦', category: 'classic' },
+  { id: 'stripes', label: 'Stripes', description: 'White bands', emoji: '▤', category: 'classic' },
+  { id: 'confetti', label: 'Confetti', description: 'Falling paper', emoji: '🎊', category: 'trending' },
+  { id: 'hearts', label: 'Hearts', description: 'Drifting hearts', emoji: '💕', category: 'seasonal' },
+  { id: 'balloons', label: 'Balloons', description: 'Drifting balloons', emoji: '🎈', category: 'fun' },
 ];
 
 export const INVITE_THEMES: InviteThemeConfig[] = [
@@ -145,7 +162,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/birthday.svg',
     defaultFont: 'playful',
-    defaultEffect: 'aurora',
+    defaultEffect: 'none',
     buttonStyle: 'pill',
     colors: {
       canvas: '#f5f2ea',
@@ -165,7 +182,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/wedding.svg',
     defaultFont: 'serif-luxe',
-    defaultEffect: 'shimmer',
+    defaultEffect: 'none',
     buttonStyle: 'rounded',
     colors: {
       canvas: '#f5f2ea',
@@ -185,7 +202,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/dinner.svg',
     defaultFont: 'editorial',
-    defaultEffect: 'grain',
+    defaultEffect: 'none',
     buttonStyle: 'rounded',
     colors: {
       canvas: '#f5f2ea',
@@ -245,7 +262,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/festival.svg',
     defaultFont: 'serif-luxe',
-    defaultEffect: 'shimmer',
+    defaultEffect: 'none',
     buttonStyle: 'pill',
     colors: {
       canvas: '#f5f2ea',
@@ -265,7 +282,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/graduation.svg',
     defaultFont: 'editorial',
-    defaultEffect: 'shimmer',
+    defaultEffect: 'none',
     buttonStyle: 'rounded',
     colors: {
       canvas: '#f5f2ea',
@@ -285,7 +302,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/trip.svg',
     defaultFont: 'modern',
-    defaultEffect: 'aurora',
+    defaultEffect: 'none',
     buttonStyle: 'pill',
     colors: {
       canvas: '#f5f2ea',
@@ -305,7 +322,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: true,
     coverPath: '/assets/covers/house-party.svg',
     defaultFont: 'modern',
-    defaultEffect: 'starfield',
+    defaultEffect: 'none',
     buttonStyle: 'glass',
     colors: {
       canvas: '#151515',
@@ -325,7 +342,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/dinner.svg',
     defaultFont: 'editorial',
-    defaultEffect: 'grain',
+    defaultEffect: 'none',
     buttonStyle: 'rounded',
     colors: {
       canvas: '#f5f2ea',
@@ -345,7 +362,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: true,
     coverPath: '/assets/covers/festival.svg',
     defaultFont: 'modern',
-    defaultEffect: 'aurora',
+    defaultEffect: 'none',
     buttonStyle: 'pill',
     colors: {
       canvas: '#151515',
@@ -365,7 +382,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/meetup.svg',
     defaultFont: 'mono-studio',
-    defaultEffect: 'grain',
+    defaultEffect: 'none',
     buttonStyle: 'sharp',
     colors: {
       canvas: '#f5f2ea',
@@ -425,7 +442,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: true,
     coverPath: '/assets/covers/festival.svg',
     defaultFont: 'serif-luxe',
-    defaultEffect: 'starfield',
+    defaultEffect: 'none',
     buttonStyle: 'pill',
     colors: {
       canvas: '#151515',
@@ -445,7 +462,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: true,
     coverPath: '/assets/covers/dinner.svg',
     defaultFont: 'editorial',
-    defaultEffect: 'aurora',
+    defaultEffect: 'none',
     buttonStyle: 'glass',
     colors: {
       canvas: '#151515',
@@ -465,7 +482,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/birthday.svg',
     defaultFont: 'playful',
-    defaultEffect: 'grain',
+    defaultEffect: 'none',
     buttonStyle: 'sharp',
     colors: {
       canvas: '#f5f2ea',
@@ -485,7 +502,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: true,
     coverPath: '/assets/covers/wedding.svg',
     defaultFont: 'serif-luxe',
-    defaultEffect: 'shimmer',
+    defaultEffect: 'none',
     buttonStyle: 'rounded',
     colors: {
       canvas: '#151515',
@@ -538,6 +555,66 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
       badgeBg: '#d7ff00',
     },
   },
+  {
+    id: 'birthday-party',
+    name: 'Birthday Party',
+    category: 'celebration',
+    isDark: false,
+    coverPath: '/assets/covers/birthday.svg',
+    defaultFont: 'playful',
+    defaultEffect: 'balloons',
+    buttonStyle: 'pill',
+    colors: {
+      canvas: '#f5f2ea',
+      surface: '#ffffff',
+      text: '#151515',
+      muted: '#6e6e6e',
+      primary: '#ff3d9a',
+      onPrimary: '#151515',
+      border: '#151515',
+      badgeBg: '#d7ff00',
+    },
+  },
+  {
+    id: 'welcome-home',
+    name: 'Welcome Home Party',
+    category: 'celebration',
+    isDark: false,
+    coverPath: '/assets/covers/house-party.svg',
+    defaultFont: 'clean-sans',
+    defaultEffect: 'none',
+    buttonStyle: 'rounded',
+    colors: {
+      canvas: '#f5f2ea',
+      surface: '#ffffff',
+      text: '#151515',
+      muted: '#6e6e6e',
+      primary: '#d7ff00',
+      onPrimary: '#151515',
+      border: '#151515',
+      badgeBg: '#d7ff00',
+    },
+  },
+  {
+    id: 'christmas-party',
+    name: 'Christmas Party',
+    category: 'celebration',
+    isDark: true,
+    coverPath: '/assets/covers/festival.svg',
+    defaultFont: 'modern',
+    defaultEffect: 'none',
+    buttonStyle: 'pill',
+    colors: {
+      canvas: '#151515',
+      surface: '#221f1c',
+      text: '#ffffff',
+      muted: '#878787',
+      primary: '#d7ff00',
+      onPrimary: '#151515',
+      border: '#ffffff',
+      badgeBg: '#ff3d9a',
+    },
+  },
 ];
 
 /** Occasion themes shown in the Theme Studio orbit. Other records stay in the engine. */
@@ -552,9 +629,35 @@ export const STUDIO_THEME_IDS = [
   'meetup',
   'graduation',
   'studio-loft',
+  'birthday-party',
+  'welcome-home',
+  'christmas-party',
 ] as const;
 
+/** Blank look used until the host picks a predefined theme. */
+export const PLAIN_INVITE: InviteThemeConfig = {
+  id: 'plain',
+  name: 'Your invite',
+  category: 'minimal',
+  isDark: false,
+  coverPath: '',
+  defaultFont: 'playful',
+  defaultEffect: 'none',
+  buttonStyle: 'rounded',
+  colors: {
+    canvas: '#f5f2ea',
+    surface: '#ffffff',
+    text: '#151515',
+    muted: '#6e6e6e',
+    primary: '#151515',
+    onPrimary: '#f5f2ea',
+    border: '#e4e0d6',
+    badgeBg: '#f5f2ea',
+  },
+};
+
 export function getThemeById(themeId?: string | null): InviteThemeConfig {
+  if (themeId === '' || themeId === 'plain') return PLAIN_INVITE;
   return INVITE_THEMES.find((t) => t.id === themeId) || INVITE_THEMES[0];
 }
 
