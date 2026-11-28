@@ -9,6 +9,7 @@ import {
   FontOptionId,
 } from '@/lib/themes';
 import { STICKERS } from '@/lib/emoji';
+import { EmojiWallpaper } from '@/components/EmojiWallpaper';
 import styles from './InviteCardRenderer.module.css';
 
 export interface InvitePreviewData {
@@ -218,6 +219,9 @@ export function InviteCardRenderer({
             }}
           />
         )}
+        {data.emojiDecorations && data.emojiDecorations.length > 0 && (
+          <EmojiWallpaper emojis={data.emojiDecorations} variant="cover" />
+        )}
         <div
           className="absolute inset-0"
           style={{
@@ -228,6 +232,11 @@ export function InviteCardRenderer({
         />
         <CoverEffect effect={effect} primary={primary} />
       </div>
+
+      {/* Apple-Style Scattered Emoji Backdrop behind card content */}
+      {data.emojiDecorations && data.emojiDecorations.length > 0 && (
+        <EmojiWallpaper emojis={data.emojiDecorations} variant="backdrop" />
+      )}
 
       {/* Decorative Sticker & Emojis — floated 30px above the cover */}
       {(sticker || (data.emojiDecorations && data.emojiDecorations.length > 0)) && (

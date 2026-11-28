@@ -1098,6 +1098,27 @@ export default function NewEventPage() {
                               <button key={emoji} type="button" aria-pressed={emojiDecorations.includes(emoji)} onClick={() => toggleEmoji(emoji)} className={`text-xl w-10 h-10 rounded-lg ${emojiDecorations.includes(emoji) ? 'bg-[#D7FF00] text-[#151515]' : 'bg-[#221f1c]'}`}>{emoji}</button>
                             ))}
                           </div>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              placeholder="Type or paste any custom emoji (e.g. 🎧)"
+                              aria-label="Custom emoji"
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  const val = e.currentTarget.value.trim();
+                                  if (val) {
+                                    toggleEmoji(val);
+                                    e.currentTarget.value = '';
+                                  }
+                                }
+                              }}
+                              className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#3a3a3a] bg-[#151515] text-sm text-white placeholder:text-[#777777]"
+                            />
+                            <span className="text-[11px] text-[#777777] shrink-0">
+                              {emojiDecorations.length}/{MAX_EMOJI_DECORATIONS} · Press Enter
+                            </span>
+                          </div>
                           <div className="flex flex-wrap gap-2">
                             {STICKERS.map((sticker) => (
                               <button key={sticker.id} type="button" aria-pressed={stickerId === sticker.id} onClick={() => setStickerId(stickerId === sticker.id ? '' : sticker.id)} className={`rounded-xl border p-1 ${stickerId === sticker.id ? 'border-[#D7FF00]' : 'border-[#3a3a3a]'}`}>

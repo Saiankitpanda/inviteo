@@ -4,6 +4,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { EmojiWallpaper } from '@/components/EmojiWallpaper';
 import styles from './EventPreview3D.module.css';
 
 interface EventPreview3DProps {
@@ -26,6 +27,8 @@ interface EventPreview3DProps {
   /** Optional click handler when used as an interactive selector (e.g. /sample). */
   onSelect?: () => void;
   selected?: boolean;
+  /** Optional scattered emojis for Apple-style 3D card background. */
+  emojis?: string[];
 }
 
 export function EventPreview3D({
@@ -44,6 +47,7 @@ export function EventPreview3D({
   badgeBottom,
   onSelect,
   selected,
+  emojis,
 }: EventPreview3DProps) {
   const isFeature = featureStep !== undefined;
   const inkText = textColor.replace(/\s/g, '').toLowerCase() === '#151515';
@@ -102,6 +106,7 @@ export function EventPreview3D({
             <img src={coverImage} alt="" />
           </div>
         )}
+        {emojis && emojis.length > 0 && <EmojiWallpaper emojis={emojis} variant="card3d" />}
         <div className={styles.previewDate} aria-hidden="true">
           <span className={styles.month}>{cornerTop}</span>
           <span className={styles.day}>{cornerBottom}</span>

@@ -127,9 +127,17 @@ export default function SampleInvitationPage() {
   const [guestName, setGuestName] = useState('Riya');
   const [showFullInline, setShowFullInline] = useState(false);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [selectedEmojis, setSelectedEmojis] = useState<string[]>(SAMPLE_PRESETS[0].emojis);
+  const [customEmojiInput, setCustomEmojiInput] = useState('');
 
   const activePreset = SAMPLE_PRESETS.find((p) => p.id === presetId) || SAMPLE_PRESETS[0];
   const activeTheme = getThemeById(themeId);
+
+  const toggleSampleEmoji = (emoji: string) => {
+    setSelectedEmojis((prev) =>
+      prev.includes(emoji) ? prev.filter((e) => e !== emoji) : [...prev.slice(-5), emoji]
+    );
+  };
 
   const handleSampleRsvpConfirm = async (choice: RsvpChoice) => {
     setConfirmedChoice(choice);
@@ -168,6 +176,7 @@ export default function SampleInvitationPage() {
     setHostName(p.hostName);
     setTitle(p.title);
     setDescription(p.description);
+    setSelectedEmojis(p.emojis);
     document.getElementById('live-invite-preview')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
@@ -222,6 +231,7 @@ export default function SampleInvitationPage() {
                 href={`#sample-rsvp`}
                 onSelect={() => selectPreset(p)}
                 selected={isSelected}
+                emojis={p.emojis}
                 actionLabel={isSelected ? 'Selected ✓' : 'Preview & RSVP'}
               />
             );
@@ -268,6 +278,58 @@ export default function SampleInvitationPage() {
             </div>
           </div>
 
+          {/* Apple-Style Emoji Background Picker */}
+          <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl border border-border bg-surface/60">
+            <span className="text-[11px] font-semibold text-muted uppercase tracking-wider mr-1">
+              Emoji Wallpaper:
+            </span>
+            {['🎧', '🎀', '🐚', '🧋', '🫧', '🫐', '🧊', '🤍', '🥂', '✨', '🎉', '🪔'].map((em) => {
+              const active = selectedEmojis.includes(em);
+              return (
+                <button
+                  key={em}
+                  type="button"
+                  onClick={() => toggleSampleEmoji(em)}
+                  aria-pressed={active}
+                  className={`w-8 h-8 rounded-full text-base flex items-center justify-center border transition-transform ${
+                    active
+                      ? 'border-primary bg-primary/15 scale-110'
+                      : 'border-border/60 bg-canvas hover:scale-105'
+                  }`}
+                >
+                  {em}
+                </button>
+              );
+            })}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const val = customEmojiInput.trim();
+                if (!val) return;
+                if (!selectedEmojis.includes(val)) {
+                  setSelectedEmojis((prev) => [...prev.slice(-5), val]);
+                }
+                setCustomEmojiInput('');
+              }}
+              className="inline-flex items-center gap-1 ml-auto"
+            >
+              <input
+                type="text"
+                value={customEmojiInput}
+                onChange={(e) => setCustomEmojiInput(e.target.value)}
+                placeholder="Add emoji..."
+                aria-label="Add custom emoji"
+                className="w-24 h-8 px-2.5 rounded-full border border-border bg-canvas text-xs text-foreground"
+              />
+              <button
+                type="submit"
+                className="h-8 px-3 rounded-full bg-primary text-white text-xs font-semibold"
+              >
+                Add
+              </button>
+            </form>
+          </div>
+
           <div className={showFullInline ? 'space-y-6' : 'grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch'}>
             <div
               role="button"
@@ -300,7 +362,7 @@ export default function SampleInvitationPage() {
                     foodSituation: activePreset.foodSituation,
                     parkingInfo: activePreset.parkingInfo,
                     accommodationInfo: activePreset.accommodationInfo,
-                    emojiDecorations: activePreset.emojis,
+                    emojiDecorations: selectedEmojis,
                     hostName,
                     compact: !showFullInline,
                   }}
@@ -391,7 +453,7 @@ export default function SampleInvitationPage() {
                 foodSituation: activePreset.foodSituation,
                 parkingInfo: activePreset.parkingInfo,
                 accommodationInfo: activePreset.accommodationInfo,
-                emojiDecorations: activePreset.emojis,
+                emojiDecorations: selectedEmojis,
                 hostName,
               }}
             >
