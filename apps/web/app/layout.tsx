@@ -6,8 +6,9 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { GlassDock } from '@/components/navigation/GlassDock';
 import { Analytics } from '@vercel/analytics/next';
+import { resolveGoogleSiteVerification } from '@/lib/googleSiteVerification';
 
-const googleSiteVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
+const googleSiteVerification = resolveGoogleSiteVerification();
 
 export const metadata: Metadata = {
   title: 'inviteo — Bring people together.',
@@ -40,9 +41,7 @@ export const metadata: Metadata = {
       follow: true,
     },
   },
-  ...(googleSiteVerification
-    ? { verification: { google: googleSiteVerification } }
-    : {}),
+  verification: { google: googleSiteVerification },
 };
 
 export default function RootLayout({
