@@ -5,7 +5,7 @@ import { normalizeExternalUrl, getSpotifyEmbedUrl } from '@/lib/url';
 import { isValidSpotifyUrl } from '@/lib/spotifyPlaylists';
 import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
 import { isLocalStoreEnabled, localGetInvitation, localUpdateEvent } from '@/lib/server/localEventStore';
-import { verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
+import { developerSessionAllowed, verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
 
 /**
  * Guest contributions on a public invite (only fields the host enabled).
@@ -25,7 +25,7 @@ export async function POST(
     if (!caller) {
       return unauthorizedResponse('Sign in to contribute to this invitation.');
     }
-    if (caller.isDemo && process.env.VERCEL) {
+    if (caller.isDemo && !developerSessionAllowed(req.headers.get('host'))) {
       return unauthorizedResponse('Sign in with Google or email to contribute.');
     }
 

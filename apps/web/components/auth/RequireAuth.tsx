@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
+import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -19,28 +20,34 @@ export function RequireAuth({
   children: React.ReactNode;
   purpose?: string;
 }) {
-  const { user, loading } = useAuth();
+  const { user, loading, signInAsDemoUser } = useAuth();
   const router = useRouter();
   const pathname = usePathname() || '/app';
   const emulator = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true';
+  const developer = isDeveloperEnvironment();
   // Block only demo-* accounts in production. Google/email Firebase users and
   // phone OTP sessions (uid phone_*) may enter the host workspace.
   const isDemoOnly = Boolean(user?.uid?.startsWith('demo-'));
-  const signedIn = Boolean(user && (emulator || !isDemoOnly));
+  const signedIn = Boolean(user && (emulator || developer || !isDemoOnly));
 
   useEffect(() => {
-    if (loading) return;
-    if (!signedIn) {
-      const next = encodeURIComponent(pathname);
-      router.replace(`/login?next=${next}`);
+    if (loading || signedIn) return;
+    if (developer) {
+      void signInAsDemoUser(true);
+      return;
     }
-  }, [loading, signedIn, pathname, router]);
+    const next = encodeURIComponent(pathname);
+    router.replace(`/login?next=${next}`);
+  }, [loading, signedIn, developer, pathname, router, signInAsDemoUser]);
 
   if (loading) {
     return <FeedbackState variant="loading" title="Checking your account..." />;
   }
 
   if (!signedIn) {
+    if (developer) {
+      return <FeedbackState variant="loading" title="Opening the developer workspace..." />;
+    }
     return (
       <div className="max-w-md mx-auto my-12 px-4">
         <Card className="text-center space-y-4">

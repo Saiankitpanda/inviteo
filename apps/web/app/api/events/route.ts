@@ -3,7 +3,7 @@ import { EventService } from '@/lib/services/eventService';
 import { createEventSchema } from '@inviteo/domain';
 import { adminDb } from '@/lib/firebase/admin';
 import { normalizeExternalUrl } from '@/lib/url';
-import { verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
+import { developerSessionAllowed, verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
 import { hashEventPassword } from '@/lib/server/password';
 import { isLocalStoreEnabled, localListEvents } from '@/lib/server/localEventStore';
 
@@ -144,7 +144,7 @@ export async function POST(req: NextRequest) {
       return unauthorizedResponse('Sign in required to create or publish an invitation.');
     }
     // Production: only real Firebase Auth users may create events (visible in Firebase Console)
-    if (caller.isDemo && process.env.VERCEL) {
+    if (caller.isDemo && !developerSessionAllowed(req.headers.get('host'))) {
       return unauthorizedResponse('Sign in with Google or email to publish. Demo mode is disabled on production.');
     }
 

@@ -21,6 +21,10 @@ import {
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
+import { isDeveloperEnvironment } from '@/lib/developerAccess';
+import { cacheGoogleAccessToken, getGoogleAccessToken } from '@/lib/googleOAuth';
+import { createSharedPhotoAlbumFolderWithToken } from '@/lib/googleDriveAlbum';
+import { createGoogleMeetLinkWithToken, isValidMeetUrl } from '@/lib/googleMeet';
 import {
   INVITE_THEMES,
   FONT_OPTIONS,
@@ -336,9 +340,35 @@ export default function NewEventPage() {
     return () => clearTimeout(timer);
   }, [address, locationName, isOnline, showSuggestions]);
 
-  const handleOpenDriveToCreateFolder = () => {
-    window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener,noreferrer');
-    setShowDriveHelp(true);
+  const applyPlace = (item: (typeof addressSuggestions)[number]) => {
+    setLocationName(item.name);
+    if (item.address) setAddress(item.address);
+    setMapsUrlOverride(item.mapsUrl);
+    if (item.phone) setVenuePhone(item.phone);
+    if (item.website) setVenueWebsite(item.website);
+    setShowSuggestions(false);
+    setAddressSuggestions([]);
+    setAutofillMsg('Google location filled.');
+  };
+
+  const createDriveFolder = async () => {
+    setAutofilling(true);
+    setError(null);
+    try {
+      const token = await getGoogleAccessToken(user);
+      cacheGoogleAccessToken(token);
+      const created = await createSharedPhotoAlbumFolderWithToken(
+        token,
+        `${title.trim() || 'Event'} — Photos`,
+      );
+      setDriveAlbumUrl(created.url);
+      setShowPhotos(true);
+      setAutofillMsg('Google Drive folder created.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not create the Google Drive folder.');
+    } finally {
+      setAutofilling(false);
+    }
   };
 
   const toggleEmoji = (emoji: string) => {
@@ -431,6 +461,36 @@ export default function NewEventPage() {
     setError(null);
     setLoading(true);
     try {
+      let meet = onlineUrl.trim();
+      let album = driveAlbumUrl.trim();
+      let photos = showPhotos;
+      if (!isValidMeetUrl(meet) || !isValidDriveUrl(album)) {
+        try {
+          const token = await getGoogleAccessToken(user);
+          cacheGoogleAccessToken(token);
+          if (!isValidMeetUrl(meet)) {
+            const created = await createGoogleMeetLinkWithToken(token, {
+              title,
+              startAt,
+              timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+            });
+            meet = created.meetUrl;
+            setOnlineUrl(meet);
+          }
+          if (!isValidDriveUrl(album)) {
+            const created = await createSharedPhotoAlbumFolderWithToken(
+              token,
+              `${title.trim() || 'Event'} — Photos`,
+            );
+            album = created.url;
+            photos = true;
+            setDriveAlbumUrl(album);
+            setShowPhotos(true);
+          }
+        } catch (err) {
+          if (!isDeveloperEnvironment()) throw err;
+        }
+      }
       const usingPreset = styleMode === 'predefined' && Boolean(themeId);
       const usingCustom = styleMode === 'custom';
       const chosen = usingPreset ? getThemeById(themeId) : null;
@@ -453,7 +513,7 @@ export default function NewEventPage() {
             name: locationName.trim(),
             address: isOnline ? '' : address,
             isOnline,
-            onlineUrl: isOnline ? onlineUrl : '',
+            onlineUrl: meet,
             hideUntilRsvp,
           },
           musicUrl,
@@ -473,9 +533,9 @@ export default function NewEventPage() {
           emojiDecorations,
           stickerId,
           accentColor,
-          driveAlbumUrl,
+          driveAlbumUrl: album,
           showPlaylist,
-          showPhotos,
+          showPhotos: photos,
           mapsUrlOverride,
           venuePhone,
           venueWebsite,
@@ -628,15 +688,7 @@ export default function NewEventPage() {
             }}
             error={showErrors ? errors.location : undefined}
           />
-          {suggestionList(locationName.trim().length >= 3 ? addressSuggestions : [], (item) => {
-            setLocationName(item.name);
-            setAddress(item.address);
-            setMapsUrlOverride(item.mapsUrl);
-            if (item.phone) setVenuePhone(item.phone);
-            if (item.website) setVenueWebsite(item.website);
-            setShowSuggestions(false);
-            setAddressSuggestions([]);
-          })}
+          {suggestionList(locationName.trim().length >= 3 ? addressSuggestions : [], applyPlace)}
         </div>
       )}
       {formatChoice === 'in-person' && (
@@ -653,15 +705,7 @@ export default function NewEventPage() {
               }}
               error={showErrors ? errors.address : undefined}
             />
-            {suggestionList(addressSuggestions, (item) => {
-              if (!locationName.trim()) setLocationName(item.name);
-              setAddress(item.address);
-              setMapsUrlOverride(item.mapsUrl);
-              if (item.phone) setVenuePhone(item.phone);
-              if (item.website) setVenueWebsite(item.website);
-              setShowSuggestions(false);
-              setAddressSuggestions([]);
-            })}
+            {suggestionList(addressSuggestions, applyPlace)}
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" size="sm" type="button" onClick={autoFillFromGoogle} isLoading={autofilling}>
@@ -685,13 +729,16 @@ export default function NewEventPage() {
           </label>
         </div>
       )}
-      {formatChoice === 'online' && (
-        <Input
-          label="Meeting link"
-          placeholder="https://meet.google.com/xyz-abcd-efg"
-          value={onlineUrl}
-          onChange={(e) => setOnlineUrl(e.target.value)}
-        />
+      {formatChoice && (
+        <div className="space-y-1.5">
+          <Input
+            label="Meeting link"
+            placeholder="Created when you publish"
+            value={onlineUrl}
+            onChange={(e) => setOnlineUrl(e.target.value)}
+          />
+          <p className="text-xs text-[#777777]">A Google Meet link is created when you publish, unless you paste one.</p>
+        </div>
       )}
     </div>
   );
@@ -1059,8 +1106,9 @@ export default function NewEventPage() {
                           </div>
                           <div className="flex flex-col sm:flex-row gap-2">
                             <Input placeholder={dict.event.drivePh} value={driveAlbumUrl} onChange={(e) => setDriveAlbumUrl(e.target.value)} />
-                            <Button variant="outline" size="sm" type="button" onClick={handleOpenDriveToCreateFolder}>{dict.event.driveAutoBtn}</Button>
+                            <Button variant="outline" size="sm" type="button" onClick={createDriveFolder} isLoading={autofilling}>Create Drive folder</Button>
                           </div>
+                          <p className="text-xs text-[#777777]">A shared Google Drive folder is created when you publish, unless you paste a link.</p>
                           {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && <p className="text-xs text-[#FF3D9A]">Use a Google Drive link.</p>}
                           <button type="button" className="text-xs text-[#FF3D9A]" onClick={() => setShowDriveHelp((open) => !open)}>{showDriveHelp ? 'Hide instructions' : dict.event.driveHelpToggle}</button>
                           {showDriveHelp && (

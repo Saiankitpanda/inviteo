@@ -113,6 +113,8 @@
 - Create an event opens as Quick invite or Full setup. Acid lime is the primary accent (selected controls, progress, Done, Publish). Electric pink stays secondary (links, errors, and a theme's own RSVP colour).
 - The live card opens as the Sleepover cover with the Poster heading. Date, venue and description stay in Nunito. Description is on both Quick and Full.
 - Theme is Custom or Predefined. Custom opens with pastel accent colours, a palette and a hex field, then Gradient or Solid, the heading font, background effect and a photo. Predefined locks those to the chosen theme. The card does not print the theme name. Effects on the cover are Stars, Glow, Gingham, Stripes, paper confetti, hearts and balloons.
+- Publishing creates a shared Google Drive folder and a Google Meet link when those fields are empty. Choosing a place fills the Google location, address and Maps link. In-person invites keep the venue and also show the meeting link.
+- Developer preview and local runs sign in as a developer host without Google signup, and those sessions can create, publish and RSVP. inviteo.me and Vercel production still require a real account.
 
 ## One-time Google OAuth + Manage + faster redirects — 2026-11-27
 - Shared `lib/googleOAuth.ts`: Drive+Calendar scopes once; session token cache; no forced `consent`/`select_account` on every generate.

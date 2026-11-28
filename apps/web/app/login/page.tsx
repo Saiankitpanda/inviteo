@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/Input';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Sparkles, Phone, ShieldCheck, UserCheck, Mail } from 'lucide-react';
+import { isDeveloperEnvironment } from '@/lib/developerAccess';
 
 function LoginInner() {
   const {
@@ -108,6 +109,12 @@ function LoginInner() {
   // Home "Sign In" (?google=1) starts Google automatically via redirect
   // (popup would be blocked after a navigation loses the user gesture).
   useEffect(() => {
+    if (!isDeveloperEnvironment() || authLoading || user) return;
+    void signInAsDemoUser(true);
+  }, [authLoading, user, signInAsDemoUser]);
+
+  useEffect(() => {
+    if (isDeveloperEnvironment()) return;
     if (!googleEntry || googleAutoStarted || authLoading || user || googleRedirectPending) return;
     setGoogleAutoStarted(true);
     void handleGoogle({ forceRedirect: true });
@@ -125,6 +132,10 @@ function LoginInner() {
   useEffect(() => {
     if (!user || authLoading || googleRedirectPending) {
       setEnterCountdown(null);
+      return;
+    }
+    if (isDeveloperEnvironment()) {
+      goToApp();
       return;
     }
     // Give profile upsert a moment; still enter even if profile is slow.

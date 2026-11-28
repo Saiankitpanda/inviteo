@@ -1,4 +1,5 @@
 import { auth } from '@/lib/firebase/client';
+import { isDeveloperEnvironment } from '@/lib/developerAccess';
 
 const DEMO_SESSION_KEY = 'inviteo-demo-session';
 
@@ -14,7 +15,10 @@ export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}
     if (currentUser) {
       const token = await currentUser.getIdToken();
       headers.set('Authorization', `Bearer ${token}`);
-    } else if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true' && typeof window !== 'undefined') {
+    } else if (
+      typeof window !== 'undefined' &&
+      (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true' || isDeveloperEnvironment())
+    ) {
       const raw = localStorage.getItem(DEMO_SESSION_KEY);
       if (raw) {
         const demo = JSON.parse(raw) as { uid?: string };

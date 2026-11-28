@@ -1,5 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: {
+    // Baked per deployment. Production builds of inviteo.me get "false".
+    NEXT_PUBLIC_DEVELOPER_ACCESS: process.env.VERCEL_ENV === 'production' ? 'false' : 'true',
+  },
   transpilePackages: ['@inviteo/domain', '@inviteo/i18n'],
   reactStrictMode: true,
   images: {

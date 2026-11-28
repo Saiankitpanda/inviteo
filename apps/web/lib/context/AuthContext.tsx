@@ -13,6 +13,7 @@ import {
   signInWithEmailAndPassword,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase/client';
+import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import { UserProfile } from '@inviteo/domain';
 
 interface AuthContextType {
@@ -124,7 +125,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR !== 'true') return;
+    const allowDemo =
+      process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true' || isDeveloperEnvironment();
+    if (!allowDemo) return;
     try {
       const raw = localStorage.getItem(DEMO_SESSION_KEY);
       if (raw) {
@@ -235,7 +238,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           console.error('Failed to load user profile:', e);
         }
       } else {
-        setProfile(null);
+        const allowDemo =
+          process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true' || isDeveloperEnvironment();
+        let restored = false;
+        if (allowDemo) {
+          try {
+            const raw = localStorage.getItem(DEMO_SESSION_KEY);
+            if (raw) {
+              const demo = JSON.parse(raw) as { uid: string; name: string; email: string; phone: string | null };
+              if (demo.uid) {
+                setUser(buildMockUser(demo.uid, demo.name, demo.email, demo.phone));
+                restored = true;
+              }
+            }
+          } catch {
+            restored = false;
+          }
+        }
+        if (!restored) setProfile(null);
       }
       setLoading(false);
     });
@@ -357,14 +377,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updatedAt: new Date().toISOString(),
     };
 
+    localStorage.setItem(
+      DEMO_SESSION_KEY,
+      JSON.stringify({ uid, name, email, phone: userProfile.phoneNumber })
+    );
+    setProfile(userProfile);
+    setUser(buildMockUser(uid, name, email, userProfile.phoneNumber || null));
     try {
       await upsertProfile(uid, userProfile);
-      setProfile(userProfile);
-      localStorage.setItem(
-        DEMO_SESSION_KEY,
-        JSON.stringify({ uid, name, email, phone: userProfile.phoneNumber })
-      );
-      setUser(buildMockUser(uid, name, email, userProfile.phoneNumber || null));
     } catch (err) {
       console.error('Error signing in as demo user:', err);
     }

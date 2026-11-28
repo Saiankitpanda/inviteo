@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebase/admin';
+import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import { localGetEvent } from '@/lib/server/localEventStore';
 
 export interface VerifiedCaller {
@@ -14,6 +15,11 @@ export function isDemoModeEnabled(): boolean {
     process.env.FIREBASE_USE_EMULATOR === 'true' ||
     process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true'
   );
+}
+
+/** Demo sessions may call APIs on local and Vercel preview, never on inviteo.me. */
+export function developerSessionAllowed(host?: string | null): boolean {
+  return isDemoModeEnabled() || isDeveloperEnvironment(host);
 }
 
 /**
@@ -39,13 +45,14 @@ export async function verifyCaller(req: NextRequest): Promise<VerifiedCaller | n
     }
   }
 
-  if (isDemoModeEnabled()) {
+  if (developerSessionAllowed(req.headers.get('host'))) {
     const demoUid = req.headers.get('x-inviteo-demo-uid')?.trim();
     if (token === 'demo-token' && demoUid) {
       return { uid: demoUid, email: null, phoneNumber: null, isDemo: true };
     }
-    // Allow local emulator dev/test calls when demo mode is active
-    return { uid: demoUid || 'demo-host-1', email: null, phoneNumber: null, isDemo: true };
+    if (isDemoModeEnabled()) {
+      return { uid: demoUid || 'demo-host-1', email: null, phoneNumber: null, isDemo: true };
+    }
   }
 
   return null;

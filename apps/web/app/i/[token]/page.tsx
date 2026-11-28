@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { useAuth } from '@/lib/context/AuthContext';
 import { normalizeExternalUrl, getSpotifyEmbedUrl } from '@/lib/url';
+import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import { getSpotifyRecommendations, isValidSpotifyUrl } from '@/lib/spotifyPlaylists';
 import { authFetch } from '@/lib/authFetch';
 import { Card } from '@/components/ui/Card';
@@ -64,10 +65,11 @@ function themeFromColor(color?: string): 'amethyst' | 'emerald' | 'sapphire' | '
 export default function PublicInvitationPage() {
   const { token } = useParams<{ token: string }>();
   const { dict } = useAppTheme();
-  const { user, profile, loading: authLoading } = useAuth();
+  const { user, profile, loading: authLoading, signInAsDemoUser } = useAuth();
   const emulator = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true';
+  const developer = isDeveloperEnvironment();
   const isDemoUser = Boolean(user?.uid?.startsWith('demo-') || user?.providerId === 'demo');
-  const guestSignedIn = Boolean(user && (emulator || !isDemoUser));
+  const guestSignedIn = Boolean(user && (emulator || developer || !isDemoUser));
 
   const [invitation, setInvitation] = useState<any>(null);
   const [locked, setLocked] = useState(false);
@@ -103,6 +105,7 @@ export default function PublicInvitationPage() {
   const [plusOneNames, setPlusOneNames] = useState('');
   const [upiId, setUpiId] = useState('');
   const [revealedAddress, setRevealedAddress] = useState<string | null>(null);
+  const [revealedMeet, setRevealedMeet] = useState<string | null>(null);
   const [cancelled, setCancelled] = useState(false);
   const [fontScale, setFontScale] = useState<'s' | 'm' | 'l'>('m');
 
@@ -198,6 +201,11 @@ export default function PublicInvitationPage() {
     }
   }, [token]);
 
+  useEffect(() => {
+    if (!developer || authLoading || user) return;
+    void signInAsDemoUser(false);
+  }, [developer, authLoading, user, signInAsDemoUser]);
+
   // Prefill RSVP / comments from the signed-in Firebase guest account
   useEffect(() => {
     if (!guestSignedIn) return;
@@ -276,6 +284,9 @@ export default function PublicInvitationPage() {
       setCancelled(false);
       if (typeof data.revealedAddress === 'string' && data.revealedAddress) {
         setRevealedAddress(data.revealedAddress);
+      }
+      if (typeof data.revealedOnlineUrl === 'string' && data.revealedOnlineUrl) {
+        setRevealedMeet(data.revealedOnlineUrl);
       }
 
       // Pre-fill comment author with guest name
@@ -832,9 +843,9 @@ export default function PublicInvitationPage() {
                     🔒 The online meeting link will be revealed once you confirm your RSVP.
                   </p>
                 ) : (
-                  (invitation.location?.onlineUrl || revealedAddress) && (
+                  (invitation.location?.onlineUrl || revealedMeet || revealedAddress) && (
                     <a
-                      href={revealedAddress || invitation.location.onlineUrl}
+                      href={invitation.location?.onlineUrl || revealedMeet || revealedAddress}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-success/40 bg-success/15 text-xs font-semibold text-success hover:bg-success/25 transition-colors"
@@ -860,6 +871,24 @@ export default function PublicInvitationPage() {
                   📍 {revealedAddress || invitation.location.address}
                 </div>
               )}
+
+            {!isOnline && (invitation.location?.onlineUrl || revealedMeet) && (
+              invitation.location?.hideUntilRsvp && !confirmedGuest && !revealedMeet ? (
+                <p className="text-xs text-muted italic">
+                  The meeting link will be revealed once you confirm your RSVP.
+                </p>
+              ) : (
+                <a
+                  href={normalizeExternalUrl(invitation.location?.onlineUrl || revealedMeet || '')}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-success/40 bg-success/15 text-xs font-semibold text-success hover:bg-success/25 transition-colors"
+                >
+                  <Video className="w-3.5 h-3.5" />
+                  {dict.invite.joinOnline}
+                </a>
+              )
+            )}
 
             {invitation.mapsUrl && (
               <a

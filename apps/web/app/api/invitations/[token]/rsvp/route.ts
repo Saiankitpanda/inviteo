@@ -3,7 +3,7 @@ import { EventService } from '@/lib/services/eventService';
 import { adminDb } from '@/lib/firebase/admin';
 import { verifyUnlockCookie } from '@/lib/server/password';
 import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
-import { verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
+import { developerSessionAllowed, verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
 
 export async function POST(
   req: NextRequest,
@@ -18,7 +18,7 @@ export async function POST(
     if (!caller) {
       return unauthorizedResponse('Sign in to RSVP. Guest accounts appear in Firebase Authentication.');
     }
-    if (caller.isDemo && process.env.VERCEL) {
+    if (caller.isDemo && !developerSessionAllowed(req.headers.get('host'))) {
       return unauthorizedResponse('Sign in with Google or email to RSVP.');
     }
 
