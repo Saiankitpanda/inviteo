@@ -28,6 +28,11 @@
 
 > **Note**: Browser was not launched per owner instruction ("I will say open then do else do not"). Live Firestore integration tests (`integration.test.ts`) require starting the Firebase Emulator Suite (`npm run emulators`).
 
+## All invite cards unified on the shared 3D treatment — 2026-11-29
+- `InviteCardRenderer` — the shared card behind the public invite (`/i/[token]`), `/sample` (inline + details modal), `/app/cards` greeting studio, and the editor live preview — now uses the same 3D language as `EventPreview3D`: 1000px perspective, resting `rotateY(-9deg) rotateX(5deg)`, layered `translateZ` depth (cover 12px → content card 22px → corner badges 30px), and a `rotate3d` hover flip (30deg on compact cards, 18deg full-size). Corner pills moved out of the cover's clipping context so they float at full depth; the dropped card outline (owner direction) stays dropped.
+- Every invite card in the app is now the shared 3D treatment; theme colors, fonts, background effects, covers, stickers and children (RSVP, Manage, ICS) are unchanged. Reduced-motion fallback and ≤640px tilt containment preserved.
+- Verification: `npx tsc --noEmit` **0 errors**, `npm run lint` **0 errors** (pre-existing warnings only), Vitest **18/18**, `npm run build` **33 routes compiled cleanly**. Pushed to `master`; Vercel production deploy: https://www.inviteo.me/.
+
 ## Homepage feature-card refinement — 2026-11-26
 - Scope: the lower three homepage feature cards now reuse EventPreview3D via an optional featureStep variant. The four curated previews and other component behavior are unchanged.
 - Full marketing descriptions, step badges, existing real routes, responsive layout and 44px feature CTA targets; no asset or backend changes.

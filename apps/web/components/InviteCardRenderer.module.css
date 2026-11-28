@@ -2,13 +2,58 @@
   perspective: 1000px;
 }
 
+/* Unified 3D invitation card — same 3D language as EventPreview3D:
+   1000px perspective, resting rotateY(-9deg) rotateX(5deg), layered
+   translateZ depth (cover 12px / content 22px / badges 30px) and a
+   rotate3d hover flip. The outline stays dropped (owner direction)
+   while every InviteCardRenderer card gets the full depth treatment. */
 .card3dInner {
   transform-style: preserve-3d;
-  transform: rotate3d(0.35, -0.7, 0, 4deg);
+  transform: rotateY(-9deg) rotateX(5deg);
   transition: transform 500ms ease-in-out, box-shadow 500ms ease-in-out;
   box-shadow: rgba(15, 23, 42, 0.22) 0px 26px 40px -18px;
   border: 0;
   backface-visibility: hidden;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card3dWrap:hover .card3dInner {
+    transform: rotate3d(0.5, 1, 0, 18deg);
+    box-shadow: rgba(15, 23, 42, 0.34) 0px 34px 52px -16px;
+  }
+
+  /* Compact cards (editor / sample grid) mirror the compact
+     EventPreview3D hover angle exactly. */
+  .compact3d:hover .card3dInner {
+    transform: rotate3d(0.5, 1, 0, 30deg);
+  }
+}
+
+.card3dInner:focus-within {
+  transform: rotate3d(0.5, 1, 0, 14deg);
+}
+
+.compact3d .card3dInner:focus-within {
+  transform: rotate3d(0.5, 1, 0, 20deg);
+}
+
+/* Depth hierarchy — cover < content card < corner badges */
+.layerLift {
+  transform: translate3d(0, 0, 22px);
+}
+
+.coverLift {
+  transform: translate3d(0, 0, 12px);
+}
+
+.badgeLift {
+  transform: translate3d(0, 0, 30px);
+}
+
+/* The card body no longer clips, so the cover clips its own top
+   corners to match the card's rounded-3xl outline. */
+.coverFrame {
+  border-radius: 1.5rem 1.5rem 0 0;
 }
 
 .coverFill {
@@ -185,15 +230,20 @@
   to { transform: translateX(160%) rotate(12deg); }
 }
 
-@media (hover: hover) {
-  .card3dWrap:hover .card3dInner {
-    transform: rotate3d(0.45, 0.9, 0, 10deg);
-    box-shadow: rgba(15, 23, 42, 0.34) 0px 34px 52px -16px;
+/* Contain the projected tilt on narrow viewports so full-width cards
+   never push past 320px. */
+@media (max-width: 640px) {
+  .card3dInner {
+    transform: rotateY(-4deg) rotateX(2.5deg);
   }
-}
 
-.layerLift {
-  transform: translate3d(0, 0, 22px);
+  .card3dInner:focus-within {
+    transform: rotate3d(0.5, 1, 0, 8deg);
+  }
+
+  .compact3d .card3dInner:focus-within {
+    transform: rotate3d(0.5, 1, 0, 12deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -206,7 +256,15 @@
     transform: none;
   }
 
-  .layerLift {
+  .compact3d:hover .card3dInner,
+  .card3dInner:focus-within,
+  .compact3d .card3dInner:focus-within {
+    transform: none;
+  }
+
+  .layerLift,
+  .coverLift,
+  .badgeLift {
     transform: none;
   }
 
