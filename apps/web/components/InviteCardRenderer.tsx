@@ -36,6 +36,8 @@ export interface InvitePreviewData {
   hostName?: string;
   isPasswordProtected?: boolean;
   compact?: boolean;
+  /** Colour cover only. A photo or theme image stays in front of this. */
+  backgroundMode?: 'gradient' | 'solid';
 }
 
 const CONFETTI_COLORS = ['#ffffff', '#F6E3A4', '#C9D6F8', '#E4D4F7', '#C5EDD8', '#F6CFAE', '#B7E0F5', '#ffffff'];
@@ -53,6 +55,26 @@ function pieceStyle(index: number, count: number) {
   };
 }
 
+const SPARKLES = [
+  { left: '6%', top: '8%', size: 52 },
+  { left: '74%', top: '2%', size: 96 },
+  { left: '16%', top: '30%', size: 64 },
+  { left: '46%', top: '40%', size: 74 },
+  { left: '68%', top: '58%', size: 112 },
+  { left: '10%', top: '68%', size: 42 },
+  { left: '86%', top: '24%', size: 38 },
+  { left: '54%', top: '14%', size: 30 },
+];
+
+function Sparkle({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="46" fill="none" stroke="white" strokeOpacity="0.4" strokeWidth="2.2" />
+      <path d="M38 50q12 -3 12 -12q3 12 12 12q-12 3 -12 12q-3 -12 -12 -12" fill="white" opacity="0.78" />
+    </svg>
+  );
+}
+
 function CoverEffect({
   effect,
   primary,
@@ -62,7 +84,18 @@ function CoverEffect({
 }) {
   if (effect === 'gingham') return <div aria-hidden="true" className={styles.gingham} />;
   if (effect === 'stripes') return <div aria-hidden="true" className={styles.stripes} />;
-  if (effect === 'none' || effect === 'aurora' || effect === 'grain' || effect === 'starfield' || effect === 'shimmer') {
+  if (effect === 'starfield') {
+    return (
+      <div aria-hidden="true" className={styles.effectLayer}>
+        {SPARKLES.map((spark) => (
+          <span key={`${spark.left}-${spark.top}`} className={styles.sparkle} style={{ left: spark.left, top: spark.top }}>
+            <Sparkle size={spark.size} />
+          </span>
+        ))}
+      </div>
+    );
+  }
+  if (effect === 'none' || effect === 'aurora' || effect === 'grain' || effect === 'shimmer') {
     return null;
   }
   return (
@@ -129,6 +162,7 @@ export function InviteCardRenderer({
   const effect = data.effectId || theme.defaultEffect;
   const primary = data.accentColor || theme.colors.primary;
   const coverSrc = data.coverPath || theme.coverPath;
+  const solidCover = data.backgroundMode === 'solid' && !coverSrc;
   const sticker = STICKERS.find((s) => s.id === data.stickerId);
 
   const radiusClass =
@@ -178,14 +212,18 @@ export function InviteCardRenderer({
           <div
             className="w-full h-full"
             style={{
-              background: `linear-gradient(160deg, ${primary} 0%, ${theme.colors.canvas} 70%)`,
+              background: solidCover
+                ? primary
+                : `linear-gradient(160deg, ${primary} 0%, ${theme.colors.canvas} 70%)`,
             }}
           />
         )}
         <div
           className="absolute inset-0"
           style={{
-            background: `linear-gradient(to top, ${theme.colors.canvas} 6%, transparent 65%)`,
+            background: solidCover
+              ? `linear-gradient(to top, ${theme.colors.canvas} 0%, transparent 18%)`
+              : `linear-gradient(to top, ${theme.colors.canvas} 6%, transparent 65%)`,
           }}
         />
         <CoverEffect effect={effect} primary={primary} />

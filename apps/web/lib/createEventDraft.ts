@@ -16,6 +16,7 @@ export interface CreateFormValues {
   fontId: string;
   effectId: string;
   accentColor: string;
+  coverMode: 'gradient' | 'solid';
   driveAlbumUrl: string;
   showPlaylist: boolean;
   showPhotos: boolean;
@@ -231,6 +232,7 @@ export function emptyCreateValues(): CreateFormValues {
     fontId: '',
     effectId: '',
     accentColor: '',
+    coverMode: 'gradient',
     driveAlbumUrl: '',
     showPlaylist: false,
     showPhotos: false,

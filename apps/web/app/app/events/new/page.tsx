@@ -124,6 +124,7 @@ export default function NewEventPage() {
   const [emojiDecorations, setEmojiDecorations] = useState<string[]>([]);
   const [stickerId, setStickerId] = useState('');
   const [accentColor, setAccentColor] = useState('');
+  const [coverMode, setCoverMode] = useState<'gradient' | 'solid'>('gradient');
   const [driveAlbumUrl, setDriveAlbumUrl] = useState('');
   const [showPlaylist, setShowPlaylist] = useState(false);
   const [showPhotos, setShowPhotos] = useState(false);
@@ -170,6 +171,7 @@ export default function NewEventPage() {
       fontId,
       effectId,
       accentColor,
+      coverMode,
       driveAlbumUrl,
       showPlaylist,
       showPhotos,
@@ -203,7 +205,7 @@ export default function NewEventPage() {
     }),
     [
       title, description, formatChoice, startAt, locationName, address, onlineUrl, hideUntilRsvp,
-      themeId, fontId, effectId, accentColor, driveAlbumUrl, showPlaylist, showPhotos, musicUrl,
+      themeId, fontId, effectId, accentColor, coverMode, driveAlbumUrl, showPlaylist, showPhotos, musicUrl,
       performers, costPerPerson, paymentHandle, dressCode, foodInfo, parkingInfo, accommodationInfo,
       plusOnesChoice, maxPlusOnes, capacity, visibilityChoice, eventPassword, requireChoice, registryUrl,
       guestEditableFields, questionnaires, emojiDecorations, stickerId, mapsUrlOverride, venuePhone,
@@ -230,6 +232,7 @@ export default function NewEventPage() {
     setFontId((next.fontId || '') as FontOptionId | '');
     setEffectId((next.effectId || '') as BackgroundEffectId | '');
     setAccentColor(next.accentColor || '');
+    setCoverMode(next.coverMode === 'solid' ? 'solid' : 'gradient');
     setDriveAlbumUrl(next.driveAlbumUrl || '');
     setShowPlaylist(Boolean(next.showPlaylist));
     setShowPhotos(Boolean(next.showPhotos));
@@ -442,6 +445,7 @@ export default function NewEventPage() {
             fontId: usingPreset ? chosen?.defaultFont || '' : fontId || 'editorial',
             effectId: usingPreset ? chosen?.defaultEffect || 'none' : effectId || 'none',
             accentColor: usingCustom ? hexColour(accentColor) : '',
+            coverStyle: usingCustom ? coverMode : 'gradient',
           },
           startAt: new Date(startAt).toISOString(),
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
@@ -792,6 +796,17 @@ export default function NewEventPage() {
               />
             </div>
           </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] mb-2">Background</p>
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Background">
+              <button type="button" aria-pressed={coverMode === 'gradient'} onClick={() => setCoverMode('gradient')} className={choiceButton(coverMode === 'gradient')}>
+                Gradient
+              </button>
+              <button type="button" aria-pressed={coverMode === 'solid'} onClick={() => setCoverMode('solid')} className={choiceButton(coverMode === 'solid')}>
+                Solid
+              </button>
+            </div>
+          </div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="secondary" size="sm" onClick={() => setCropperOpen(true)}>
               <Crop className="w-3.5 h-3.5" /> Photo background
@@ -871,6 +886,7 @@ export default function NewEventPage() {
           fontId: previewFont,
           effectId: previewEffect,
           accentColor: styleMode === 'custom' ? hexColour(accentColor) : undefined,
+          backgroundMode: styleMode === 'custom' ? coverMode : 'gradient',
           coverPath: styleMode === 'custom' ? customCoverUrl || undefined : undefined,
           startAt,
           locationName: locationName || 'Venue location',

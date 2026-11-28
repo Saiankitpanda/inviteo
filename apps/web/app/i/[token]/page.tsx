@@ -537,6 +537,7 @@ export default function PublicInvitationPage() {
             fontId: invitation.themeConfig.fontId,
             effectId: invitation.themeConfig.effectId,
             accentColor: invitation.themeConfig.accentColor || invitation.accentColor,
+            backgroundMode: invitation.themeConfig.coverStyle === 'solid' ? 'solid' : 'gradient',
             coverPath: invitation.coverPath,
             startAt: invitation.startAt,
             timeZone: invitation.timeZone,

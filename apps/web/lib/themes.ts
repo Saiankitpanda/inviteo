@@ -145,6 +145,7 @@ export const FONT_OPTIONS: FontOption[] = [
 
 export const BACKGROUND_EFFECTS: BackgroundEffectOption[] = [
   { id: 'none', label: 'None', description: 'Clean surface', emoji: '🚫', category: 'classic' },
+  { id: 'starfield', label: 'Stars', description: 'Sparkle circles', emoji: '✦', category: 'classic' },
   { id: 'orbs', label: 'Glow', description: 'Soft light wash', emoji: '🌕', category: 'fun' },
   { id: 'gingham', label: 'Gingham', description: 'White checks', emoji: '▦', category: 'classic' },
   { id: 'stripes', label: 'Stripes', description: 'White bands', emoji: '▤', category: 'classic' },
