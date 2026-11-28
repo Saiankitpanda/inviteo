@@ -108,7 +108,11 @@
 - The other 10 theme records stay in the engine. Every theme colour now comes from the Experimental Pop palette.
 - Reduced motion keeps the arc still and moves it with the arrows. Narrow screens use a smaller ring and hide the back cards.
 - The ring parks under the top bar when the page scrolls, so the invitations no longer cover the logo or Sign Out. The studio bands run the full width of the page.
-- Filters are All, Meal, Cultural, Nightlife, Outdoor, Minimal and Night-in. Sleepover and game night are night-in. Supper and brunch are meals.
+- Filters are All, Celebration, Meal, Cultural, Nightlife, Outdoor, Minimal and Night-in. Celebration holds Birthday Party, Welcome Home Party and Christmas Party, and those three also appear in All. Sleepover and game night are night-in. Supper and brunch are meals.
+- Create keeps the tilted guest card, with its cover and hue. The small 3D card above it is gone. A predefined theme is optional to change. Font samples all read "event".
+- Create an event opens as Quick invite or Full setup. Acid lime is the primary accent (selected controls, progress, Done, Publish). Electric pink stays secondary (links, errors, and a theme's own RSVP colour).
+- The live card opens as the Sleepover cover with the Poster heading. Date, venue and description stay in Nunito. Description is on both Quick and Full.
+- Theme is Custom or Predefined. Custom edits accent, heading font, background effect and a photo. Predefined locks those to the chosen theme. Effects draw on top of the cover.
 
 ## One-time Google OAuth + Manage + faster redirects — 2026-11-27
 - Shared `lib/googleOAuth.ts`: Drive+Calendar scopes once; session token cache; no forced `consent`/`select_account` on every generate.

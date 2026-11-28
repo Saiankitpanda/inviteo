@@ -38,6 +38,70 @@ export interface InvitePreviewData {
   compact?: boolean;
 }
 
+const FLOATING: Partial<Record<BackgroundEffectId, string[]>> = {
+  confetti: ['🎊', '✨', '🎉', '✦', '🟡', '🎊', '✨', '🎉'],
+  hearts: ['💕', '💗', '💖', '💕', '💗', '💖', '❤️', '💗'],
+  balloons: ['🎈', '🎈', '🟡', '🎈', '🎈', '⚪', '🎈', '🎈'],
+};
+
+function CoverEffect({
+  effect,
+  primary,
+}: {
+  effect: BackgroundEffectId;
+  primary: string;
+}) {
+  if (effect === 'none') return null;
+  const glyphs = FLOATING[effect] || [];
+  return (
+    <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`} style={{ zIndex: 2 }}>
+      {effect === 'aurora' && (
+        <>
+          <span className={styles.auroraBlob} style={{ backgroundColor: primary, top: '-8%', left: '-6%' }} />
+          <span className={styles.auroraBlob} style={{ backgroundColor: primary, bottom: '-12%', right: '-10%' }} />
+        </>
+      )}
+      {effect === 'orbs' && (
+        <>
+          <span className={styles.orb} style={{ backgroundColor: primary, width: 140, height: 140, top: -20, right: -10 }} />
+          <span className={styles.orb} style={{ backgroundColor: primary, width: 160, height: 160, bottom: 10, left: -30 }} />
+        </>
+      )}
+      {effect === 'starfield' &&
+        [12, 28, 44, 61, 73, 19, 36, 82, 55, 8].map((left, i) => (
+          <span
+            key={i}
+            className={styles.starSpeck}
+            style={{ left: `${left}%`, top: `${(i * 17) % 80}%`, color: '#ffffff', animationDelay: `${i * 0.22}s` }}
+          />
+        ))}
+      {effect === 'shimmer' && <span className={styles.shimmerSweep} />}
+      {effect === 'grain' && (
+        <span
+          className={styles.grain}
+          style={{
+            backgroundImage: 'radial-gradient(rgba(255,255,255,0.85) 0.7px, transparent 0.7px)',
+            opacity: 0.55,
+          }}
+        />
+      )}
+      {glyphs.map((glyph, i) => (
+        <span
+          key={`${glyph}-${i}`}
+          className={effect === 'balloons' || effect === 'hearts' ? styles.riser : styles.faller}
+          style={{
+            left: `${8 + ((i * 17) % 80)}%`,
+            animationDelay: `${-i * 0.6}s`,
+            fontSize: effect === 'balloons' ? 22 : 16,
+          }}
+        >
+          {glyph}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function InviteCardRenderer({
   data,
   children,
@@ -45,7 +109,8 @@ export function InviteCardRenderer({
   data: InvitePreviewData;
   children?: React.ReactNode;
 }) {
-  const theme = getThemeById(data.themeId || data.templateId);
+  const requestedTheme = data.themeId !== undefined ? data.themeId : data.templateId;
+  const theme = getThemeById(requestedTheme);
   const font = getFontById(data.fontId || theme.defaultFont);
   const effect = data.effectId || theme.defaultEffect;
   const primary = data.accentColor || theme.colors.primary;
@@ -83,68 +148,38 @@ export function InviteCardRenderer({
           backgroundColor: theme.colors.canvas,
           color: theme.colors.text,
           borderColor: theme.colors.border,
-          fontFamily: font.bodyFont,
+          fontFamily: '"Nunito", system-ui, sans-serif',
           ['--invite-primary' as string]: primary,
           ['--invite-on-primary' as string]: theme.colors.onPrimary,
         }}
       >
-      {/* Ambient Background Effect Layer — eye-catching, motion-safe */}
-      {effect === 'aurora' && (
-        <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`}>
-          <span className={styles.auroraBlob} style={{ backgroundColor: primary, top: '-8%', left: '-6%' }} />
-          <span className={styles.auroraBlob} style={{ backgroundColor: primary, bottom: '-12%', right: '-10%' }} />
-        </div>
-      )}
-      {effect === 'orbs' && (
-        <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`}>
-          <span className={styles.orb} style={{ backgroundColor: primary, width: 180, height: 180, top: -40, right: -30 }} />
-          <span className={styles.orb} style={{ backgroundColor: primary, width: 220, height: 220, bottom: -50, left: -40 }} />
-        </div>
-      )}
-      {effect === 'starfield' && (
-        <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`} style={{ color: theme.colors.text }}>
-          {[12, 28, 44, 61, 73, 19, 36, 82, 55, 8].map((left, i) => (
-            <span
-              key={i}
-              className={styles.starSpeck}
-              style={{ left: `${left}%`, top: `${(i * 17) % 90}%`, animationDelay: `${i * 0.22}s` }}
-            />
-          ))}
-        </div>
-      )}
-      {effect === 'shimmer' && (
-        <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`}>
-          <span className={styles.shimmerSweep} />
-        </div>
-      )}
-      {effect === 'grain' && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-15"
-          style={{
-            backgroundImage: `radial-gradient(${theme.colors.muted} 0.75px, transparent 0.75px)`,
-            backgroundSize: '10px 10px',
-          }}
-        />
-      )}
-
       {/* Cover Hero */}
-      <div className={`relative w-full overflow-hidden ${data.compact ? 'aspect-[16/10]' : 'aspect-[4/3] sm:aspect-[16/9]'}`}>
-        <img
-          src={coverSrc}
-          alt={data.title || 'Event cover'}
-          className="w-full h-full object-cover"
-        />
+      <div className={`relative w-full overflow-hidden ${data.compact ? 'aspect-[16/10]' : 'aspect-[4/3]'}`}>
+        {coverSrc ? (
+          <img
+            src={coverSrc}
+            alt={data.title || 'Event cover'}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div
+            className="w-full h-full"
+            style={{
+              background: `linear-gradient(160deg, ${primary} 0%, ${theme.colors.canvas} 70%)`,
+            }}
+          />
+        )}
         <div
           className="absolute inset-0"
           style={{
             background: `linear-gradient(to top, ${theme.colors.canvas} 6%, transparent 65%)`,
           }}
         />
+        <CoverEffect effect={effect} primary={primary} />
 
         {/* Decorative Sticker & Emojis */}
         {(sticker || (data.emojiDecorations && data.emojiDecorations.length > 0)) && (
-          <div className="absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full backdrop-blur-md border"
+          <div className="absolute top-3 right-3 z-[3] flex items-center gap-1.5 px-2.5 py-1.5 rounded-full backdrop-blur-md border"
             style={{ backgroundColor: theme.colors.surface, borderColor: theme.colors.border }}
           >
             {sticker && (
@@ -157,7 +192,8 @@ export function InviteCardRenderer({
         )}
 
         {/* Password / Host Pill */}
-        <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
+        <div className="absolute top-3 left-3 z-[3] flex flex-wrap items-center gap-2">
+          {theme.id !== 'plain' && (
           <span
             className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold backdrop-blur-md border ${radiusClass}`}
             style={{
@@ -169,6 +205,7 @@ export function InviteCardRenderer({
             <Sparkles className="w-3.5 h-3.5" style={{ color: primary }} />
             {theme.name}
           </span>
+          )}
           {data.isPasswordProtected && (
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium backdrop-blur-md border ${radiusClass}`}
@@ -201,7 +238,7 @@ export function InviteCardRenderer({
               </p>
             )}
             <h2
-              className={`${data.compact ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-4xl'} font-bold leading-tight break-words`}
+              className={`${data.compact ? 'text-xl' : 'text-2xl'} font-bold leading-tight break-words`}
               style={{ fontFamily: font.displayFont }}
             >
               {data.title || 'Your Event Title'}
@@ -209,7 +246,7 @@ export function InviteCardRenderer({
           </div>
 
           {/* Date & Location */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+          <div className="grid grid-cols-2 gap-3 text-sm">
             <div className="flex items-start gap-2.5">
               <Calendar className="w-4 h-4 mt-0.5 shrink-0" style={{ color: primary }} />
               <div className="min-w-0">

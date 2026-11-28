@@ -527,12 +527,12 @@ export default function PublicInvitationPage() {
       style={invitation.accentColor ? ({ '--primary': invitation.accentColor } as React.CSSProperties) : undefined}
     >
       {/* Shared Theme Engine Hero */}
-      {invitation.themeConfig?.themeId && (
+      {invitation.themeConfig && (
         <InviteCardRenderer
           data={{
             title: invitation.title,
             description: invitation.description,
-            themeId: invitation.themeConfig.themeId,
+            themeId: invitation.themeConfig.themeId || '',
             templateId: invitation.templateId,
             fontId: invitation.themeConfig.fontId,
             effectId: invitation.themeConfig.effectId,

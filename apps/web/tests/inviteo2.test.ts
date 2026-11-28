@@ -18,9 +18,9 @@ import { NextRequest } from 'next/server';
 
 describe('Inviteo 2.0 Theme Engine', () => {
   it('provides 20 distinct themes with required contrast/color tokens', () => {
-    expect(INVITE_THEMES.length).toBe(20);
+    expect(INVITE_THEMES.length).toBe(23);
     const ids = new Set(INVITE_THEMES.map((t) => t.id));
-    expect(ids.size).toBe(20);
+    expect(ids.size).toBe(23);
     for (const theme of INVITE_THEMES) {
       expect(theme.colors.canvas).toBeTruthy();
       expect(theme.colors.text).toBeTruthy();

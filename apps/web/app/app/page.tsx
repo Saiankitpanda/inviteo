@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Button } from '@/components/ui/Button';
@@ -10,6 +10,7 @@ import { AdBanner } from '@/components/AdBanner';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { useMyEvents } from '@/lib/hooks/useMyEvents';
+import { listEventDrafts, type StoredEventDraft } from '@/lib/createEventDraft';
 
 export default function EventDashboardPage() {
   const { dict } = useAppTheme();
@@ -17,6 +18,11 @@ export default function EventDashboardPage() {
 
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<'upcoming' | 'drafts' | 'past' | 'archived' | 'all'>('all');
+  const [localDrafts, setLocalDrafts] = useState<StoredEventDraft[]>([]);
+
+  useEffect(() => {
+    setLocalDrafts(listEventDrafts());
+  }, []);
 
   const filteredEvents = useMemo(() => {
     const now = Date.now();
@@ -63,6 +69,18 @@ export default function EventDashboardPage() {
           </Link>
         </div>
       </div>
+
+      {localDrafts.length > 0 && (
+        <div className="mb-6 rounded-2xl border border-[#151515] bg-[#D7FF00] text-[#151515] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm font-semibold">
+            Draft saved: {localDrafts[0].title}
+            {localDrafts.length > 1 ? `, and ${localDrafts.length - 1} more` : ''}
+          </p>
+          <Link href={`/app/events/new?draft=${localDrafts[0].id}`}>
+            <Button variant="secondary" size="sm">Continue draft</Button>
+          </Link>
+        </div>
+      )}
 
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
         <div className="flex flex-wrap items-center gap-2 p-1 bg-black/5 dark:bg-white/5 rounded-2xl border border-border">

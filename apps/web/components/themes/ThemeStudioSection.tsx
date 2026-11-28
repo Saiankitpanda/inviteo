@@ -7,6 +7,7 @@ import styles from './ThemeStudioSection.module.css';
 
 const FILTERS: Array<{ id: 'all' | InviteThemeConfig['category']; label: string }> = [
   { id: 'all', label: 'All' },
+  { id: 'celebration', label: 'Celebration' },
   { id: 'meal', label: 'Meal' },
   { id: 'cultural', label: 'Cultural' },
   { id: 'nightlife', label: 'Nightlife' },
@@ -55,7 +56,7 @@ export function ThemeStudioSection({
     >
       <div className={styles.paper}>
         <div className={styles.head}>
-          <p className={styles.kicker}>10 Curated Themes</p>
+          <p className={styles.kicker}>13 Curated Themes</p>
           <HeadingTag className={styles.heading}>Inviteo Theme Studio</HeadingTag>
           <p className={styles.sub}>
             Pick a theme as your start. Change the type, the background and the cover in the

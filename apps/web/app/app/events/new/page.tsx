@@ -1,14 +1,23 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
-import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { EventCategory } from '@inviteo/domain';
-import { Sparkles, Calendar, MapPin, Eye, Save, Share2, Music, Video, ExternalLink, Shuffle, Crop } from 'lucide-react';
+import {
+  Check,
+  Crop,
+  ExternalLink,
+  Eye,
+  MapPin,
+  Music,
+  Save,
+  Share2,
+  Shuffle,
+  Video,
+} from 'lucide-react';
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
@@ -23,64 +32,85 @@ import {
 } from '@/lib/themes';
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
 import { ImageCropperModal } from '@/components/ImageCropperModal';
-import { EventPreview3D } from '@/components/events/EventPreview3D';
+import {
+  CreateFormValues,
+  FormatChoice,
+  VisibilityChoice,
+  YesNo,
+  addedSectionCount,
+  draftSavedLabel,
+  emptyCreateValues,
+  essentialsComplete,
+  essentialsErrors,
+  getEventDraft,
+  listEventDrafts,
+  removeEventDraft,
+  sectionStatus,
+  upsertEventDraft,
+} from '@/lib/createEventDraft';
 
-const TEMPLATES: Array<{ id: string; category: EventCategory; title: string; cover: string }> = [
-  { id: 'birthday', category: 'birthday', title: 'Birthday Celebration', cover: '/assets/covers/birthday.svg' },
-  { id: 'wedding', category: 'wedding', title: 'Wedding & Reception', cover: '/assets/covers/wedding.svg' },
-  { id: 'dinner', category: 'dinner', title: 'Intimate Dinner Soirée', cover: '/assets/covers/dinner.svg' },
-  { id: 'house-party', category: 'house-party', title: 'House Party & Chill', cover: '/assets/covers/house-party.svg' },
-  { id: 'meetup', category: 'meetup', title: 'Community Meetup', cover: '/assets/covers/meetup.svg' },
-  { id: 'festival', category: 'festival', title: 'Cultural Festival & Gala', cover: '/assets/covers/festival.svg' },
-  { id: 'graduation', category: 'graduation', title: 'Graduation Milestone', cover: '/assets/covers/graduation.svg' },
-  { id: 'trip', category: 'trip', title: 'Group Getaway & Trip', cover: '/assets/covers/trip.svg' },
+const SECTIONS: Array<{ id: string; name: string; hint: string }> = [
+  { id: 'essentials', name: 'Essentials', hint: 'Title, time, format and place. Required.' },
+  { id: 'cover', name: 'Cover & style', hint: 'Theme, font and a moving effect. Optional.' },
+  { id: 'guide', name: 'Guest guide', hint: 'Dress, food, parking and stay. Optional.' },
+  { id: 'music', name: 'Music & activities', hint: 'A playlist and who is performing. Optional.' },
+  { id: 'cost', name: 'Cost & payment', hint: 'Cost per person and a payment ID. Optional.' },
+  { id: 'decor', name: 'Decorations & photos', hint: 'Emojis, a sticker, colour and photos. Optional.' },
+  { id: 'rsvp', name: 'RSVP & guest limits', hint: 'Plus ones, capacity, visibility and approval. Optional.' },
+  { id: 'questions', name: 'Custom questions', hint: 'Up to 10 questions for guests. Optional.' },
+  { id: 'review', name: 'Review & publish', hint: 'Check the invite, then publish.' },
 ];
+
+const SHORT_THEME_IDS = ['birthday', 'dinner', 'house-party', 'birthday-party'];
+
+const fieldClass =
+  'w-full px-4 py-2.5 rounded-xl border border-[#3a3a3a] bg-[#221f1c] text-[#f5f2ea] placeholder:text-[#777777] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF00]';
 
 export default function NewEventPage() {
   const router = useRouter();
   const { user } = useAuth();
   const { dict } = useAppTheme();
+  const draftIdRef = useRef(`draft-${Date.now()}`);
+
+  const [mode, setMode] = useState<'quick' | 'full' | null>(null);
+  const [openSection, setOpenSection] = useState('essentials');
+  const [showErrors, setShowErrors] = useState(false);
+  const [showAllThemes, setShowAllThemes] = useState(false);
+  const [styleMode, setStyleMode] = useState<'custom' | 'predefined' | null>(null);
+  const [askingQuestion, setAskingQuestion] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<EventCategory>('birthday');
-  const [selectedTemplate, setSelectedTemplate] = useState(TEMPLATES[0]);
+  const [formatChoice, setFormatChoice] = useState<FormatChoice>('');
   const [startAt, setStartAt] = useState('');
-
-  // Location & Online/Offline
-  const [isOnline, setIsOnline] = useState(false);
   const [onlineUrl, setOnlineUrl] = useState('');
   const [locationName, setLocationName] = useState('');
   const [address, setAddress] = useState('');
   const [hideUntilRsvp, setHideUntilRsvp] = useState(false);
-
-  // Music, Performers & Cost
   const [musicUrl, setMusicUrl] = useState('');
   const [performers, setPerformers] = useState('');
   const [costPerPerson, setCostPerPerson] = useState<number | ''>('');
   const [paymentHandle, setPaymentHandle] = useState('');
-
-  // Guest Guide (Dress Code, Food, Parking, Accommodation)
   const [dressCode, setDressCode] = useState('');
   const [foodInfo, setFoodInfo] = useState('');
   const [parkingInfo, setParkingInfo] = useState('');
   const [accommodationInfo, setAccommodationInfo] = useState('');
-
-  // Decorations & personalization
-  const [themeId, setThemeId] = useState<string>('birthday');
-  const [fontId, setFontId] = useState<FontOptionId>('playful');
-  const [effectId, setEffectId] = useState<BackgroundEffectId>('aurora');
-  const [customCoverUrl, setCustomCoverUrl] = useState<string>('');
+  const [themeId, setThemeId] = useState('');
+  const [fontId, setFontId] = useState<FontOptionId | ''>('');
+  const [effectId, setEffectId] = useState<BackgroundEffectId | ''>('');
+  const [customCoverUrl, setCustomCoverUrl] = useState('');
   const [cropperOpen, setCropperOpen] = useState(false);
   const [emojiDecorations, setEmojiDecorations] = useState<string[]>([]);
-  const [stickerId, setStickerId] = useState<string>('');
-  const [accentColor, setAccentColor] = useState<string>('');
-  const [driveAlbumUrl, setDriveAlbumUrl] = useState<string>('');
-  const [showPlaylist, setShowPlaylist] = useState<boolean>(true);
-  const [showPhotos, setShowPhotos] = useState<boolean>(true);
-  const [mapsUrlOverride, setMapsUrlOverride] = useState<string>('');
-  const [venuePhone, setVenuePhone] = useState<string>('');
-  const [venueWebsite, setVenueWebsite] = useState<string>('');
+  const [stickerId, setStickerId] = useState('');
+  const [accentColor, setAccentColor] = useState('');
+  const [driveAlbumUrl, setDriveAlbumUrl] = useState('');
+  const [showPlaylist, setShowPlaylist] = useState(false);
+  const [showPhotos, setShowPhotos] = useState(false);
+  const [mapsUrlOverride, setMapsUrlOverride] = useState('');
+  const [venuePhone, setVenuePhone] = useState('');
+  const [venueWebsite, setVenueWebsite] = useState('');
   const [autofilling, setAutofilling] = useState(false);
   const [autofillMsg, setAutofillMsg] = useState('');
   const [addressSuggestions, setAddressSuggestions] = useState<
@@ -88,129 +118,195 @@ export default function NewEventPage() {
   >([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [showDriveHelp, setShowDriveHelp] = useState(false);
-  const [driveGenerated, setDriveGenerated] = useState(false);
-
-  // RSVP settings & Inviteo 2.0 Privacy / Questionnaire
-  const [allowPlusOnes, setAllowPlusOnes] = useState(true);
-  const [maxPlusOnes, setMaxPlusOnes] = useState(1);
+  const [plusOnesChoice, setPlusOnesChoice] = useState<YesNo>('');
+  const [maxPlusOnes, setMaxPlusOnes] = useState<number | ''>('');
   const [capacity, setCapacity] = useState<number | ''>('');
-  const [visibility, setVisibility] = useState<'unlisted' | 'private' | 'public'>('unlisted');
+  const [visibilityChoice, setVisibilityChoice] = useState<VisibilityChoice>('');
   const [eventPassword, setEventPassword] = useState('');
-  const [requireApproval, setRequireApproval] = useState(false);
+  const [requireChoice, setRequireChoice] = useState<YesNo>('');
   const [registryUrl, setRegistryUrl] = useState('');
   const [questionnaires, setQuestionnaires] = useState<Array<{ id: string; prompt: string; required: boolean }>>([]);
   const [newQuestionPrompt, setNewQuestionPrompt] = useState('');
   const [guestEditableFields, setGuestEditableFields] = useState({
-    music: true,
+    music: false,
     food: false,
-    photos: true,
+    photos: false,
   });
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const tpl = params.get('template');
-    if (!tpl) return;
-    const matched = getThemeById(tpl);
-    setThemeId(matched.id);
-    setFontId(matched.defaultFont);
-    setEffectId(matched.defaultEffect);
-    setAccentColor(matched.colors.primary);
-    const builderTpl = TEMPLATES.find((t) => t.id === matched.id);
-    if (builderTpl) {
-      setSelectedTemplate(builderTpl);
-      setCategory(builderTpl.category);
-    }
-  }, []);
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const isOnline = formatChoice === 'online';
+
+  const values: CreateFormValues = useMemo(
+    () => ({
+      title,
+      description,
+      formatChoice,
+      startAt,
+      locationName,
+      address,
+      onlineUrl,
+      hideUntilRsvp,
+      themeId,
+      fontId,
+      effectId,
+      accentColor,
+      driveAlbumUrl,
+      showPlaylist,
+      showPhotos,
+      musicUrl,
+      performers,
+      costPerPerson,
+      paymentHandle,
+      dressCode,
+      foodInfo,
+      parkingInfo,
+      accommodationInfo,
+      plusOnesChoice,
+      maxPlusOnes,
+      capacity,
+      visibilityChoice,
+      eventPassword,
+      registryUrl,
+      approvalChoice: requireChoice,
+      guestMusic: guestEditableFields.music,
+      guestFood: guestEditableFields.food,
+      guestPhotos: guestEditableFields.photos,
+      questionnaires,
+      emojiDecorations,
+      stickerId,
+      mapsUrlOverride,
+      venuePhone,
+      venueWebsite,
+      mode,
+      styleMode,
+      openSection,
+    }),
+    [
+      title, description, formatChoice, startAt, locationName, address, onlineUrl, hideUntilRsvp,
+      themeId, fontId, effectId, accentColor, driveAlbumUrl, showPlaylist, showPhotos, musicUrl,
+      performers, costPerPerson, paymentHandle, dressCode, foodInfo, parkingInfo, accommodationInfo,
+      plusOnesChoice, maxPlusOnes, capacity, visibilityChoice, eventPassword, requireChoice, registryUrl,
+      guestEditableFields, questionnaires, emojiDecorations, stickerId, mapsUrlOverride, venuePhone,
+      venueWebsite, mode, styleMode, openSection,
+    ],
+  );
+
+  const errors = essentialsErrors(values);
+  const ready = essentialsComplete(values);
+  const added = addedSectionCount(values);
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
+
+  const applyValues = (next: CreateFormValues) => {
+    setTitle(next.title || '');
+    setDescription(next.description || '');
+    setFormatChoice(next.formatChoice || '');
+    setStartAt(next.startAt || '');
+    setLocationName(next.locationName || '');
+    setAddress(next.address || '');
+    setOnlineUrl(next.onlineUrl || '');
+    setHideUntilRsvp(Boolean(next.hideUntilRsvp));
+    setThemeId(next.themeId || '');
+    setFontId((next.fontId || '') as FontOptionId | '');
+    setEffectId((next.effectId || '') as BackgroundEffectId | '');
+    setAccentColor(next.accentColor || '');
+    setDriveAlbumUrl(next.driveAlbumUrl || '');
+    setShowPlaylist(Boolean(next.showPlaylist));
+    setShowPhotos(Boolean(next.showPhotos));
+    setMusicUrl(next.musicUrl || '');
+    setPerformers(next.performers || '');
+    setCostPerPerson(next.costPerPerson ?? '');
+    setPaymentHandle(next.paymentHandle || '');
+    setDressCode(next.dressCode || '');
+    setFoodInfo(next.foodInfo || '');
+    setParkingInfo(next.parkingInfo || '');
+    setAccommodationInfo(next.accommodationInfo || '');
+    setPlusOnesChoice(next.plusOnesChoice || '');
+    setMaxPlusOnes(next.maxPlusOnes ?? '');
+    setCapacity(next.capacity ?? '');
+    setVisibilityChoice(next.visibilityChoice || '');
+    setEventPassword(next.eventPassword || '');
+    setRegistryUrl(next.registryUrl || '');
+    setRequireChoice(next.approvalChoice || '');
+    setGuestEditableFields({
+      music: Boolean(next.guestMusic),
+      food: Boolean(next.guestFood),
+      photos: Boolean(next.guestPhotos),
+    });
+    setQuestionnaires(Array.isArray(next.questionnaires) ? next.questionnaires : []);
+    setEmojiDecorations(Array.isArray(next.emojiDecorations) ? next.emojiDecorations : []);
+    setStickerId(next.stickerId || '');
+    setMapsUrlOverride(next.mapsUrlOverride || '');
+    setVenuePhone(next.venuePhone || '');
+    setVenueWebsite(next.venueWebsite || '');
+    setMode(next.mode || 'full');
+    setStyleMode(next.styleMode || (next.themeId ? 'predefined' : null));
+    setOpenSection(next.openSection || 'essentials');
+  };
+
+  const persistDraft = () => {
+    const current = valuesRef.current;
+    const dirty =
+      current.title ||
+      current.startAt ||
+      current.locationName ||
+      current.themeId ||
+      current.description ||
+      current.formatChoice;
+    if (!dirty) return;
+    const saved = upsertEventDraft({
+      id: draftIdRef.current,
+      title: current.title,
+      updatedAt: new Date().toISOString(),
+      values: current,
+    });
+    setSavedAt(saved.updatedAt);
+  };
+  const persistRef = useRef(persistDraft);
+  persistRef.current = persistDraft;
+
   useEffect(() => {
-    const draft = localStorage.getItem('inviteo_event_draft');
-    if (draft) {
-      try {
-        const parsed = JSON.parse(draft);
-        if (parsed.title) setTitle(parsed.title);
-        if (parsed.description) setDescription(parsed.description);
-        if (parsed.category) setCategory(parsed.category);
-        if (parsed.startAt) setStartAt(parsed.startAt);
-        if (parsed.locationName) setLocationName(parsed.locationName);
-        if (parsed.address) setAddress(parsed.address);
-        if (parsed.isOnline !== undefined) setIsOnline(parsed.isOnline);
-        if (parsed.onlineUrl) setOnlineUrl(parsed.onlineUrl);
-        if (parsed.musicUrl) setMusicUrl(parsed.musicUrl);
-        if (parsed.performers) setPerformers(parsed.performers);
-        if (parsed.costPerPerson) setCostPerPerson(parsed.costPerPerson);
-        if (parsed.dressCode) setDressCode(parsed.dressCode);
-        if (parsed.foodInfo) setFoodInfo(parsed.foodInfo);
-        if (parsed.parkingInfo) setParkingInfo(parsed.parkingInfo);
-        if (parsed.accommodationInfo) setAccommodationInfo(parsed.accommodationInfo);
-      } catch (e) {
-        console.warn('Failed to parse draft', e);
+    const params = new URLSearchParams(window.location.search);
+    const draftId = params.get('draft');
+    if (draftId) {
+      const draft = getEventDraft(draftId);
+      if (draft) {
+        draftIdRef.current = draft.id;
+        applyValues({ ...emptyCreateValues(), ...draft.values });
+        setSavedAt(draft.updatedAt);
+        return;
       }
     }
+    listEventDrafts();
+    const tpl = params.get('template');
+    if (!tpl) return;
+    const matched = INVITE_THEMES.find((theme) => theme.id === tpl);
+    if (!matched) return;
+    setStyleMode('predefined');
+    setThemeId(matched.id);
+    setFontId(matched.defaultFont);
+    setEffectId(matched.defaultEffect);
+    setMode('quick');
   }, []);
 
-  const saveLocalDraft = () => {
-    localStorage.setItem(
-      'inviteo_event_draft',
-      JSON.stringify({
-        title,
-        description,
-        category,
-        startAt,
-        locationName,
-        address,
-        isOnline,
-        onlineUrl,
-        musicUrl,
-        performers,
-        costPerPerson,
-        dressCode,
-        foodInfo,
-        parkingInfo,
-        accommodationInfo,
-      })
-    );
-  };
-
-  // Pre-fill the Google Drive album link from the owner's env config, if set
   useEffect(() => {
-    const envDrive = process.env.NEXT_PUBLIC_GOOGLE_DRIVE_FOLDER_URL;
-    if (envDrive) setDriveAlbumUrl(envDrive);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const timer = window.setInterval(() => persistRef.current(), 30000);
+    const tick = window.setInterval(() => setNowTick(Date.now()), 20000);
+    return () => {
+      window.clearInterval(timer);
+      window.clearInterval(tick);
+    };
   }, []);
 
-  const handleOpenDriveToCreateFolder = () => {
-    window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener,noreferrer');
-    setShowDriveHelp(true);
-  };
-
-  const sticker = STICKERS.find((s) => s.id === stickerId);
-
-  const toggleEmoji = (emoji: string) => {
-    setEmojiDecorations((current) =>
-      current.includes(emoji)
-        ? current.filter((e) => e !== emoji)
-        : current.length >= MAX_EMOJI_DECORATIONS
-          ? current
-          : [...current, emoji]
-    );
-  };
-
-  // Live debounced address/venue autofill suggestions
   useEffect(() => {
     const query = (address.trim().length >= 3 ? address : locationName).trim();
-    if (isOnline || query.length < 3 || !showSuggestions) {
-      return;
-    }
+    if (isOnline || query.length < 3 || !showSuggestions) return;
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(`/api/places/autocomplete?q=${encodeURIComponent(query)}`);
         const data = await res.json();
-        if (data.success && Array.isArray(data.suggestions)) {
-          setAddressSuggestions(data.suggestions);
-        }
+        if (data.success && Array.isArray(data.suggestions)) setAddressSuggestions(data.suggestions);
       } catch {
         // ignore
       }
@@ -218,12 +314,25 @@ export default function NewEventPage() {
     return () => clearTimeout(timer);
   }, [address, locationName, isOnline, showSuggestions]);
 
-  // Fetches venue details from Google Places (New) when a key is configured;
-  // without a key it attaches a Google Maps search link automatically.
+  const handleOpenDriveToCreateFolder = () => {
+    window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener,noreferrer');
+    setShowDriveHelp(true);
+  };
+
+  const toggleEmoji = (emoji: string) => {
+    setEmojiDecorations((current) =>
+      current.includes(emoji)
+        ? current.filter((item) => item !== emoji)
+        : current.length >= MAX_EMOJI_DECORATIONS
+          ? current
+          : [...current, emoji],
+    );
+  };
+
   const autoFillFromGoogle = async () => {
     const query = (locationName || address || '').trim();
     if (!query) {
-      alert(dict.event.autofillNeedName);
+      setError(dict.event.autofillNeedName);
       return;
     }
     setAutofilling(true);
@@ -253,79 +362,87 @@ export default function NewEventPage() {
         setAutofillMsg(dict.event.autofillDone);
         return;
       }
-
-      // Free OpenStreetMap Nominatim lookup fallback + Google Maps search URL
       setMapsUrlOverride(mapsSearchUrl);
       const osmRes = await fetch(
         `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`,
-        { headers: { Accept: 'application/json' } }
+        { headers: { Accept: 'application/json' } },
       );
       if (osmRes.ok) {
         const results = await osmRes.json();
         if (Array.isArray(results) && results[0]?.display_name) {
           setAddress(results[0].display_name);
-          setAutofillMsg('✓ Address auto-filled & Google Maps link attached!');
+          setAutofillMsg('Address filled and a Google Maps link attached.');
           return;
         }
       }
-      setAutofillMsg('✓ Google Maps directions link attached for this venue.');
+      setAutofillMsg('A Google Maps link is attached for this venue.');
     } catch {
       setMapsUrlOverride(mapsSearchUrl);
-      setAutofillMsg('✓ Google Maps directions link attached for this venue.');
+      setAutofillMsg('A Google Maps link is attached for this venue.');
     } finally {
       setAutofilling(false);
     }
   };
 
+  const applyTheme = (id: string) => {
+    const theme = INVITE_THEMES.find((item) => item.id === id);
+    if (!theme) return;
+    setStyleMode('predefined');
+    setThemeId(theme.id);
+    setAccentColor('');
+    setFontId(theme.defaultFont);
+    setEffectId(theme.defaultEffect);
+  };
+
   const handleSubmit = async (publishNow = false) => {
-    if (!title.trim()) {
-      setError('Please provide an event title');
+    if (publishNow && !ready) {
+      setShowErrors(true);
+      setError('Essentials are still missing.');
+      if (mode === 'full') setOpenSection('essentials');
       return;
     }
-
+    if (!title.trim()) {
+      setShowErrors(true);
+      setError('Add an event title before saving to your account.');
+      return;
+    }
     setError(null);
     setLoading(true);
-
     try {
-      const isoDate = startAt ? new Date(startAt).toISOString() : new Date(Date.now() + 86400000 * 7).toISOString();
-
-      const performerList = performers
-        ? performers.split(',').map((p) => p.trim()).filter(Boolean)
-        : [];
-
-      const activeTheme = getThemeById(themeId);
+      const usingPreset = styleMode === 'predefined' && Boolean(themeId);
+      const usingCustom = styleMode === 'custom';
+      const chosen = usingPreset ? getThemeById(themeId) : null;
       const payload = {
         event: {
           title,
           description,
-          category,
-          templateId: themeId,
-          coverPath: customCoverUrl || activeTheme.coverPath || selectedTemplate.cover,
+          templateId: usingPreset ? themeId : usingCustom ? 'plain' : 'birthday',
+          coverPath: usingCustom ? customCoverUrl : chosen?.coverPath || '',
           themeConfig: {
-            themeId,
-            fontId,
-            effectId,
-            accentColor: accentColor || activeTheme.colors.primary,
+            themeId: usingPreset ? themeId : usingCustom ? 'plain' : 'birthday',
+            fontId: usingPreset ? chosen?.defaultFont || '' : fontId || 'editorial',
+            effectId: usingPreset ? chosen?.defaultEffect || 'none' : effectId || 'none',
+            accentColor: usingCustom ? accentColor || '#D7FF00' : '',
           },
-          startAt: isoDate,
+          startAt: new Date(startAt).toISOString(),
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
           location: {
-            name: isOnline ? (locationName || 'Online Virtual Space') : (locationName || 'Grand Hall / Venue'),
+            name: locationName.trim(),
             address: isOnline ? '' : address,
             isOnline,
             onlineUrl: isOnline ? onlineUrl : '',
             hideUntilRsvp,
           },
           musicUrl,
-          performers: performerList,
-          costPerPerson: costPerPerson ? Number(costPerPerson) : 0,
+          performers: performers.split(',').map((part) => part.trim()).filter(Boolean),
+          costPerPerson: costPerPerson === '' ? 0 : Number(costPerPerson),
           paymentHandle,
-          visibility,
+          ...(visibilityChoice ? { visibility: visibilityChoice } : {}),
           rsvpSettings: {
-            allowPlusOnes,
-            maxPlusOnesPerGuest: maxPlusOnes,
-            capacity: capacity ? Number(capacity) : null,
-            requireApproval,
+            allowPlusOnes: plusOnesChoice === 'yes',
+            maxPlusOnesPerGuest: plusOnesChoice === 'yes' && maxPlusOnes !== '' ? Number(maxPlusOnes) : 0,
+            capacity: capacity === '' ? null : Number(capacity),
+            requireApproval: requireChoice === 'yes',
           },
           password: eventPassword.trim() || undefined,
           registryUrl: registryUrl.trim() || undefined,
@@ -348,956 +465,675 @@ export default function NewEventPage() {
         ownerId: user?.uid || 'demo-host-1',
         publish: publishNow,
       };
-
       const res = await authFetch('/api/events', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-
       const rawText = await res.text();
-      let data: any = null;
+      let data: { success?: boolean; error?: string; event?: { id: string } } | null = null;
       try {
         data = rawText ? JSON.parse(rawText) : null;
       } catch {
         throw new Error(
           res.status === 401
             ? 'Please sign in first to save or publish your invitation.'
-            : 'Server returned an unexpected response while saving your event. Please try again.'
+            : 'Server returned an unexpected response while saving your event. Please try again.',
         );
       }
-
-      if (!res.ok || !data?.success) {
+      if (!res.ok || !data?.success || !data.event) {
         throw new Error(data?.error || (res.status === 401 ? 'Please sign in first to publish.' : 'Failed to create event'));
       }
-
-      localStorage.removeItem('inviteo_event_draft');
-
+      removeEventDraft(draftIdRef.current);
       router.push(`/app/events/${data.event.id}${publishNow ? '?published=1' : ''}`);
-    } catch (err: any) {
-      setError(err.message || 'Something went wrong');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="max-w-7xl mx-auto py-4">
-      <div className="flex flex-col md:flex-row items-start justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-3xl font-serif font-bold tracking-tight text-foreground">
-            {dict.event.createTitle}
-          </h1>
-          <p className="text-sm text-muted mt-1">
-            Design your invitation, set guest capacity, and prepare to bring people together.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            isLoading={loading}
-            onClick={() => {
-              saveLocalDraft();
-              if (title.trim()) {
-                handleSubmit(false);
-              } else {
-                alert('Draft saved locally! Add an event title to save it to your account.');
-              }
-            }}
-          >
-            <Save className="w-4 h-4" />
-            {dict.event.saveDraft}
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            isLoading={loading}
-            onClick={() => handleSubmit(true)}
-          >
-            <Share2 className="w-4 h-4" />
-            {dict.event.publish}
-          </Button>
-        </div>
-      </div>
+  const saveDraft = () => {
+    persistRef.current();
+    setSavedAt(new Date().toISOString());
+  };
 
-      {error && (
-        <div className="mb-6 p-4 rounded-xl bg-declined/10 text-declined border border-declined/20 text-sm">
-          {error}
+  const openAndSave = (id: string) => {
+    setOpenSection(id);
+    persistRef.current();
+  };
+
+  const goNext = () => {
+    const index = SECTIONS.findIndex((section) => section.id === openSection);
+    if (openSection === 'essentials' && !ready) {
+      setShowErrors(true);
+      return;
+    }
+    const next = SECTIONS[Math.min(SECTIONS.length - 1, index + 1)];
+    openAndSave(next.id);
+  };
+
+  const goBack = () => {
+    const index = SECTIONS.findIndex((section) => section.id === openSection);
+    const prev = SECTIONS[Math.max(0, index - 1)];
+    openAndSave(prev.id);
+  };
+
+  const themes = showAllThemes
+    ? INVITE_THEMES
+    : SHORT_THEME_IDS.map((id) => INVITE_THEMES.find((theme) => theme.id === id)).filter(Boolean);
+
+  const choiceButton = (on: boolean) =>
+    `min-h-[44px] rounded-full border px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D7FF00] ${
+      on ? 'bg-[#D7FF00] text-[#151515] border-[#D7FF00]' : 'bg-transparent text-[#f5f2ea] border-[#777777]'
+    }`;
+
+  const suggestionList = (
+    items: typeof addressSuggestions,
+    onPick: (item: (typeof addressSuggestions)[number]) => void,
+  ) =>
+    showSuggestions && items.length > 0 ? (
+      <ul role="listbox" className="absolute z-30 left-0 right-0 mt-1 rounded-2xl border border-[#3a3a3a] bg-[#221f1c] overflow-hidden">
+        {items.map((item, idx) => (
+          <li key={`${item.address}-${idx}`}>
+            <button
+              type="button"
+              onClick={() => onPick(item)}
+              className="w-full text-left px-4 py-3 hover:bg-white/5 flex items-start gap-2"
+            >
+              <MapPin className="w-4 h-4 text-[#FF3D9A] mt-0.5 shrink-0" />
+              <span className="min-w-0">
+                <span className="block text-xs font-bold truncate">{item.name}</span>
+                <span className="block text-[11px] text-[#777777] truncate">{item.address}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    ) : null;
+
+  const essentialsFields = (
+    <div className="space-y-4">
+      <Input
+        label={dict.event.titleLabel}
+        placeholder={dict.event.titlePlaceholder}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        error={showErrors ? errors.title : undefined}
+        aria-invalid={showErrors && Boolean(errors.title)}
+      />
+      <label className="block text-xs font-semibold uppercase tracking-wider text-[#777777]">
+        {dict.event.descriptionLabel}
+        <textarea
+          rows={3}
+          className={`${fieldClass} mt-1.5`}
+          placeholder={dict.event.descriptionPlaceholder}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+      </label>
+      <Input
+        label={dict.event.startAtLabel}
+        type="datetime-local"
+        value={startAt}
+        onChange={(e) => setStartAt(e.target.value)}
+        error={showErrors ? errors.startAt : undefined}
+        aria-invalid={showErrors && Boolean(errors.startAt)}
+      />
+      <fieldset>
+        <legend className="text-xs font-semibold uppercase tracking-wider text-[#777777]">Event format</legend>
+        <div className="grid grid-cols-2 gap-2 mt-1.5">
+          <button type="button" aria-pressed={formatChoice === 'in-person'} className={choiceButton(formatChoice === 'in-person')} onClick={() => setFormatChoice('in-person')}>
+            <MapPin className="w-3.5 h-3.5 inline mr-1" /> In-person
+          </button>
+          <button type="button" aria-pressed={formatChoice === 'online'} className={choiceButton(formatChoice === 'online')} onClick={() => setFormatChoice('online')}>
+            <Video className="w-3.5 h-3.5 inline mr-1" /> Online
+          </button>
+        </div>
+        {showErrors && errors.format && <p className="text-xs text-[#FF3D9A] mt-1">{errors.format}</p>}
+      </fieldset>
+      {formatChoice && (
+        <div className="relative">
+          <Input
+            label={dict.event.locationLabel}
+            placeholder={dict.event.locationPlaceholder}
+            value={locationName}
+            onFocus={() => setShowSuggestions(true)}
+            onChange={(e) => {
+              setLocationName(e.target.value);
+              setShowSuggestions(true);
+            }}
+            error={showErrors ? errors.location : undefined}
+          />
+          {suggestionList(locationName.trim().length >= 3 ? addressSuggestions : [], (item) => {
+            setLocationName(item.name);
+            setAddress(item.address);
+            setMapsUrlOverride(item.mapsUrl);
+            if (item.phone) setVenuePhone(item.phone);
+            if (item.website) setVenueWebsite(item.website);
+            setShowSuggestions(false);
+            setAddressSuggestions([]);
+          })}
         </div>
       )}
-
-      {/* Split-screen Studio */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Editor (7 columns) */}
-        <div className="lg:col-span-7 space-y-6">
-          {/* Theme Studio — cover drives the live 3D preview */}
-          <Card className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-                  1. Theme, Cover &amp; Style
-                </h2>
-                <p className="text-xs text-muted mt-1">
-                  Upload a cover for the 3D preview, pick a font, then choose a moving effect that guests will notice.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setCropperOpen(true)}
-                  className="min-h-[38px]"
-                >
-                  <Crop className="w-3.5 h-3.5 mr-1.5" />
-                  Upload Cover
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    const pick = pickRandomThemeSelection();
-                    setThemeId(pick.themeId);
-                    setFontId(pick.fontId);
-                    setEffectId(pick.effectId);
-                    setAccentColor(pick.accentColor);
-                    const t = getThemeById(pick.themeId);
-                    setSelectedTemplate({
-                      id: t.id,
-                      category: t.category,
-                      title: t.name,
-                      cover: t.coverPath,
-                    });
-                  }}
-                  className="min-h-[38px]"
-                >
-                  <Shuffle className="w-3.5 h-3.5 mr-1.5" />
-                  Randomize
-                </Button>
-              </div>
-            </div>
-
-            {customCoverUrl && (
-              <div className="flex items-center gap-3 rounded-2xl border border-border bg-black/5 dark:bg-white/5 p-2.5">
-                <img src={customCoverUrl} alt="Custom cover" className="w-16 h-16 rounded-xl object-cover" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-foreground">Custom cover attached</p>
-                  <p className="text-[11px] text-muted">This image drives the live 3D preview on the right.</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setCustomCoverUrl('')}
-                  className="text-xs text-declined hover:underline shrink-0"
-                >
-                  Remove
-                </button>
-              </div>
+      {formatChoice === 'in-person' && (
+        <div className="space-y-3">
+          <div className="relative">
+            <Input
+              label="Detailed address"
+              placeholder="e.g. 100 Sunset Blvd, Indiranagar, Bengaluru"
+              value={address}
+              onFocus={() => setShowSuggestions(true)}
+              onChange={(e) => {
+                setAddress(e.target.value);
+                setShowSuggestions(true);
+              }}
+              error={showErrors ? errors.address : undefined}
+            />
+            {suggestionList(addressSuggestions, (item) => {
+              if (!locationName.trim()) setLocationName(item.name);
+              setAddress(item.address);
+              setMapsUrlOverride(item.mapsUrl);
+              if (item.phone) setVenuePhone(item.phone);
+              if (item.website) setVenueWebsite(item.website);
+              setShowSuggestions(false);
+              setAddressSuggestions([]);
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="secondary" size="sm" type="button" onClick={autoFillFromGoogle} isLoading={autofilling}>
+              <MapPin className="w-3.5 h-3.5" /> {dict.event.autofill}
+            </Button>
+            {(mapsUrlOverride || locationName.trim() || address.trim()) && (
+              <a
+                href={mapsUrlOverride || buildGoogleMapsSearchUrl(address || locationName)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#FF3D9A]"
+              >
+                <ExternalLink className="w-3.5 h-3.5" /> Preview on Google Maps
+              </a>
             )}
+          </div>
+          {autofillMsg && <p className="text-xs text-[#FF3D9A]">{autofillMsg}</p>}
+          <label className="flex items-center gap-2 text-xs text-[#f5f2ea]">
+            <input type="checkbox" checked={hideUntilRsvp} onChange={(e) => setHideUntilRsvp(e.target.checked)} className="accent-[#D7FF00]" />
+            {dict.event.hideLocationUntilRsvp}
+          </label>
+        </div>
+      )}
+      {formatChoice === 'online' && (
+        <Input
+          label="Meeting link"
+          placeholder="https://meet.google.com/xyz-abcd-efg"
+          value={onlineUrl}
+          onChange={(e) => setOnlineUrl(e.target.value)}
+        />
+      )}
+    </div>
+  );
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-64 overflow-y-auto pr-1">
-              {INVITE_THEMES.map((t) => (
+  const pickedPreset = styleMode === 'predefined' && themeId ? getThemeById(themeId) : null;
+  const previewThemeId = pickedPreset ? pickedPreset.id : styleMode === 'custom' ? 'plain' : 'birthday';
+  const previewFont = (pickedPreset ? pickedPreset.defaultFont : fontId || 'editorial') as FontOptionId;
+  const previewEffect = (
+    pickedPreset ? pickedPreset.defaultEffect : styleMode === 'custom' ? effectId || 'none' : 'none'
+  ) as BackgroundEffectId;
+
+  const themePicker = (
+    <div className="space-y-4">
+      <p className="text-xs font-semibold uppercase tracking-wider text-[#777777]">Theme</p>
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Theme">
+        <button
+          type="button"
+          aria-pressed={styleMode === 'custom'}
+          onClick={() => {
+            setStyleMode('custom');
+            setThemeId('');
+            setAccentColor('');
+          }}
+          className={choiceButton(styleMode === 'custom')}
+        >
+          Custom
+        </button>
+        <button
+          type="button"
+          aria-pressed={styleMode === 'predefined'}
+          onClick={() => setStyleMode('predefined')}
+          className={choiceButton(styleMode === 'predefined')}
+        >
+          Predefined
+        </button>
+      </div>
+      {styleMode === 'predefined' && (
+        <div className="space-y-3">
+          <div className="flex justify-end">
+            <button type="button" className="text-xs font-semibold text-[#FF3D9A] underline-offset-2 hover:underline" onClick={() => setShowAllThemes((open) => !open)}>
+              {showAllThemes ? 'Show fewer' : 'See all'}
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {themes.map((theme) => theme && (
+              <button
+                key={theme.id}
+                type="button"
+                aria-pressed={themeId === theme.id}
+                onClick={() => applyTheme(theme.id)}
+                className={`rounded-xl border p-2.5 min-h-[76px] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${themeId === theme.id ? 'border-[#D7FF00]' : 'border-[#3a3a3a]'}`}
+                style={{ backgroundColor: theme.colors.canvas, color: theme.colors.text }}
+              >
+                <span className="block text-[10px] uppercase tracking-wider opacity-70">{theme.category}</span>
+                <span className="block text-xs font-bold mt-2">{theme.name}</span>
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-[#777777]">The theme sets the heading font, accent and background. Change the event name in Essentials.</p>
+        </div>
+      )}
+      {styleMode === 'custom' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setCropperOpen(true)}>
+              <Crop className="w-3.5 h-3.5" /> Photo background
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const pick = pickRandomThemeSelection();
+                setFontId(pick.fontId);
+                setEffectId(pick.effectId);
+                setAccentColor(pick.accentColor);
+              }}
+            >
+              <Shuffle className="w-3.5 h-3.5" /> Randomize
+            </Button>
+          </div>
+          {customCoverUrl && (
+            <div className="flex items-center gap-3">
+              <img src={customCoverUrl} alt="Custom cover" className="w-14 h-14 rounded-xl object-cover" />
+              <button type="button" className="text-xs text-[#FF3D9A]" onClick={() => setCustomCoverUrl('')}>Remove photo</button>
+            </div>
+          )}
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] mb-2">Heading font</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {FONT_OPTIONS.map((font) => (
                 <button
-                  key={t.id}
+                  key={font.id}
                   type="button"
-                  onClick={() => {
-                    setThemeId(t.id);
-                    setFontId(t.defaultFont);
-                    setEffectId(t.defaultEffect);
-                    setAccentColor(t.colors.primary);
-                    setSelectedTemplate({
-                      id: t.id,
-                      category: t.category,
-                      title: t.name,
-                      cover: t.coverPath,
-                    });
-                  }}
-                  className={`group relative rounded-xl overflow-hidden border-2 text-left transition-all p-2.5 min-h-[76px] flex flex-col justify-between ${
-                    themeId === t.id
-                      ? 'border-primary ring-2 ring-primary/30'
-                      : 'border-border hover:border-primary/50'
-                  }`}
-                  style={{
-                    backgroundColor: t.colors.canvas,
-                    color: t.colors.text,
-                  }}
+                  aria-pressed={(fontId || 'editorial') === font.id}
+                  onClick={() => setFontId(font.id)}
+                  className={`rounded-2xl border px-3 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${(fontId || 'editorial') === font.id ? 'border-[#D7FF00]' : 'border-[#3a3a3a]'}`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span
-                      className="w-3.5 h-3.5 rounded-full border"
-                      style={{ backgroundColor: t.colors.primary, borderColor: t.colors.border }}
-                    />
-                    <span className="text-[10px] uppercase tracking-wider opacity-70">{t.category}</span>
-                  </div>
-                  <span className="text-xs font-bold leading-tight mt-2">{t.name}</span>
+                  <span className="block text-2xl leading-none text-[#f5f2ea]" style={{ fontFamily: font.displayFont }}>{font.sample}</span>
+                  <span className="block text-[11px] text-[#777777] mt-1">{font.label}</span>
                 </button>
               ))}
             </div>
-
-            <div className="space-y-2 pt-2 border-t border-border/60">
-              <label className="text-xs font-semibold text-muted uppercase tracking-wider">
-                Typography — pick a font guests will see
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {FONT_OPTIONS.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setFontId(f.id)}
-                    className={`rounded-2xl border px-3 py-3 text-left transition-all min-h-[64px] ${
-                      fontId === f.id
-                        ? 'border-primary ring-2 ring-primary/25 bg-primary/5'
-                        : 'border-border hover:border-primary/40 bg-surface/40'
-                    }`}
-                  >
-                    <span className="block text-base font-semibold text-foreground" style={{ fontFamily: f.displayFont }}>
-                      {f.sample}
-                    </span>
-                    <span className="block text-[11px] text-muted mt-1">{f.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2 pt-2 border-t border-border/60">
-              <label className="text-xs font-semibold text-muted uppercase tracking-wider">
-                Moving effects — choose one, preview it live, then save
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {BACKGROUND_EFFECTS.map((ef) => (
-                  <button
-                    key={ef.id}
-                    type="button"
-                    onClick={() => setEffectId(ef.id)}
-                    className={`relative overflow-hidden rounded-2xl border px-3 py-3 text-left min-h-[78px] transition-all ${
-                      effectId === ef.id
-                        ? 'border-primary ring-2 ring-primary/25'
-                        : 'border-border hover:border-primary/40'
-                    }`}
-                    style={{ backgroundColor: getThemeById(themeId).colors.canvas }}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 opacity-50 motion-reduce:hidden"
-                      style={
-                        ef.id === 'aurora' || ef.id === 'orbs' || ef.id === 'shimmer'
-                          ? {
-                              background: `radial-gradient(circle at 20% 20%, ${accentColor || getThemeById(themeId).colors.primary}66, transparent 55%), radial-gradient(circle at 80% 80%, ${accentColor || getThemeById(themeId).colors.primary}33, transparent 50%)`,
-                              animation: 'pulse 2.8s ease-in-out infinite',
-                            }
-                          : ef.id === 'starfield'
-                            ? {
-                                backgroundImage: `radial-gradient(${getThemeById(themeId).colors.text} 1px, transparent 1px)`,
-                                backgroundSize: '14px 14px',
-                              }
-                            : ef.id === 'grain'
-                              ? {
-                                  backgroundImage: `radial-gradient(${getThemeById(themeId).colors.muted} 0.7px, transparent 0.7px)`,
-                                  backgroundSize: '8px 8px',
-                                }
-                              : undefined
-                      }
-                    />
-                    <span className="relative text-xs font-bold text-foreground">{ef.label}</span>
-                    <span className="relative block text-[11px] text-muted mt-1">{ef.description}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </Card>
-
-          {/* Details */}
-          <Card className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              2. Event Details & Format
-            </h2>
-            <Input
-              label={dict.event.titleLabel}
-              placeholder={dict.event.titlePlaceholder}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-            <div className="flex flex-col gap-1.5 text-left">
-              <label className="text-xs font-semibold text-muted uppercase tracking-wider">
-                {dict.event.descriptionLabel}
-              </label>
-              <textarea
-                rows={3}
-                className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground placeholder:text-muted/60 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
-                placeholder={dict.event.descriptionPlaceholder}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label={dict.event.startAtLabel}
-                type="datetime-local"
-                value={startAt}
-                onChange={(e) => setStartAt(e.target.value)}
-              />
-
-              {/* Event Type Toggle: Online vs In-Person */}
-              <div className="flex flex-col gap-1.5 text-left">
-                <label className="text-xs font-semibold text-muted uppercase tracking-wider">
-                  Event Format
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsOnline(false)}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${!isOnline
-                      ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                      : 'border-border bg-surface/50 text-muted hover:text-foreground'
-                      }`}
-                  >
-                    <MapPin className="w-3.5 h-3.5" />
-                    In-Person
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsOnline(true)}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${isOnline
-                      ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                      : 'border-border bg-surface/50 text-muted hover:text-foreground'
-                      }`}
-                  >
-                    <Video className="w-3.5 h-3.5" />
-                    Online Event
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Venue or Online Link */}
-            {isOnline ? (
-              <Input
-                label="Virtual Meeting Link (Google Meet, Zoom, etc.)"
-                placeholder="https://meet.google.com/xyz-abcd-efg"
-                value={onlineUrl}
-                onChange={(e) => setOnlineUrl(e.target.value)}
-              />
-            ) : (
-              <>
-                <div className="relative">
-                  <Input
-                    label={dict.event.locationLabel}
-                    placeholder={dict.event.locationPlaceholder}
-                    autoComplete="organization"
-                    value={locationName}
-                    onFocus={() => setShowSuggestions(true)}
-                    onChange={(e) => {
-                      setLocationName(e.target.value);
-                      setShowSuggestions(true);
-                    }}
-                  />
-                  {showSuggestions && locationName.trim().length >= 3 && addressSuggestions.length > 0 && (
-                    <ul
-                      role="listbox"
-                      aria-label="Venue suggestions"
-                      className="absolute z-30 left-0 right-0 mt-1 rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden divide-y divide-border/60"
-                    >
-                      {addressSuggestions.map((item, idx) => (
-                        <li key={`venue-${item.address}-${idx}`}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setLocationName(item.name);
-                              setAddress(item.address);
-                              setMapsUrlOverride(item.mapsUrl);
-                              if (item.phone) setVenuePhone(item.phone);
-                              if (item.website) setVenueWebsite(item.website);
-                              setAutofillMsg('✓ Venue & Google Maps directions autofilled!');
-                              setShowSuggestions(false);
-                              setAddressSuggestions([]);
-                            }}
-                            className="w-full text-left px-4 py-3 hover:bg-primary/10 transition-colors flex items-start gap-2.5"
-                          >
-                            <MapPin className="w-4 h-4 text-primary mt-0.5 shrink-0" />
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold text-foreground truncate">{item.name}</p>
-                              <p className="text-[11px] text-muted truncate">{item.address}</p>
-                            </div>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                <div className="relative">
-                  <Input
-                    label="Detailed Physical Address (Type for live autofill)"
-                    placeholder="e.g. 100 Sunset Blvd, Indiranagar, Bengaluru"
-                    autoComplete="street-address"
-                    value={address}
-                    onFocus={() => setShowSuggestions(true)}
-                    onChange={(e) => {
-                      setAddress(e.target.value);
-                      setShowSuggestions(true);
-                    }}
-                  />
-                  {showSuggestions && addressSuggestions.length > 0 && (
-                    <ul
-                      role="listbox"
-                      aria-label="Address suggestions"
-                      className="absolute z-30 left-0 right-0 mt-1 rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden divide-y divide-border/60"
-                    >
-                      {addressSuggestions.map((item, idx) => (
-                        <li key={`${item.address}-${idx}`}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (!locationName.trim()) setLocationName(item.name);
-                              setAddress(item.address);
-                              setMapsUrlOverride(item.mapsUrl);
-                              if (item.phone) setVenuePhone(item.phone);
-                              if (item.website) setVenueWebsite(item.website);
-                              setAutofillMsg('✓ Address & Google Maps directions autofilled!');
-                              setShowSuggestions(false);
-                              setAddressSuggestions([]);
-                            }}
-                            className="w-full text-left px-4 py-3 hover:bg-primary/10 transition-colors flex items-start gap-2.5"
-                          >
-                            <MapPin className="w-4 h-4 text-primary mt-0.5 shrink-0" />
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold text-foreground truncate">{item.name}</p>
-                              <p className="text-[11px] text-muted truncate">{item.address}</p>
-                            </div>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <Button variant="secondary" size="sm" type="button" onClick={autoFillFromGoogle} isLoading={autofilling}>
-                    <MapPin className="w-3.5 h-3.5 text-primary" />
-                    {dict.event.autofill}
-                  </Button>
-                  {(mapsUrlOverride || locationName.trim() || address.trim()) && (
-                    <a
-                      href={mapsUrlOverride || buildGoogleMapsSearchUrl(address || locationName)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      Preview on Google Maps
-                    </a>
-                  )}
-                </div>
-                {autofillMsg && <p className="text-xs text-success font-medium">{autofillMsg}</p>}
-                <label className="flex items-center gap-2 cursor-pointer pt-1">
-                  <input
-                    type="checkbox"
-                    checked={hideUntilRsvp}
-                    onChange={(e) => setHideUntilRsvp(e.target.checked)}
-                    className="rounded border-border text-primary focus:ring-primary"
-                  />
-                  <span className="text-xs text-muted font-medium">
-                    {dict.event.hideLocationUntilRsvp}
-                  </span>
-                </label>
-              </>
-            )}
-          </Card>
-
-          {/* Guest logistics + optional extras, grouped */}
-          <Card className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              3. Guest Guide &amp; Extras
-            </h2>
-            <p className="text-xs text-muted -mt-2">
-              Fill the essentials guests need. Music, cost, and stay details stay optional.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Dress Code"
-                placeholder="e.g. Smart Casual / Traditional Festive"
-                value={dressCode}
-                onChange={(e) => setDressCode(e.target.value)}
-              />
-              <Input
-                label="Food & Drinks"
-                placeholder="e.g. Full Buffet (Veg & Non-Veg), Open Bar"
-                value={foodInfo}
-                onChange={(e) => setFoodInfo(e.target.value)}
-              />
-              <Input
-                label="Parking"
-                placeholder="e.g. Valet available at Main Gate"
-                value={parkingInfo}
-                onChange={(e) => setParkingInfo(e.target.value)}
-              />
-              <Input
-                label="Accommodation"
-                placeholder="e.g. Room block at Taj / Nearby hotels"
-                value={accommodationInfo}
-                onChange={(e) => setAccommodationInfo(e.target.value)}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/60">
-              <div>
-                <Input
-                  label="Music / Spotify Playlist"
-                  placeholder="https://open.spotify.com/playlist/..."
-                  value={musicUrl}
-                  onChange={(e) => setMusicUrl(e.target.value)}
-                />
-                {musicUrl.trim() && (
-                  <a
-                    href={normalizeExternalUrl(musicUrl)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                  >
-                    <Music className="w-3 h-3" />
-                    Test playlist ↗
-                  </a>
-                )}
-              </div>
-              <Input
-                label="Performers / Activities"
-                placeholder="e.g. DJ Spark, Live Acoustic"
-                value={performers}
-                onChange={(e) => setPerformers(e.target.value)}
-              />
-              <Input
-                label="Cost Per Person (optional)"
-                type="number"
-                min={0}
-                placeholder="₹ 0 (Free if empty)"
-                value={costPerPerson}
-                onChange={(e) => setCostPerPerson(e.target.value === '' ? '' : Number(e.target.value))}
-              />
-              <Input
-                label="Host UPI / Payment ID"
-                placeholder="username@okhdfcbank"
-                value={paymentHandle}
-                onChange={(e) => setPaymentHandle(e.target.value)}
-              />
-            </div>
-          </Card>
-
-          {/* Decorations, Style & Invitation Sections */}
-          <Card className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              Decorations & Stickers
-            </h2>
-            <div>
-              <p className="text-xs text-muted mb-2">
-                {dict.event.decoEmojis} ({emojiDecorations.length}/{MAX_EMOJI_DECORATIONS})
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {EMOJI_SET.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => toggleEmoji(emoji)}
-                    className={`text-xl w-9 h-9 rounded-lg flex items-center justify-center transition-all ${emojiDecorations.includes(emoji)
-                      ? 'bg-primary/20 ring-2 ring-primary/40 scale-110'
-                      : 'bg-black/5 dark:bg-white/5 hover:bg-black/10'
-                      }`}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="text-xs text-muted mb-2">{dict.event.decoSticker}</p>
-              <div className="flex flex-wrap gap-2">
-                {STICKERS.map((stk) => (
-                  <button
-                    key={stk.id}
-                    type="button"
-                    onClick={() => setStickerId(stickerId === stk.id ? '' : stk.id)}
-                    className={`rounded-xl border-2 p-1.5 transition-all ${stickerId === stk.id ? 'border-primary ring-2 ring-primary/30' : 'border-border hover:border-primary/50'
-                      }`}
-                    title={stk.label}
-                  >
-                    <img src={stk.src} alt={stk.label} className="w-10 h-10" />
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="text-xs text-muted mb-2">{dict.event.colorTitle}</p>
-              <div className="flex flex-wrap items-center gap-2">
-                {['#6d28d9', '#059669', '#2563eb', '#e11d48'].map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setAccentColor(c)}
-                    className={`w-9 h-9 rounded-full border-2 ${accentColor === c ? 'ring-2 ring-offset-2 ring-primary/50' : 'border-border'}`}
-                    style={{ backgroundColor: c }}
-                    aria-label={c}
-                  />
-                ))}
-                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
-                  <input
-                    type="color"
-                    value={accentColor || '#6d28d9'}
-                    onChange={(e) => setAccentColor(e.target.value)}
-                    className="w-9 h-9 rounded-lg cursor-pointer border border-border bg-transparent"
-                  />
-                  {dict.event.colorCustom}
-                </label>
-                {accentColor && (
-                  <button type="button" onClick={() => setAccentColor('')} className="text-xs text-muted underline">
-                    {dict.event.colorReset}
-                  </button>
-                )}
-              </div>
-            </div>
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-muted uppercase tracking-wider">
-                  {dict.event.driveLabel}
-                </label>
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] mb-2">Background effect</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {BACKGROUND_EFFECTS.map((effect) => (
                 <button
+                  key={effect.id}
                   type="button"
-                  onClick={() => setShowDriveHelp(!showDriveHelp)}
-                  className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-1"
+                  aria-pressed={(effectId || 'none') === effect.id}
+                  onClick={() => setEffectId(effect.id)}
+                  className={`rounded-2xl border px-3 py-3 text-left min-h-[72px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${(effectId || 'none') === effect.id ? 'border-[#D7FF00]' : 'border-[#3a3a3a]'}`}
                 >
-                  ℹ️ {showDriveHelp ? 'Hide instructions' : dict.event.driveHelpToggle}
+                  <span className="block text-xs font-bold">{effect.label}</span>
+                  <span className="block text-[11px] text-[#777777] mt-1">{effect.description}</span>
                 </button>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <div className="flex-1">
-                  <Input
-                    placeholder={dict.event.drivePh}
-                    value={driveAlbumUrl}
-                    onChange={(e) => setDriveAlbumUrl(e.target.value)}
-                  />
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  type="button"
-                  onClick={handleOpenDriveToCreateFolder}
-                  className="shrink-0 text-xs border-primary/40 text-primary hover:bg-primary/10"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  {dict.event.driveAutoBtn}
-                </Button>
-                {isValidDriveUrl(driveAlbumUrl) && (
-                  <a
-                    href={normalizeExternalUrl(driveAlbumUrl)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-success/40 bg-success/10 text-success text-xs font-semibold hover:bg-success/20 transition-colors shrink-0"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    Open Drive
-                  </a>
-                )}
-              </div>
-
-              {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && (
-                <p className="text-xs text-amber-500 mt-1 font-medium">
-                  ⚠️ Note: Please make sure your link is a valid Google Drive URL (https://drive.google.com/...)
-                </p>
-              )}
-
-              {/* Show steps ONLY if the host clicks the help question */}
-              {showDriveHelp && (
-                <div className="mt-3 p-4 rounded-2xl bg-black/5 dark:bg-white/5 border border-border text-xs text-foreground space-y-2 animate-in fade-in duration-200">
-                  <p className="font-bold text-primary flex items-center gap-1.5">
-                    📁 {dict.event.driveHelpToggle}
-                  </p>
-                  <ol className="list-decimal list-inside space-y-1 text-muted leading-relaxed">
-                    <li>{dict.event.driveHelpStep1}</li>
-                    <li>{dict.event.driveHelpStep2}</li>
-                    <li>{dict.event.driveHelpStep3}</li>
-                    <li>{dict.event.driveHelpStep4}</li>
-                  </ol>
-                  <div className="pt-2 flex items-center justify-between border-t border-border/50">
-                    <a
-                      href="https://drive.google.com/drive/my-drive"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-primary hover:underline font-semibold inline-flex items-center gap-1"
-                    >
-                      Open Google Drive ↗
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => setShowDriveHelp(false)}
-                      className="text-muted hover:text-foreground text-[11px]"
-                    >
-                      Close
-                    </button>
-                  </div>
-                </div>
-              )}
+              ))}
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showPlaylist}
-                  onChange={(e) => setShowPlaylist(e.target.checked)}
-                  className="rounded border-border text-primary focus:ring-primary"
-                />
-                <span className="text-sm text-foreground font-medium">{dict.event.showPlaylist}</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showPhotos}
-                  onChange={(e) => setShowPhotos(e.target.checked)}
-                  className="rounded border-border text-primary focus:ring-primary"
-                />
-                <span className="text-sm text-foreground font-medium">{dict.event.showPhotos}</span>
-              </label>
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] mb-2">Accent colour</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {['#D7FF00', '#FF3D9A', '#151515', '#F5F2EA'].map((color) => (
+                <button key={color} type="button" aria-label={color} aria-pressed={accentColor === color} onClick={() => setAccentColor(color)} className={`w-9 h-9 rounded-full border-2 ${accentColor === color ? 'border-[#D7FF00]' : 'border-[#3a3a3a]'}`} style={{ backgroundColor: color }} />
+              ))}
+              <input type="color" aria-label={dict.event.colorCustom} value={accentColor || '#D7FF00'} onChange={(e) => setAccentColor(e.target.value)} className="w-9 h-9 rounded-lg bg-transparent" />
+              {accentColor && <button type="button" className="text-xs text-[#777777] underline" onClick={() => setAccentColor('')}>Clear colour</button>}
             </div>
-          </Card>
-
-          {/* RSVP & Capacity Rules */}
-          <Card className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              4. RSVP & Guest Limits
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allowPlusOnes}
-                  onChange={(e) => setAllowPlusOnes(e.target.checked)}
-                  className="rounded border-border text-primary focus:ring-primary"
-                />
-                <span className="text-sm text-foreground font-medium">
-                  {dict.event.allowPlusOnes}
-                </span>
-              </label>
-
-              {allowPlusOnes && (
-                <Input
-                  label={dict.event.maxPlusOnes}
-                  type="number"
-                  min={1}
-                  max={10}
-                  value={maxPlusOnes}
-                  onChange={(e) => setMaxPlusOnes(Number(e.target.value))}
-                />
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label={dict.event.capacity}
-                type="number"
-                placeholder="Unlimited if empty"
-                value={capacity}
-                onChange={(e) => setCapacity(e.target.value === '' ? '' : Number(e.target.value))}
-              />
-
-              <div className="flex flex-col gap-1.5 text-left">
-                <label className="text-xs font-semibold text-muted uppercase tracking-wider">
-                  {dict.event.visibilityLabel}
-                </label>
-                <select
-                  value={visibility}
-                  onChange={(e) => setVisibility(e.target.value as any)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm"
-                >
-                  <option value="unlisted">{dict.event.unlisted}</option>
-                  <option value="private">{dict.event.private}</option>
-                  <option value="public">{dict.event.public}</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Password Protection & Guest Approval */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/50">
-              <Input
-                label="Event Password (Optional)"
-                type="password"
-                placeholder="Leave blank for open link"
-                value={eventPassword}
-                onChange={(e) => setEventPassword(e.target.value)}
-              />
-              <Input
-                label="Registry / Gift Link (Optional)"
-                placeholder="https://..."
-                value={registryUrl}
-                onChange={(e) => setRegistryUrl(e.target.value)}
-              />
-            </div>
-
-            <label className="flex items-center gap-2.5 cursor-pointer pt-1">
-              <input
-                type="checkbox"
-                checked={requireApproval}
-                onChange={(e) => setRequireApproval(e.target.checked)}
-                className="rounded border-border text-primary focus:ring-primary"
-              />
-              <span className="text-sm text-foreground font-medium">
-                Require host approval before confirming guests
-              </span>
-            </label>
-
-            {/* Guest Editing Permissions */}
-            <div className="pt-3 border-t border-border/50 space-y-2">
-              <label className="text-xs font-semibold text-muted uppercase tracking-wider block">
-                Sections Guests Can Edit / Contribute To
-              </label>
-              <div className="flex flex-wrap gap-3 text-xs">
-                <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={guestEditableFields.music}
-                    onChange={(e) => setGuestEditableFields((f) => ({ ...f, music: e.target.checked }))}
-                    className="w-4 h-4 rounded text-primary"
-                  />
-                  Playlist &amp; Music
-                </label>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={guestEditableFields.food}
-                    onChange={(e) => setGuestEditableFields((f) => ({ ...f, food: e.target.checked }))}
-                    className="w-4 h-4 rounded text-primary"
-                  />
-                  Food &amp; Dietary Notes
-                </label>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={guestEditableFields.photos}
-                    onChange={(e) => setGuestEditableFields((f) => ({ ...f, photos: e.target.checked }))}
-                    className="w-4 h-4 rounded text-primary"
-                  />
-                  Shared Photo Album
-                </label>
-              </div>
-            </div>
-
-            {/* Custom RSVP Questionnaire */}
-            <div className="pt-3 border-t border-border/50 space-y-2.5">
-              <label className="text-xs font-semibold text-muted uppercase tracking-wider block">
-                Custom Guest Questionnaire ({questionnaires.length}/10)
-              </label>
-              <div className="flex gap-2">
-                <Input
-                  placeholder="e.g., Any song requests or allergies?"
-                  value={newQuestionPrompt}
-                  onChange={(e) => setNewQuestionPrompt(e.target.value)}
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="shrink-0 min-h-[44px]"
-                  onClick={() => {
-                    if (!newQuestionPrompt.trim() || questionnaires.length >= 10) return;
-                    setQuestionnaires([
-                      ...questionnaires,
-                      { id: `q-${Date.now()}`, prompt: newQuestionPrompt.trim(), required: false },
-                    ]);
-                    setNewQuestionPrompt('');
-                  }}
-                >
-                  Add Question
-                </Button>
-              </div>
-              {questionnaires.length > 0 && (
-                <ul className="space-y-1.5">
-                  {questionnaires.map((q) => (
-                    <li
-                      key={q.id}
-                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/5 dark:bg-white/5 text-xs"
-                    >
-                      <span className="text-foreground font-medium">{q.prompt}</span>
-                      <button
-                        type="button"
-                        onClick={() => setQuestionnaires(questionnaires.filter((item) => item.id !== q.id))}
-                        className="text-red-500 hover:underline shrink-0"
-                      >
-                        Remove
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </Card>
-        </div>
-
-        {/* Live Preview (5 columns) */}
-        <div className="lg:col-span-5">
-          <div className="sticky top-24">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-muted uppercase tracking-wider flex items-center gap-1.5">
-                <Eye className="w-4 h-4 text-primary" />
-                {dict.event.livePreview}
-              </span>
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
-                Live Guest Card
-              </span>
-            </div>
-
-            {/* Compact 3D Mini Preview — cover image feeds this surface */}
-            <div className="mb-4 flex justify-center">
-              <EventPreview3D
-                title={title || 'Your Event Title'}
-                description={description || 'Event summary preview'}
-                startAt={startAt}
-                href="/sample"
-                actionLabel="3D Card Preview"
-                accentColor={accentColor || getThemeById(themeId).colors.primary}
-                textColor={getThemeById(themeId).colors.onPrimary}
-                coverImage={customCoverUrl || getThemeById(themeId).coverPath}
-              />
-            </div>
-
-            {/* Shared Theme Engine Invitation Card */}
-            <InviteCardRenderer
-              data={{
-                title: title || 'Your Event Title',
-                description: description || 'Event description will appear here to welcome your guests.',
-                themeId,
-                templateId: selectedTemplate.id,
-                fontId,
-                effectId,
-                accentColor: accentColor || undefined,
-                coverPath: customCoverUrl || getThemeById(themeId).coverPath,
-                startAt,
-                locationName: isOnline ? (locationName || 'Online Virtual Space') : (locationName || 'Venue location'),
-                address: isOnline ? '' : address,
-                isOnline,
-                hideUntilRsvp,
-                dressCode,
-                foodSituation: foodInfo,
-                parkingInfo,
-                accommodationInfo,
-                costPerPerson: costPerPerson ? Number(costPerPerson) : 0,
-                emojiDecorations,
-                stickerId,
-                compact: true,
-              }}
-            >
-              <div className="pt-3 border-t border-current/10 flex items-center justify-between">
-                <span className="text-xs opacity-75">Live Theme Engine Preview</span>
-                <Button variant="primary" size="sm" disabled>
-                  RSVP
-                </Button>
-              </div>
-            </InviteCardRenderer>
           </div>
         </div>
+      )}
+    </div>
+  );
+
+  const livePreview = (
+    <div className="rounded-3xl border border-[#3a3a3a] bg-[#151515] p-3">
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] flex items-center gap-1.5">
+          <Eye className="w-3.5 h-3.5 text-[#D7FF00]" /> Live preview
+        </p>
+        <p className="text-xs text-[#777777]">Live Guest Card</p>
+      </div>
+      <InviteCardRenderer
+        data={{
+          title: title || 'Your Event Title',
+          description: description || 'Event description will appear here to welcome your guests.',
+          themeId: previewThemeId,
+          fontId: previewFont,
+          effectId: previewEffect,
+          accentColor: styleMode === 'custom' ? accentColor || '#D7FF00' : undefined,
+          coverPath: styleMode === 'custom' ? customCoverUrl || undefined : undefined,
+          startAt,
+          locationName: locationName || 'Venue location',
+          address: isOnline ? '' : address,
+          isOnline,
+          dressCode,
+          foodSituation: foodInfo,
+          parkingInfo,
+          accommodationInfo,
+          costPerPerson: costPerPerson === '' ? 0 : Number(costPerPerson),
+          emojiDecorations,
+          stickerId,
+        }}
+      >
+        <div className="flex items-center justify-between gap-3 border-t border-black/10 pt-3" style={{ fontFamily: '"Nunito", system-ui, sans-serif' }}>
+          <span className="text-sm">Live Theme Engine Preview</span>
+          <span className="shrink-0 rounded-full px-3 py-1.5 text-xs font-bold" style={{ background: 'var(--invite-primary)', color: 'var(--invite-on-primary)' }}>
+            RSVP
+          </span>
+        </div>
+      </InviteCardRenderer>
+    </div>
+  );
+
+  const reviewRows = [
+    ['Essentials', sectionStatus('essentials', values), title ? `${title}, ${formatChoice || 'format not chosen'}` : 'Left blank'],
+    ['Cover & style', sectionStatus('cover', values), themeId ? getThemeById(themeId).name : 'No theme chosen'],
+    ['Guest guide', sectionStatus('guide', values), [dressCode, foodInfo, parkingInfo, accommodationInfo].filter(Boolean).join(', ') || 'Left blank'],
+    ['Music & activities', sectionStatus('music', values), [musicUrl, performers].filter(Boolean).join(', ') || 'Left blank'],
+    ['Cost & payment', sectionStatus('cost', values), costPerPerson === '' && !paymentHandle ? 'Left blank' : [costPerPerson === '' ? '' : `₹ ${costPerPerson}`, paymentHandle].filter(Boolean).join(', ')],
+    ['Decorations & photos', sectionStatus('decor', values), emojiDecorations.length || stickerId || accentColor || driveAlbumUrl ? 'Added' : 'Left blank'],
+    ['RSVP & guest limits', sectionStatus('rsvp', values), plusOnesChoice || visibilityChoice || capacity !== '' ? 'Choices saved' : 'Left blank. Capacity stays unlimited if empty.'],
+    ['Custom questions', sectionStatus('questions', values), questionnaires.length ? `${questionnaires.length} questions` : 'Left blank'],
+  ] as const;
+
+  return (
+    <div className="max-w-7xl mx-auto pt-2 pb-28 text-[#f5f2ea]">
+      <div className="mb-6">
+        <h1 className="text-3xl font-serif font-bold tracking-tight text-foreground">{dict.event.createTitle}</h1>
+        <p className="text-sm text-[#777777] mt-1">Start fast, or open every section. Nothing is filled in for you.</p>
       </div>
 
-      <ImageCropperModal
-        isOpen={cropperOpen}
-        onClose={() => setCropperOpen(false)}
-        onSave={(dataUrl) => setCustomCoverUrl(dataUrl)}
-      />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6" role="group" aria-label="Create mode">
+        <button
+          type="button"
+          aria-pressed={mode === 'quick'}
+          onClick={() => setMode('quick')}
+          className={`rounded-2xl border-2 p-4 text-left min-h-[96px] bg-[#151515] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${mode === 'quick' ? 'border-[#D7FF00] text-[#f5f2ea]' : 'border-[#3a3a3a] text-[#f5f2ea]'}`}
+        >
+          <span className={`block font-bold ${mode === 'quick' ? 'text-[#D7FF00]' : ''}`}>Quick invite</span>
+          <span className="block text-sm mt-1 opacity-80">Essentials only. Publish in about 30 seconds.</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={mode === 'full'}
+          onClick={() => {
+            setMode('full');
+            persistRef.current();
+          }}
+          className={`rounded-2xl border-2 p-4 text-left min-h-[96px] bg-[#151515] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${mode === 'full' ? 'border-[#D7FF00] text-[#f5f2ea]' : 'border-[#3a3a3a] text-[#f5f2ea]'}`}
+        >
+          <span className={`block font-bold ${mode === 'full' ? 'text-[#D7FF00]' : ''}`}>Full setup</span>
+          <span className="block text-sm mt-1 opacity-80">Every optional section, one at a time.</span>
+        </button>
+      </div>
+
+      {savedAt && (
+        <p className="text-xs text-[#FF3D9A] mb-4" aria-live="polite">{draftSavedLabel(savedAt, nowTick)}</p>
+      )}
+      {error && (
+        <div className="mb-4 p-3 rounded-xl border border-[#FF3D9A] text-sm text-[#FF3D9A]" role="alert">{error}</div>
+      )}
+
+      {mode && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-8.5rem)] lg:overflow-y-auto">
+            {livePreview}
+          </div>
+          <div className="order-2 lg:order-1 lg:col-span-7 space-y-4">
+      {mode === 'quick' && (
+        <div className="rounded-3xl bg-[#151515] border border-[#3a3a3a] p-4 sm:p-6 space-y-5">
+          {essentialsFields}
+          {themePicker}
+          <button type="button" className="text-sm text-[#FF3D9A] underline-offset-2 hover:underline" onClick={() => setMode('full')}>
+            Want more details? Switch to Full setup
+          </button>
+        </div>
+      )}
+
+      {mode === 'full' && (
+        <div className="rounded-3xl bg-[#151515] border border-[#3a3a3a] p-3 sm:p-4">
+          <div className="px-2 pt-2 pb-4">
+            <div className="flex items-center justify-between text-xs text-[#777777] mb-2">
+              <span>{ready ? 'Essentials done' : 'Essentials not finished'}</span>
+              <span>{added} of 7 sections added</span>
+            </div>
+            <div className="h-2 rounded-full bg-[#221f1c] overflow-hidden" aria-hidden="true">
+              <div className="h-full bg-[#D7FF00] motion-reduce:transition-none transition-[width] duration-300" style={{ width: `${((ready ? 1 : 0) + added) / 8 * 100}%` }} />
+            </div>
+          </div>
+          <div className="space-y-2">
+            {SECTIONS.map((section) => {
+              const status = section.id === 'review' ? (ready ? 'done' : 'not-started') : sectionStatus(section.id, values);
+              const open = openSection === section.id;
+              return (
+                <section key={section.id} className="rounded-2xl border border-[#3a3a3a] bg-[#1c1c1c] overflow-hidden">
+                  <h2>
+                    <button
+                      type="button"
+                      id={`${section.id}-tab`}
+                      aria-expanded={open}
+                      aria-controls={`${section.id}-panel`}
+                      onClick={() => openAndSave(section.id)}
+                      className={`w-full flex items-center gap-3 px-4 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${open ? 'border-l-4 border-[#D7FF00]' : ''}`}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">{section.name}</span>
+                        <span className="block text-xs text-[#777777]">{section.hint}</span>
+                      </span>
+                      <span className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold ${status === 'done' ? 'bg-[#D7FF00] text-[#151515]' : status === 'in-progress' ? 'text-[#D7FF00]' : 'text-[#777777]'}`}>
+                        {status === 'done' && <Check className="w-3 h-3" aria-hidden="true" />}
+                        {status === 'done' ? 'Done' : status === 'in-progress' ? 'In progress' : 'Not started'}
+                      </span>
+                    </button>
+                  </h2>
+                  {open && (
+                    <div id={`${section.id}-panel`} role="region" aria-labelledby={`${section.id}-tab`} className="px-4 pb-4 motion-reduce:transition-none">
+                      {section.id === 'essentials' && essentialsFields}
+                      {section.id === 'cover' && themePicker}
+                      {section.id === 'guide' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <Input label="Dress code" placeholder="e.g. Smart casual" value={dressCode} onChange={(e) => setDressCode(e.target.value)} />
+                          <Input label="Food and drinks" placeholder="e.g. Dinner is on us" value={foodInfo} onChange={(e) => setFoodInfo(e.target.value)} />
+                          <Input label="Parking" placeholder="e.g. Street parking" value={parkingInfo} onChange={(e) => setParkingInfo(e.target.value)} />
+                          <Input label="Accommodation" placeholder="e.g. Two spare rooms" value={accommodationInfo} onChange={(e) => setAccommodationInfo(e.target.value)} />
+                        </div>
+                      )}
+                      {section.id === 'music' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <Input label="Playlist link" placeholder="https://open.spotify.com/playlist/..." value={musicUrl} onChange={(e) => setMusicUrl(e.target.value)} />
+                            {musicUrl.trim() && (
+                              <a href={normalizeExternalUrl(musicUrl)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-[#FF3D9A]">
+                                <Music className="w-3 h-3" /> Test playlist
+                              </a>
+                            )}
+                          </div>
+                          <Input label="Performers or activities" placeholder="e.g. DJ, board games" value={performers} onChange={(e) => setPerformers(e.target.value)} />
+                        </div>
+                      )}
+                      {section.id === 'cost' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <Input label="Cost per person" type="number" min={0} placeholder="Leave empty if there is no cost" value={costPerPerson} onChange={(e) => setCostPerPerson(e.target.value === '' ? '' : Number(e.target.value))} />
+                          <Input label="UPI or payment ID" placeholder="username@okhdfcbank" value={paymentHandle} onChange={(e) => setPaymentHandle(e.target.value)} />
+                        </div>
+                      )}
+                      {section.id === 'decor' && (
+                        <div className="space-y-4">
+                          <div className="flex flex-wrap gap-1.5">
+                            {EMOJI_SET.map((emoji) => (
+                              <button key={emoji} type="button" aria-pressed={emojiDecorations.includes(emoji)} onClick={() => toggleEmoji(emoji)} className={`text-xl w-10 h-10 rounded-lg ${emojiDecorations.includes(emoji) ? 'bg-[#D7FF00] text-[#151515]' : 'bg-[#221f1c]'}`}>{emoji}</button>
+                            ))}
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {STICKERS.map((sticker) => (
+                              <button key={sticker.id} type="button" aria-pressed={stickerId === sticker.id} onClick={() => setStickerId(stickerId === sticker.id ? '' : sticker.id)} className={`rounded-xl border p-1 ${stickerId === sticker.id ? 'border-[#D7FF00]' : 'border-[#3a3a3a]'}`}>
+                                <img src={sticker.src} alt={sticker.label} className="w-10 h-10" />
+                              </button>
+                            ))}
+                          </div>
+                          <div className="flex flex-col sm:flex-row gap-2">
+                            <Input placeholder={dict.event.drivePh} value={driveAlbumUrl} onChange={(e) => setDriveAlbumUrl(e.target.value)} />
+                            <Button variant="outline" size="sm" type="button" onClick={handleOpenDriveToCreateFolder}>{dict.event.driveAutoBtn}</Button>
+                          </div>
+                          {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && <p className="text-xs text-[#FF3D9A]">Use a Google Drive link.</p>}
+                          <button type="button" className="text-xs text-[#FF3D9A]" onClick={() => setShowDriveHelp((open) => !open)}>{showDriveHelp ? 'Hide instructions' : dict.event.driveHelpToggle}</button>
+                          {showDriveHelp && (
+                            <ol className="list-decimal list-inside text-xs text-[#777777] space-y-1">
+                              <li>{dict.event.driveHelpStep1}</li>
+                              <li>{dict.event.driveHelpStep2}</li>
+                              <li>{dict.event.driveHelpStep3}</li>
+                              <li>{dict.event.driveHelpStep4}</li>
+                            </ol>
+                          )}
+                          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-[#D7FF00]" checked={showPhotos} onChange={(e) => setShowPhotos(e.target.checked)} /> Show the photo album on the invite</label>
+                        </div>
+                      )}
+                      {section.id === 'rsvp' && (
+                        <div className="space-y-4">
+                          <fieldset>
+                            <legend className="text-xs uppercase tracking-wider text-[#777777]">Plus ones</legend>
+                            <div className="flex gap-2 mt-2">
+                              <button type="button" aria-pressed={plusOnesChoice === 'yes'} className={choiceButton(plusOnesChoice === 'yes')} onClick={() => setPlusOnesChoice('yes')}>Allow +1s</button>
+                              <button type="button" aria-pressed={plusOnesChoice === 'no'} className={choiceButton(plusOnesChoice === 'no')} onClick={() => setPlusOnesChoice('no')}>No +1s</button>
+                            </div>
+                          </fieldset>
+                          {plusOnesChoice === 'yes' && (
+                            <Input label={dict.event.maxPlusOnes} type="number" min={1} max={10} placeholder="e.g. 1" value={maxPlusOnes} onChange={(e) => setMaxPlusOnes(e.target.value === '' ? '' : Number(e.target.value))} />
+                          )}
+                          <Input label={dict.event.capacity} type="number" placeholder="Unlimited if empty" value={capacity} onChange={(e) => setCapacity(e.target.value === '' ? '' : Number(e.target.value))} />
+                          <fieldset>
+                            <legend className="text-xs uppercase tracking-wider text-[#777777]">{dict.event.visibilityLabel}</legend>
+                            <div className="flex flex-wrap gap-2 mt-2">
+                              {([['unlisted', 'Unlisted'], ['private', 'Private'], ['public', 'Public']] as const).map(([id, label]) => (
+                                <button key={id} type="button" aria-pressed={visibilityChoice === id} className={choiceButton(visibilityChoice === id)} onClick={() => setVisibilityChoice(id)}>{label}</button>
+                              ))}
+                            </div>
+                          </fieldset>
+                          <Input label="Event password" type="password" placeholder="Leave blank for an open link" value={eventPassword} onChange={(e) => setEventPassword(e.target.value)} />
+                          <Input label="Registry link" placeholder="https://..." value={registryUrl} onChange={(e) => setRegistryUrl(e.target.value)} />
+                          <fieldset>
+                            <legend className="text-xs uppercase tracking-wider text-[#777777]">Host approval</legend>
+                            <div className="flex gap-2 mt-2">
+                              <button type="button" aria-pressed={requireChoice === 'yes'} className={choiceButton(requireChoice === 'yes')} onClick={() => setRequireChoice('yes')}>Ask me first</button>
+                              <button type="button" aria-pressed={requireChoice === 'no'} className={choiceButton(requireChoice === 'no')} onClick={() => setRequireChoice('no')}>Confirm guests yourself</button>
+                            </div>
+                          </fieldset>
+                          <fieldset>
+                            <legend className="text-xs uppercase tracking-wider text-[#777777]">Guests can add</legend>
+                            <div className="flex flex-wrap gap-3 mt-2 text-sm">
+                              <label className="inline-flex items-center gap-2"><input className="accent-[#D7FF00]" type="checkbox" checked={guestEditableFields.music} onChange={(e) => setGuestEditableFields((fields) => ({ ...fields, music: e.target.checked }))} /> Playlist</label>
+                              <label className="inline-flex items-center gap-2"><input className="accent-[#D7FF00]" type="checkbox" checked={guestEditableFields.food} onChange={(e) => setGuestEditableFields((fields) => ({ ...fields, food: e.target.checked }))} /> Food notes</label>
+                              <label className="inline-flex items-center gap-2"><input className="accent-[#D7FF00]" type="checkbox" checked={guestEditableFields.photos} onChange={(e) => setGuestEditableFields((fields) => ({ ...fields, photos: e.target.checked }))} /> Photos</label>
+                              <label className="inline-flex items-center gap-2"><input className="accent-[#D7FF00]" type="checkbox" checked={showPlaylist} onChange={(e) => setShowPlaylist(e.target.checked)} /> Show playlist</label>
+                            </div>
+                          </fieldset>
+                        </div>
+                      )}
+                      {section.id === 'questions' && (
+                        <div className="space-y-3">
+                          {questionnaires.length > 0 && (
+                            <ul className="space-y-2">
+                              {questionnaires.map((question) => (
+                                <li key={question.id} className="flex items-center justify-between gap-2 text-sm">
+                                  <span>{question.prompt}</span>
+                                  <button type="button" className="text-[#FF3D9A] text-xs" onClick={() => setQuestionnaires(questionnaires.filter((item) => item.id !== question.id))}>Remove</button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {questionnaires.length === 0 && !askingQuestion && <p className="text-sm text-[#777777]">No questions yet.</p>}
+                          {askingQuestion && (
+                            <div className="flex gap-2">
+                              <Input placeholder="e.g. Any song requests?" value={newQuestionPrompt} onChange={(e) => setNewQuestionPrompt(e.target.value)} />
+                              <Button type="button" variant="secondary" className="shrink-0" onClick={() => {
+                                if (!newQuestionPrompt.trim() || questionnaires.length >= 10) return;
+                                setQuestionnaires([...questionnaires, { id: `q-${Date.now()}`, prompt: newQuestionPrompt.trim(), required: false }]);
+                                setNewQuestionPrompt('');
+                                setAskingQuestion(false);
+                              }}>Add</Button>
+                            </div>
+                          )}
+                          {questionnaires.length < 10 && (
+                            <button type="button" className="text-sm font-semibold text-[#FF3D9A]" onClick={() => setAskingQuestion(true)}>Add a question</button>
+                          )}
+                        </div>
+                      )}
+                      {section.id === 'review' && (
+                        <div className="space-y-4">
+                          <p className="text-sm text-[#777777]">The live preview updates beside this form. Publish stays off until Essentials is complete.</p>
+                          {!ready && (
+                            <button type="button" className="text-sm text-[#FF3D9A] font-semibold" onClick={() => { setShowErrors(true); setOpenSection('essentials'); }}>
+                              Essentials are missing. Fix them.
+                            </button>
+                          )}
+                          <ul className="space-y-2">
+                            {reviewRows.map(([name, status, summary], index) => (
+                              <li key={name} className="flex items-start justify-between gap-3 rounded-xl border border-[#3a3a3a] px-3 py-2">
+                                <span>
+                                  <span className="block text-sm font-semibold">{name}</span>
+                                  <span className="block text-xs text-[#777777]">{summary}</span>
+                                </span>
+                                <button type="button" className="text-xs font-semibold text-[#FF3D9A] shrink-0" onClick={() => setOpenSection(SECTIONS[index].id)}>
+                                  {status === 'done' ? 'Edit' : 'Add'}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </div>
+      )}
+            <div className="mt-4 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#3a3a3a] bg-[#151515] px-3 py-2">
+            {mode === 'full' ? (
+              <div className="flex gap-2">
+                <Button type="button" variant="secondary" size="sm" onClick={goBack} disabled={openSection === 'essentials'}>Back</Button>
+                <Button type="button" variant="secondary" size="sm" onClick={goNext} disabled={openSection === 'review'}>Next</Button>
+              </div>
+            ) : <span />}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="secondary" size="sm" isLoading={loading} onClick={saveDraft}>
+                <Save className="w-4 h-4" /> Save draft
+              </Button>
+              {(mode === 'quick' || openSection === 'review') && (
+                <Button type="button" variant="primary" size="sm" isLoading={loading} disabled={!ready} onClick={() => handleSubmit(true)}>
+                  <Share2 className="w-4 h-4" /> Publish
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+          </div>
+        </div>
+      )}
+
+      <ImageCropperModal isOpen={cropperOpen} onClose={() => setCropperOpen(false)} onSave={(dataUrl) => setCustomCoverUrl(dataUrl)} />
     </div>
   );
 }
