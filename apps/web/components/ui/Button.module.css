@@ -125,6 +125,7 @@
 }
 
 .sizeSm .tactileLabel {
+  min-height: 44px;
   padding: 0.45rem 0.9rem;
   font-size: 0.75rem;
 }

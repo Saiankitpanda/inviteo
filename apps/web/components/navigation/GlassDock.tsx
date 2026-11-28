@@ -7,12 +7,14 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Home, CalendarDays, PlusCircle, LayoutGrid, Palette, User } from 'lucide-react';
 import { useAuth } from '@/lib/context/AuthContext';
+import { useAppTheme } from '@/lib/context/ThemeContext';
 import styles from './GlassDock.module.css';
 
 export function GlassDock() {
   const pathname = usePathname() || '';
   const router = useRouter();
   const { user, signInWithGoogle } = useAuth();
+  const { dict } = useAppTheme();
   const [signingIn, setSigningIn] = useState(false);
 
   // Never overlay public guest RSVP controls or auth screens
@@ -39,21 +41,21 @@ export function GlassDock() {
     icon: typeof Home;
     title?: string;
   }> = [
-    { href: '/', label: 'Home', icon: Home },
-    { href: '/app', label: 'Events', icon: LayoutGrid },
-    { href: '/app/templates', label: 'Themes', icon: Palette },
-    { href: '/app/events/new', label: 'Create', icon: PlusCircle },
-    { href: '/app/calendar', label: 'Calendar', icon: CalendarDays },
+    { href: '/', label: dict.nav.home, icon: Home },
+    { href: '/app', label: dict.nav.dockEvents, icon: LayoutGrid },
+    { href: '/app/templates', label: dict.nav.themes, icon: Palette },
+    { href: '/app/events/new', label: dict.nav.dockCreate, icon: PlusCircle },
+    { href: '/app/calendar', label: dict.nav.calendar, icon: CalendarDays },
     user
       ? {
           href: '/app/settings',
-          label: 'Profile',
+          label: dict.nav.profile,
           icon: User,
           title: 'Profile & preferences',
         }
       : {
           onClick: () => void startGoogle(),
-          label: signingIn ? 'Signing in' : 'Sign in',
+          label: signingIn ? '…' : dict.nav.signIn,
           icon: User,
           title: 'Sign in with Google',
         },
@@ -82,7 +84,7 @@ export function GlassDock() {
                 className={`${styles.item} ${isActive ? styles.itemActive : ''}`}
               >
                 <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="truncate max-w-full">{item.label}</span>
+                <span className={styles.label}>{item.label}</span>
               </button>
             );
           }
@@ -97,7 +99,7 @@ export function GlassDock() {
               className={`${styles.item} ${isActive ? styles.itemActive : ''}`}
             >
               <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate max-w-full">{item.label}</span>
+              <span className={styles.label}>{item.label}</span>
             </Link>
           );
         })}

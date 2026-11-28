@@ -1,21 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase/admin';
 import { verifyCaller, unauthorizedResponse, forbiddenResponse } from '@/lib/server/auth';
+import { isAdminEmail } from '@/lib/server/adminAllowlist';
 
 export async function GET(req: NextRequest) {
   try {
     const caller = await verifyCaller(req);
     if (!caller) return unauthorizedResponse();
 
-    // Only allow configured admin emails or local emulator demo host
-    const adminEmails = (process.env.INVITEO_ADMIN_EMAILS || '')
-      .split(',')
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean);
-
-    const isAllowed =
-      caller.isDemo ||
-      (caller.email && adminEmails.includes(caller.email.toLowerCase()));
+    // Verified Firebase email only. Demo sessions are not on the allowlist.
+    const isAllowed = isAdminEmail(caller.email);
 
     if (!isAllowed) {
       return forbiddenResponse('Admin access requires an authorized administrator account.');

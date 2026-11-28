@@ -382,14 +382,14 @@ function LoginInner() {
             Tap once — Google verifies you, we create your profile, then you enter the app.
           </p>
           <p className="text-[11px] text-muted leading-relaxed">
-            Use{' '}
+            Sign-in asks only for your Google name and email. On the published site, open{' '}
             <a
               href="https://inviteo-gules.vercel.app/login"
               className="text-primary underline-offset-2 hover:underline"
             >
               inviteo-gules.vercel.app/login
             </a>
-            . Sign-in asks only for your Google name and email.{' '}
+            .{' '}
             <Link href="/legal/privacy" className="text-primary underline-offset-2 hover:underline">
               Privacy
             </Link>
@@ -412,7 +412,7 @@ function LoginInner() {
                 size="sm"
                 onClick={async () => {
                   await signInAsDemoUser(true);
-                  router.push('/app');
+                  router.push(resolveReturnTo());
                 }}
               >
                 <UserCheck className="w-3.5 h-3.5" />
@@ -423,7 +423,7 @@ function LoginInner() {
                 size="sm"
                 onClick={async () => {
                   await signInAsDemoUser(false);
-                  router.push('/app');
+                  router.push(resolveReturnTo());
                 }}
               >
                 Guest Demo

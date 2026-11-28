@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useAuth } from '@/lib/context/AuthContext';
-import { useAppTheme, Appearance } from '@/lib/context/ThemeContext';
+import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -16,25 +16,23 @@ export default function SettingsPage() {
   return (
     <div className="max-w-3xl mx-auto py-8 space-y-8">
       <div>
-        <h1 className="text-3xl font-serif font-bold text-foreground">Account & Appearance</h1>
-        <p className="text-sm text-muted mt-1">
-          Customize your experience, language preference, and color palette.
-        </p>
+        <h1 className="text-3xl font-serif font-bold text-foreground">{dict.settings.title}</h1>
+        <p className="text-sm text-muted mt-1">{dict.settings.subtitle}</p>
       </div>
 
       {/* Profile Details */}
       <Card className="space-y-4">
         <h2 className="text-base font-serif font-bold text-foreground flex items-center gap-2">
           <Shield className="w-4 h-4 text-primary" />
-          Profile Information
+          {dict.settings.profile}
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
-            label="Display Name"
+            label={dict.profile.displayName}
             value={profile?.displayName || ''}
             onChange={(e) => updateProfileData({ displayName: e.target.value })}
           />
-          <Input label="Email Address" disabled value={profile?.email || user?.email || 'N/A'} />
+          <Input label={dict.profile.email} disabled value={profile?.email || user?.email || 'N/A'} />
         </div>
 
         <div>
@@ -77,74 +75,42 @@ export default function SettingsPage() {
       <Card className="space-y-6">
         <h2 className="text-base font-serif font-bold text-foreground flex items-center gap-2">
           <Palette className="w-4 h-4 text-primary" />
-          Theme & Visual Appearance
+          {dict.settings.appearance}
         </h2>
 
         <div>
           <label className="text-xs font-semibold text-muted uppercase tracking-wider block mb-3">
-            Appearance Mode
+            {dict.settings.appearance}
           </label>
           <div className="grid grid-cols-3 gap-3">
-            {(['system', 'light', 'dark'] as Appearance[]).map((mode) => (
+            {(
+              [
+                ['system', dict.settings.system],
+                ['light', dict.settings.day],
+                ['dark', dict.settings.afterHours],
+              ] as const
+            ).map(([mode, label]) => (
               <button
                 key={mode}
+                type="button"
                 onClick={() => setAppearance(mode)}
-                className={`py-2.5 px-4 rounded-xl border text-xs font-semibold capitalize transition-all ${
+                aria-pressed={appearance === mode}
+                className={`min-h-[44px] py-2.5 px-4 rounded-xl border text-xs font-semibold transition-all ${
                   appearance === mode
                     ? 'bg-primary text-primary-foreground shadow-sm'
                     : 'bg-black/5 dark:bg-white/5 border-border text-muted hover:text-foreground'
                 }`}
               >
-                {mode}
+                {label}
               </button>
             ))}
           </div>
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-muted uppercase tracking-wider block mb-3">
-            Colour mode
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => setAppearance('light')}
-              aria-pressed={appearance === 'light'}
-              className={`py-3 px-4 rounded-xl border text-xs font-semibold transition-all flex items-center gap-2 ${
-                appearance === 'light'
-                  ? 'border-foreground bg-primary text-primary-foreground'
-                  : 'border-border bg-surface text-muted hover:text-foreground'
-              }`}
-            >
-              <span
-                className="w-3.5 h-3.5 rounded-full border border-ink"
-                style={{ backgroundColor: '#D7FF00' }}
-              />
-              <span>Day</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setAppearance('dark')}
-              aria-pressed={appearance === 'dark'}
-              className={`py-3 px-4 rounded-xl border text-xs font-semibold transition-all flex items-center gap-2 ${
-                appearance === 'dark'
-                  ? 'border-foreground bg-primary text-primary-foreground'
-                  : 'border-border bg-surface text-muted hover:text-foreground'
-              }`}
-            >
-              <span
-                className="w-3.5 h-3.5 rounded-full border border-ink"
-                style={{ backgroundColor: '#FF3D9A' }}
-              />
-              <span>After Hours</span>
-            </button>
-          </div>
-        </div>
-
-        <div>
           <label className="text-xs font-semibold text-muted uppercase tracking-wider block mb-3 flex items-center gap-1.5">
             <Globe className="w-3.5 h-3.5 text-primary" />
-            Language / भाषा
+            {dict.settings.language}
           </label>
           <div className="grid grid-cols-2 gap-3">
             <button

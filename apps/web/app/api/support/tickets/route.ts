@@ -31,6 +31,7 @@ export async function POST(req: NextRequest) {
     const subject = typeof body.subject === 'string' ? body.subject.trim().slice(0, 160) : '';
     const message = typeof body.message === 'string' ? body.message.trim().slice(0, 4000) : '';
     const email = typeof body.email === 'string' ? body.email.trim().slice(0, 200) : caller?.email || '';
+    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
     const targetUrl = typeof body.targetUrl === 'string' ? body.targetUrl.trim().slice(0, 500) : '';
 
     if (!subject || !message) {
@@ -45,6 +46,7 @@ export async function POST(req: NextRequest) {
     const ticket = {
       id: ref.id,
       uid: caller?.uid || null,
+      name,
       email,
       category,
       subject,

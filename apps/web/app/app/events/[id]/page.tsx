@@ -67,6 +67,9 @@ export default function ManageEventPage() {
   const [contactEmail, setContactEmail] = useState('');
   const [savedContacts, setSavedContacts] = useState<Array<{ name: string; phone: string; email: string }>>([]);
   const [copied, setCopied] = useState(false);
+  const [copyNote, setCopyNote] = useState<string | null>(null);
+  const [reminderNote, setReminderNote] = useState<string | null>(null);
+  const [reminderError, setReminderError] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -436,19 +439,29 @@ export default function ManageEventPage() {
   };
 
   const handleExecuteReminderWorker = async (reminderId: string) => {
+    setReminderError(null);
+    setReminderNote(null);
     try {
       const res = await authFetch(`/api/events/${id}/reminders`, {
-        method: 'PATCH',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reminderId }),
+        body: JSON.stringify({ action: 'deliver_now', jobId: reminderId }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setReminders(reminders.map((r) => (r.id === reminderId ? data.reminder : r)));
-        alert(`Dispatched successfully! Processed by local deterministic worker for ${data.dispatchedTo} guests.`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setReminderError(data.error || `Delivery failed (${res.status}).`);
+        return;
       }
+      setReminders(
+        reminders.map((r) =>
+          r.id === reminderId
+            ? { ...r, status: 'delivered', deliveryCount: data.deliveryCount }
+            : r
+        )
+      );
+      setReminderNote(data.message || `Sent to ${data.deliveryCount ?? 0} guests.`);
     } catch (e) {
-      console.error('Failed to dispatch reminder:', e);
+      setReminderError(e instanceof Error ? e.message : 'Delivery failed.');
     }
   };
 
@@ -629,9 +642,18 @@ export default function ManageEventPage() {
 
   const copyInviteLink = async () => {
     if (!inviteUrl) return;
-    await navigator.clipboard.writeText(inviteUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+      setCopyNote(dict.space.copied);
+    } catch {
+      setCopied(false);
+      setCopyNote(inviteUrl);
+    }
+    setTimeout(() => {
+      setCopied(false);
+      setCopyNote(null);
+    }, 2500);
   };
 
   const handleRemoveLink = async (linkId: string) => {
@@ -1508,6 +1530,11 @@ export default function ManageEventPage() {
               </Button>
             </div>
             <p className="text-xs text-muted mb-4">{dict.space.shareNote}</p>
+            {copyNote && (
+              <p className="text-xs font-semibold text-foreground mb-3" role="status">
+                {copied ? dict.space.copied : copyNote}
+              </p>
+            )}
 
             <div className="flex flex-wrap gap-2 mb-3">
               <Button variant="primary" size="sm" onClick={copyInviteLink}>
@@ -1675,16 +1702,17 @@ export default function ManageEventPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {/* Make Co-host Button */}
+                    {g.status === 'going' && (
                     <button
                       type="button"
                       onClick={() => handlePromoteContactToCohost(g)}
-                      className="px-3 py-1.5 rounded-xl border border-primary/30 text-primary text-xs font-semibold hover:bg-primary/10 transition-colors flex items-center gap-1"
-                      title="Make this contact a co-host"
+                      className="min-h-[44px] px-3 py-1.5 rounded-xl border border-primary/30 text-primary text-xs font-semibold hover:bg-primary/10 transition-colors flex items-center gap-1"
+                      title={dict.space.cohostPromoteBtn}
                     >
                       <Users className="w-3 h-3" />
-                      <span>Co-host</span>
+                      <span>{dict.space.cohostPromoteBtn}</span>
                     </button>
+                    )}
                     {phone && (
                       <a
                         href={`https://wa.me/${phone}?text=${waText}`}
@@ -1710,7 +1738,7 @@ export default function ManageEventPage() {
               );
             })}
             {guests.length === 0 && (
-              <p className="text-xs text-muted py-4 text-center">{dict.dashboard.noEvents}</p>
+              <p className="text-xs text-muted py-4 text-center">{dict.space.noInvitesSent}</p>
             )}
           </div>
         </div>
@@ -2215,8 +2243,14 @@ export default function ManageEventPage() {
           {/* Queued Reminders & Local Delivery Worker */}
           <div className="space-y-3">
             <h3 className="text-xs font-semibold text-muted uppercase tracking-wider">
-              Reminder Dispatch Queue (Deterministic Local Worker)
+              Reminder queue
             </h3>
+            {reminderNote && (
+              <p className="text-sm text-foreground" role="status">{reminderNote}</p>
+            )}
+            {reminderError && (
+              <p className="text-sm text-[#B91C1C]" role="alert">{reminderError}</p>
+            )}
             {reminders.map((r) => (
               <Card key={r.id} className="p-4 flex items-center justify-between gap-4">
                 <div>
@@ -2237,9 +2271,11 @@ export default function ManageEventPage() {
                     <Button
                       variant="primary"
                       size="sm"
+                      className="shrink-0 whitespace-nowrap"
+                      aria-label="Send this reminder now"
                       onClick={() => handleExecuteReminderWorker(r.id)}
                     >
-                      Execute Delivery Worker
+                      Send now
                     </Button>
                   )}
                   <button
