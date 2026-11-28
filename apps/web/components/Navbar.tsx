@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Button } from '@/components/ui/Button';
@@ -10,13 +11,28 @@ import { Settings, LogIn, LogOut, Bell, CalendarDays } from 'lucide-react';
 const NOTIF_CACHE_KEY = 'inviteo_notifications_cache';
 
 export const Navbar: React.FC = () => {
-  const { user, signOut } = useAuth();
+  const { user, signOut, signInWithGoogle } = useAuth();
   const { dict } = useAppTheme();
+  const router = useRouter();
   const [notifications, setNotifications] = useState<any[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
+
+  const handleGoogleSignIn = async () => {
+    setSigningIn(true);
+    try {
+      // Start Google from this click (keeps user gesture → popup works).
+      await signInWithGoogle();
+      router.push('/login');
+    } catch {
+      router.push('/login');
+    } finally {
+      setSigningIn(false);
+    }
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -160,16 +176,17 @@ export const Navbar: React.FC = () => {
               </Button>
             </div>
           ) : (
-            <Link
-              href="/login?google=1"
+            <Button
+              variant="primary"
+              size="sm"
+              isLoading={signingIn}
+              onClick={() => void handleGoogleSignIn()}
               aria-label="Sign in with Google"
               title="Sign in with Google"
             >
-              <Button variant="primary" size="sm">
-                <LogIn className="w-3.5 h-3.5" />
-                {dict.nav.signIn}
-              </Button>
-            </Link>
+              <LogIn className="w-3.5 h-3.5" />
+              {dict.nav.signIn}
+            </Button>
           )}
         </div>
       </div>

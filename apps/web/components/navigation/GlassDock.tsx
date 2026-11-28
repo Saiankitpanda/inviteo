@@ -2,24 +2,39 @@
    MIT License, Copyright (c) mymiamo (Eray Durupınar) */
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Home, CalendarDays, PlusCircle, LayoutGrid, Palette, User } from 'lucide-react';
 import { useAuth } from '@/lib/context/AuthContext';
 import styles from './GlassDock.module.css';
 
 export function GlassDock() {
   const pathname = usePathname() || '';
-  const { user } = useAuth();
+  const router = useRouter();
+  const { user, signInWithGoogle } = useAuth();
+  const [signingIn, setSigningIn] = useState(false);
 
   // Never overlay public guest RSVP controls or auth screens
   if (pathname !== '/' && !pathname.startsWith('/app')) {
     return null;
   }
 
+  const startGoogle = async () => {
+    setSigningIn(true);
+    try {
+      await signInWithGoogle();
+      router.push('/login');
+    } catch {
+      router.push('/login');
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
   const dockItems: Array<{
-    href: string;
+    href?: string;
+    onClick?: () => void;
     label: string;
     icon: typeof Home;
     title?: string;
@@ -29,13 +44,19 @@ export function GlassDock() {
     { href: '/app/templates', label: 'Themes', icon: Palette },
     { href: '/app/events/new', label: 'Create', icon: PlusCircle },
     { href: '/app/calendar', label: 'Calendar', icon: CalendarDays },
-    {
-      // Same Google entry as navbar Sign in + login "Continue with Google"
-      href: user ? '/app/settings' : '/login?google=1',
-      label: user ? 'Profile' : 'Sign in',
-      icon: User,
-      title: user ? 'Profile & preferences' : 'Sign in with Google',
-    },
+    user
+      ? {
+          href: '/app/settings',
+          label: 'Profile',
+          icon: User,
+          title: 'Profile & preferences',
+        }
+      : {
+          onClick: () => void startGoogle(),
+          label: signingIn ? 'Signing in' : 'Sign in',
+          icon: User,
+          title: 'Sign in with Google',
+        },
   ];
 
   return (
@@ -43,17 +64,33 @@ export function GlassDock() {
       <div className={styles.dock}>
         {dockItems.map((item) => {
           const Icon = item.icon;
-          const isActive =
-            item.href === '/app'
+          const isActive = item.href
+            ? item.href === '/app'
               ? pathname === '/app' || (pathname.startsWith('/app/events/') && pathname !== '/app/events/new')
-              : item.href.startsWith('/login')
-                ? pathname.startsWith('/login')
-                : pathname === item.href;
+              : pathname === item.href
+            : pathname.startsWith('/login');
+
+          if (item.onClick) {
+            return (
+              <button
+                key={item.label}
+                type="button"
+                title={item.title || item.label}
+                aria-label={item.title || item.label}
+                disabled={signingIn}
+                onClick={item.onClick}
+                className={`${styles.item} ${isActive ? styles.itemActive : ''}`}
+              >
+                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate max-w-full">{item.label}</span>
+              </button>
+            );
+          }
 
           return (
             <Link
               key={`${item.label}-${item.href}`}
-              href={item.href}
+              href={item.href!}
               title={item.title || item.label}
               aria-label={item.title || item.label}
               aria-current={isActive ? 'page' : undefined}

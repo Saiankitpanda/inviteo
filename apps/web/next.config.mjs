@@ -15,6 +15,10 @@ const nextConfig = {
           source: '/__/auth/:path*',
           destination: `https://${projectId}.firebaseapp.com/__/auth/:path*`,
         },
+        {
+          source: '/__/firebase/:path*',
+          destination: `https://${projectId}.firebaseapp.com/__/firebase/:path*`,
+        },
       ],
     };
   },

@@ -23,8 +23,10 @@ export function RequireAuth({
   const router = useRouter();
   const pathname = usePathname() || '/app';
   const emulator = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true';
-  const isDemoUser = Boolean(user?.uid?.startsWith('demo-') || user?.providerId === 'demo');
-  const signedIn = Boolean(user && (emulator || !isDemoUser));
+  // Block only demo-* accounts in production. Google/email Firebase users and
+  // phone OTP sessions (uid phone_*) may enter the host workspace.
+  const isDemoOnly = Boolean(user?.uid?.startsWith('demo-'));
+  const signedIn = Boolean(user && (emulator || !isDemoOnly));
 
   useEffect(() => {
     if (loading) return;

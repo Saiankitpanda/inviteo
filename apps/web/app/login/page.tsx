@@ -29,6 +29,7 @@ function LoginInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const googleEntry = searchParams.get('google') === '1';
+  const nextParam = searchParams.get('next');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -41,14 +42,27 @@ function LoginInner() {
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Home Sign in lands on ?google=1 — keep Google as the only primary CTA (no auto-redirect).
+  // Home Sign in lands on ?google=1 — keep Google as the only primary CTA.
   const [showMore, setShowMore] = useState(false);
   const [enterCountdown, setEnterCountdown] = useState<number | null>(null);
+  const [googleAutoStarted, setGoogleAutoStarted] = useState(false);
+
+  const resolveReturnTo = () => {
+    if (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')) {
+      return nextParam;
+    }
+    try {
+      const stored = sessionStorage.getItem('inviteo_google_return_to');
+      if (stored && stored.startsWith('/') && !stored.startsWith('//')) return stored;
+    } catch {
+      // ignore
+    }
+    return '/app';
+  };
 
   const goToApp = () => {
-    let returnTo = '/app';
+    const returnTo = resolveReturnTo();
     try {
-      returnTo = sessionStorage.getItem('inviteo_google_return_to') || '/app';
       sessionStorage.removeItem('inviteo_google_return_to');
     } catch {
       // ignore
@@ -56,19 +70,20 @@ function LoginInner() {
     router.replace(returnTo);
   };
 
-  const handleGoogle = async () => {
+  const handleGoogle = async (opts?: { forceRedirect?: boolean }) => {
     setError(null);
     clearGoogleAuthError();
     setGoogleLoading(true);
     setShowMore(false);
     try {
-      // Full-page redirect — this promise usually does not resolve before navigation.
-      await signInWithGoogle();
+      await signInWithGoogle(opts);
+      // Popup path resolves here with a live session; redirect path navigates away.
+      setGoogleLoading(false);
     } catch (err: any) {
       console.warn(err);
       if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true') {
         await signInAsDemoUser(true);
-        router.replace('/app');
+        router.replace(resolveReturnTo());
         return;
       }
       setError(err?.message || 'Google sign-in failed. Please try again.');
@@ -80,17 +95,39 @@ function LoginInner() {
     if (googleEntry) setShowMore(false);
   }, [googleEntry]);
 
+  // Persist deep-link destination for Google return / Enter button.
   useEffect(() => {
-    if (googleAuthError) setError(googleAuthError);
+    if (!nextParam || !nextParam.startsWith('/') || nextParam.startsWith('//')) return;
+    try {
+      sessionStorage.setItem('inviteo_google_return_to', nextParam);
+    } catch {
+      // ignore
+    }
+  }, [nextParam]);
+
+  // Home "Sign In" (?google=1) starts Google automatically via redirect
+  // (popup would be blocked after a navigation loses the user gesture).
+  useEffect(() => {
+    if (!googleEntry || googleAutoStarted || authLoading || user || googleRedirectPending) return;
+    setGoogleAutoStarted(true);
+    void handleGoogle({ forceRedirect: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [googleEntry, googleAutoStarted, authLoading, user, googleRedirectPending]);
+
+  useEffect(() => {
+    if (googleAuthError) {
+      setError(googleAuthError);
+      setGoogleLoading(false);
+    }
   }, [googleAuthError]);
 
-  // After welcome + profile are visible, count down then enter the app.
+  // After welcome + profile are ready, count down then enter the app.
   useEffect(() => {
     if (!user || authLoading || googleRedirectPending) {
       setEnterCountdown(null);
       return;
     }
-    // Wait briefly so profile upsert can land, then show 3→1 and enter.
+    // Give profile upsert a moment; still enter even if profile is slow.
     setEnterCountdown(3);
     const started = Date.now();
     const id = window.setInterval(() => {
@@ -106,7 +143,7 @@ function LoginInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- enter once per signed-in session on this page
   }, [user?.uid, authLoading, googleRedirectPending]);
 
-  if (authLoading || googleRedirectPending) {
+  if (authLoading || googleRedirectPending || (googleLoading && !user)) {
     return (
       <div className="max-w-md mx-auto my-12 px-4 text-center">
         <Card>
@@ -114,11 +151,13 @@ function LoginInner() {
             <ShieldCheck className="h-7 w-7" />
           </div>
           <h2 className="font-serif text-lg font-bold text-foreground">
-            {googleRedirectPending ? 'Confirming Google sign-in…' : 'Checking your session…'}
+            {googleRedirectPending || googleLoading
+              ? 'Opening Google…'
+              : 'Checking your session…'}
           </h2>
           <p className="mt-2 text-sm text-muted">
-            {googleRedirectPending
-              ? 'Google is verifying your account for inviteo. This only takes a moment.'
+            {googleRedirectPending || googleLoading
+              ? 'Pick your Google account. We will create your inviteo profile and take you into the app.'
               : 'Please wait.'}
           </p>
         </Card>
@@ -132,13 +171,18 @@ function LoginInner() {
     const googleName =
       googleProvider?.displayName || user.displayName || profile?.displayName || 'Your account';
     const photo = googleProvider?.photoURL || user.photoURL || profile?.photoURL || null;
+    const profileReady = Boolean(profile?.displayName || googleName);
 
     return (
       <div className="max-w-md mx-auto my-12 px-4 text-center">
         <Card>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">Welcome</p>
           <h2 className="mt-1 font-serif text-2xl font-bold text-foreground">You&apos;re signed in</h2>
-          <p className="mt-2 text-sm text-muted">Here is the Google account we&apos;ll use for your inviteo profile.</p>
+          <p className="mt-2 text-sm text-muted">
+            {profileReady
+              ? 'Your account and profile are ready. Enter the app to create and manage events.'
+              : 'Finishing your inviteo profile…'}
+          </p>
 
           <div className="mt-6 rounded-2xl border border-border bg-black/5 p-4 text-left dark:bg-white/5">
             <div className="flex items-center gap-3">
@@ -181,6 +225,10 @@ function LoginInner() {
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">Sign-in method</dt>
                 <dd className="font-medium text-foreground">{isGoogleSignedIn ? 'Google' : 'Account'}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">Next</dt>
+                <dd className="font-medium text-foreground text-right">{resolveReturnTo()}</dd>
               </div>
             </dl>
           </div>
@@ -263,7 +311,7 @@ function LoginInner() {
       } else {
         await signInWithEmail(email, password);
       }
-      router.push('/app');
+      // Welcome card + countdown will enter the app (same as Google).
     } catch (err: any) {
       const code = err?.code || '';
       if (code === 'auth/email-already-in-use') {
@@ -331,7 +379,7 @@ function LoginInner() {
             {googleLoading ? 'Opening Google…' : 'Continue with Google'}
           </Button>
           <p className="text-[11px] text-muted">
-            Tap once — Google opens, then you return signed in to inviteo.
+            Tap once — Google verifies you, we create your profile, then you enter the app.
           </p>
           <p className="text-[11px] text-muted leading-relaxed">
             Use{' '}

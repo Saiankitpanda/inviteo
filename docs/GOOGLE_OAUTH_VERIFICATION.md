@@ -61,13 +61,22 @@ Firebase → Authentication → Settings → **Authorized domains** — must inc
 Google Cloud → **Credentials** → Web client
 (`284008052369-nft03ip5do41nln00g3nnbfe8bpevsqn`):
 
-- Authorized JavaScript origins: `https://www.inviteo.me`, `https://inviteo.me`, `http://localhost:3000`  
+- Authorized JavaScript origins (required for popup sign-in):  
+  - `https://www.inviteo.me`  
+  - `https://inviteo.me`  
+  - `https://inviteo-gules.vercel.app`  
+  - `https://inviteo-2411.firebaseapp.com`  
+  - `http://localhost`  
+  - `http://localhost:3000`  
 - Authorized redirect URIs (required):  
   - `https://inviteo-2411.firebaseapp.com/__/auth/handler`  
-  - `https://www.inviteo.me/__/auth/handler`
+  - `https://www.inviteo.me/__/auth/handler`  
   - `https://inviteo.me/__/auth/handler`  
+  - `https://inviteo-gules.vercel.app/__/auth/handler` (needed for same-origin / mobile redirect)
 
-If Google shows **Error 400: redirect_uri_mismatch**, the redirect URI above is missing from that Web client.
+inviteo prefers **Google popup** on desktop so the session stays on `www.inviteo.me`, then shows Welcome → account/profile → Enter inviteo (`/app`).
+
+If Google shows **Error 400: redirect_uri_mismatch**, add the missing redirect URI above and Save.
 
 ### E — Optional full Google verification badge
 
