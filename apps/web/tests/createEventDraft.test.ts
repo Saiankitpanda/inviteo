@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   addedSectionCount,
   draftSavedLabel,
   emptyCreateValues,
   essentialsComplete,
   essentialsErrors,
+  removeEventDraft,
   sectionStatus,
+  upsertEventDraft,
 } from '../lib/createEventDraft';
 
 describe('create event form', () => {
@@ -35,5 +37,37 @@ describe('create event form', () => {
     const now = Date.parse('2026-11-28T09:00:00.000Z');
     expect(draftSavedLabel(new Date(now).toISOString(), now)).toBe('Draft saved, just now');
     expect(draftSavedLabel(new Date(now - 2 * 60000).toISOString(), now)).toBe('Draft saved, 2 minutes ago');
+  });
+
+  it('deletes one saved draft and keeps the rest', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+    });
+    const base = emptyCreateValues();
+    upsertEventDraft({
+      id: 'keep',
+      title: 'Keep me',
+      updatedAt: '2026-11-28T09:00:00.000Z',
+      values: { ...base, title: 'Keep me' },
+    });
+    upsertEventDraft({
+      id: 'drop',
+      title: 'Drop me',
+      updatedAt: '2026-11-28T09:05:00.000Z',
+      values: { ...base, title: 'Drop me' },
+    });
+    removeEventDraft('drop');
+    const raw = store.get('inviteo_event_drafts') || '[]';
+    const titles = (JSON.parse(raw) as { title: string }[]).map((item) => item.title);
+    expect(titles).toEqual(['Keep me']);
+    vi.unstubAllGlobals();
   });
 });

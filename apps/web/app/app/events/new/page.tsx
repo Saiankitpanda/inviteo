@@ -16,6 +16,7 @@ import {
   Save,
   Share2,
   Shuffle,
+  Trash2,
   Video,
 } from 'lucide-react';
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
@@ -91,6 +92,7 @@ export default function NewEventPage() {
   const { user } = useAuth();
   const { dict } = useAppTheme();
   const draftIdRef = useRef(`draft-${Date.now()}`);
+  const deletedRef = useRef(false);
 
   const [mode, setMode] = useState<'quick' | 'full' | null>(null);
   const [openSection, setOpenSection] = useState('essentials');
@@ -271,6 +273,7 @@ export default function NewEventPage() {
   };
 
   const persistDraft = () => {
+    if (deletedRef.current) return;
     const current = valuesRef.current;
     const dirty =
       current.title ||
@@ -522,6 +525,13 @@ export default function NewEventPage() {
   const saveDraft = () => {
     persistRef.current();
     setSavedAt(new Date().toISOString());
+  };
+
+  const deleteDraft = () => {
+    if (!window.confirm(dict.event.deleteDraftConfirm)) return;
+    deletedRef.current = true;
+    removeEventDraft(draftIdRef.current);
+    router.push('/app');
   };
 
   const openAndSave = (id: string) => {
@@ -1229,7 +1239,10 @@ export default function NewEventPage() {
               )}
               <div className="flex flex-wrap gap-2">
               <Button type="button" variant="secondary" size="sm" isLoading={loading} onClick={saveDraft}>
-                <Save className="w-4 h-4" /> Save draft
+                <Save className="w-4 h-4" /> {dict.event.saveDraft}
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={deleteDraft}>
+                <Trash2 className="w-4 h-4" /> {dict.event.deleteDraft}
               </Button>
               {(mode === 'quick' || openSection === 'review') && (
                 <Button type="button" variant="primary" size="sm" isLoading={loading} disabled={!ready} onClick={() => { setShowErrors(true); handleSubmit(true); }}>
