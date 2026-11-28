@@ -28,22 +28,29 @@
 
 **B. Verify Ownership**
 
-You'll see verification options. Use **HTML tag** (easiest):
+The live site already emits this HTML tag (same token as the DNS TXT, without the prefix):
 
-1. Copy the verification code (looks like: `google1234567890abcdef`)
-2. Add to Vercel environment variables:
-   ```
-   NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=your-code-here
-   ```
-3. Redeploy on Vercel
-4. Go back to Search Console
-5. Click **Verify**
-6. ✅ You should see "Ownership verified"
+```html
+<meta name="google-site-verification" content="ZNm_nHBZSkquCi20E9iP8qFZELDGvSKCDo1cdd7oLJU" />
+```
 
-**Alternative: Domain Property**
-- Use `inviteo.me` (covers www and non-www)
-- Requires DNS TXT record
-- Better if you own the domain
+**URL prefix (HTML tag) — recommended**
+1. Add property: `https://www.inviteo.me`
+2. Choose **HTML tag**
+3. Wait for the latest production deploy
+4. Click **Verify**
+
+**Domain property (DNS TXT)**
+1. Add property: `inviteo.me`
+2. In Vercel → inviteo.me → DNS Records, add:
+   ```
+   Type: TXT
+   Name: @
+   Value: google-site-verification=ZNm_nHBZSkquCi20E9iP8qFZELDGvSKCDo1cdd7oLJU
+   ```
+3. Wait 5–30 minutes, then click **Verify**
+
+Do not paste a truncated token. The full value ends with `dd7oLJU`.
 
 ---
 
