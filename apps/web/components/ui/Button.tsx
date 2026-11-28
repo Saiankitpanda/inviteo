@@ -23,7 +23,7 @@ export const Button: React.FC<ButtonProps> = ({
   if (variant === 'ghost') {
     const ghostSize =
       size === 'sm'
-        ? 'text-xs px-3 py-1.5 gap-1.5'
+        ? 'text-xs px-3 min-h-[44px] gap-1.5'
         : size === 'lg'
           ? 'text-base px-6 py-3.5 gap-2.5'
           : 'text-sm px-4 py-2.5 gap-2';

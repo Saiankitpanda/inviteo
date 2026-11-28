@@ -269,7 +269,7 @@ export function InviteCardRenderer({
         >
           <div className="space-y-1.5">
             {data.hostName && (
-              <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: primary }}>
+              <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: theme.colors.text }}>
                 Hosted by {data.hostName}
               </p>
             )}

@@ -13,9 +13,10 @@ export async function GET(req: NextRequest) {
       .map((e) => e.trim().toLowerCase())
       .filter(Boolean);
 
-    const isAllowed =
-      caller.isDemo ||
-      (caller.email && adminEmails.includes(caller.email.toLowerCase()));
+    // Demo mode never grants admin. Only addresses listed in INVITEO_ADMIN_EMAILS.
+    const isAllowed = Boolean(
+      caller.email && adminEmails.includes(caller.email.toLowerCase())
+    );
 
     if (!isAllowed) {
       return forbiddenResponse('Admin access requires an authorized administrator account.');

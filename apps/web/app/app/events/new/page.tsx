@@ -293,10 +293,9 @@ export default function NewEventPage() {
     const draftId = params.get('draft');
     if (draftId) {
       const draft = getEventDraft(draftId);
-      if (draft) {
+        if (draft) {
         draftIdRef.current = draft.id;
         applyValues({ ...emptyCreateValues(), ...draft.values });
-        setSavedAt(draft.updatedAt);
         return;
       }
     }
@@ -438,10 +437,11 @@ export default function NewEventPage() {
         event: {
           title,
           description,
-          templateId: usingPreset ? themeId : usingCustom ? 'plain' : 'birthday',
+          category: usingPreset && chosen ? chosen.name : 'Gathering',
+          templateId: usingPreset ? themeId : usingCustom ? 'plain' : 'gathering',
           coverPath: usingCustom ? customCoverUrl : chosen?.coverPath || '',
           themeConfig: {
-            themeId: usingPreset ? themeId : usingCustom ? 'plain' : 'birthday',
+            themeId: usingPreset ? themeId : usingCustom ? 'plain' : 'gathering',
             fontId: usingPreset ? chosen?.defaultFont || '' : fontId || 'editorial',
             effectId: usingPreset ? chosen?.defaultEffect || 'none' : effectId || 'none',
             accentColor: usingCustom ? hexColour(accentColor) : '',
@@ -589,7 +589,7 @@ export default function NewEventPage() {
         {dict.event.descriptionLabel}
         <textarea
           rows={3}
-          className={`${fieldClass} mt-1.5`}
+          className="mt-1.5 w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 text-foreground placeholder:text-muted/60 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
           placeholder={dict.event.descriptionPlaceholder}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
@@ -962,10 +962,10 @@ export default function NewEventPage() {
 
       {mode && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-8.5rem)] lg:overflow-y-auto">
+          <div className="order-2 lg:order-2 lg:col-span-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-8.5rem)] lg:overflow-y-auto">
             {livePreview}
           </div>
-          <div className="order-2 lg:order-1 lg:col-span-7 space-y-4">
+          <div className="order-1 lg:order-1 lg:col-span-7 space-y-4">
       {mode === 'quick' && (
         <div className="rounded-3xl bg-[#151515] border border-[#3a3a3a] p-4 sm:p-6 space-y-5">
           {essentialsFields}
@@ -1183,15 +1183,22 @@ export default function NewEventPage() {
                 <Button type="button" variant="secondary" size="sm" onClick={goNext} disabled={openSection === 'review'}>Next</Button>
               </div>
             ) : <span />}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col items-stretch sm:items-end gap-2">
+              {!ready && (mode === 'quick' || openSection === 'review') && (
+                <p className="text-xs text-[#FF3D9A] sm:text-right" role="status">
+                  {Object.values(errors).join(' ')}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
               <Button type="button" variant="secondary" size="sm" isLoading={loading} onClick={saveDraft}>
                 <Save className="w-4 h-4" /> Save draft
               </Button>
               {(mode === 'quick' || openSection === 'review') && (
-                <Button type="button" variant="primary" size="sm" isLoading={loading} disabled={!ready} onClick={() => handleSubmit(true)}>
+                <Button type="button" variant="primary" size="sm" isLoading={loading} disabled={!ready} onClick={() => { setShowErrors(true); handleSubmit(true); }}>
                   <Share2 className="w-4 h-4" /> Publish
                 </Button>
               )}
+              </div>
             </div>
           </div>
         </div>

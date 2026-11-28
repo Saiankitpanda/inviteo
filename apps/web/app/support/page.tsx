@@ -9,6 +9,7 @@ import { CheckCircle2, LifeBuoy } from 'lucide-react';
 
 export default function SupportPage() {
   const [category, setCategory] = useState<'support' | 'bug' | 'privacy' | 'abuse'>('support');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -24,7 +25,7 @@ export default function SupportPage() {
       const res = await authFetch('/api/support/tickets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category, email, subject, message }),
+        body: JSON.stringify({ category, name, email, subject, message }),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Could not submit ticket');
@@ -82,6 +83,13 @@ export default function SupportPage() {
               </select>
             </div>
 
+            <Input
+              label="Your name"
+              placeholder="How should we address you?"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
             <Input
               label="Your Email (for reply)"
               type="email"

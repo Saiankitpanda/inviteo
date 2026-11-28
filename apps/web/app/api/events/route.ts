@@ -28,8 +28,7 @@ export async function GET(req: NextRequest) {
     const caller = await verifyCaller(req);
     if (!caller) return unauthorizedResponse();
 
-    const { searchParams } = new URL(req.url);
-    const requestedUid = caller.isDemo ? (searchParams.get('userId') || caller.uid) : caller.uid;
+    const requestedUid = caller.uid;
 
     const eventMap = new Map<string, any>();
     let ownedOk = false;
@@ -157,7 +156,7 @@ export async function POST(req: NextRequest) {
       rawEvent.location.onlineUrl = normalizeExternalUrl(rawEvent.location.onlineUrl);
     }
     const validated = createEventSchema.parse(rawEvent);
-    const ownerId = caller.isDemo ? (body.ownerId || caller.uid) : caller.uid;
+    const ownerId = caller.uid;
     const publishNow = Boolean(body.publish);
 
     const extras = {

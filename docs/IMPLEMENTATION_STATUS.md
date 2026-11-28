@@ -121,6 +121,14 @@
 - Manage page loads event first (then extras) for lower-RAM devices.
 - OAuth branding / hide personal email: see `docs/GOOGLE_OAUTH_TRUST.md` (Cloud Console consent screen).
 
+## End-to-end fix pass — 2026-11-28
+- Demo sessions survive reload. Firebase `onAuthStateChanged(null)` no longer clears a local emulator session.
+- Demo login returns to `?next=` (the invitation), not always `/app`.
+- `verifyCaller` fails closed: emulator demo tokens require a known uid (`demo-host-1`, `demo-guest-1`, or `phone_` + digits). A missing token is not a host. Event lists and creates use the caller uid only. Notifications require the caller. Admin is `INVITEO_ADMIN_EMAILS` only — demo mode is not an admin grant.
+- Reminder “Send now” uses `POST { action: "deliver_now", jobId }` and shows success or the error.
+- Local drafts appear on My Events (All and Drafts). The invite hero refreshes its attending count and names Going or Maybe. New events store the theme name instead of the Birthday default.
+- Publish lists the missing essentials. Hindi covers the dashboard, settings, and dock, and `<html lang>` follows the locale. Appearance is one control. The dock follows light/dark, keeps 44px targets, and no longer clips Calendar. Sponsored placeholders stay hidden until an ad client exists. Pending guests are not offered co-host. Support asks for a name. Reports can be filed again.
+
 ## Google Search Console verification token — 2026-11-28
 - Production HTML now always emits the full Search Console token `ZNm_nHBZSkquCi20E9iP8qFZELDGvSKCDo1cdd7oLJU`.
 - A truncated Vercel env value can no longer override it. DNS TXT for a Domain property is the same string with the `google-site-verification=` prefix.

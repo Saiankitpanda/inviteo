@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebase/admin';
+import { resolveDemoCaller } from '@/lib/server/demoCaller';
 import { localGetEvent } from '@/lib/server/localEventStore';
 
 export interface VerifiedCaller {
@@ -39,13 +40,8 @@ export async function verifyCaller(req: NextRequest): Promise<VerifiedCaller | n
     }
   }
 
-  if (isDemoModeEnabled()) {
-    const demoUid = req.headers.get('x-inviteo-demo-uid')?.trim();
-    if (token === 'demo-token' && demoUid) {
-      return { uid: demoUid, email: null, phoneNumber: null, isDemo: true };
-    }
-    // Allow local emulator dev/test calls when demo mode is active
-    return { uid: demoUid || 'demo-host-1', email: null, phoneNumber: null, isDemo: true };
+  if (isDemoModeEnabled() && token === 'demo-token') {
+    return resolveDemoCaller(token, req.headers.get('x-inviteo-demo-uid'));
   }
 
   return null;
