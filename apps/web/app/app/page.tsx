@@ -5,12 +5,12 @@ import Link from 'next/link';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Button } from '@/components/ui/Button';
 import { EventModel } from '@inviteo/domain';
-import { Plus, Search, CalendarDays } from 'lucide-react';
+import { Plus, Search, CalendarDays, Trash2 } from 'lucide-react';
 import { AdBanner } from '@/components/AdBanner';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { useMyEvents } from '@/lib/hooks/useMyEvents';
-import { listEventDrafts, type StoredEventDraft } from '@/lib/createEventDraft';
+import { listEventDrafts, removeEventDraft, type StoredEventDraft } from '@/lib/createEventDraft';
 
 export default function EventDashboardPage() {
   const { dict } = useAppTheme();
@@ -23,6 +23,12 @@ export default function EventDashboardPage() {
   useEffect(() => {
     setLocalDrafts(listEventDrafts());
   }, []);
+
+  const deleteLocalDraft = (id: string) => {
+    if (!window.confirm(dict.dashboard.deleteDraftConfirm)) return;
+    removeEventDraft(id);
+    setLocalDrafts(listEventDrafts());
+  };
 
   const visibleDrafts = useMemo(() => {
     if (tab !== 'drafts' && tab !== 'all') return [];
@@ -162,6 +168,14 @@ export default function EventDashboardPage() {
                 actionLabel={dict.dashboard.continueDraft}
                 metaText={dict.dashboard.draftBadge}
               />
+              <button
+                type="button"
+                onClick={() => deleteLocalDraft(draft.id)}
+                className="inline-flex min-h-[44px] items-center gap-1 px-3 text-xs font-semibold text-[#FF3D9A]"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {dict.dashboard.deleteDraft}
+              </button>
             </div>
           ))}
           {filteredEvents.map((event) => (
