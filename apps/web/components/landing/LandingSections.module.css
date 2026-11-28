@@ -273,12 +273,19 @@
   padding-bottom: 72px;
 }
 
+.journey .journeyHead,
+.journey .steps {
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
 .steps {
   display: grid;
   grid-template-columns: 1fr;
   gap: 28px;
   margin: 0;
-  padding: 0;
+  padding-top: 0;
+  padding-bottom: 0;
   list-style: none;
 }
 
@@ -387,6 +394,12 @@
 
   .sheet:nth-child(4) {
     margin-top: 14px;
+  }
+
+  .journey .journeyHead,
+  .journey .steps {
+    padding-left: 2rem;
+    padding-right: 2rem;
   }
 
   .steps {

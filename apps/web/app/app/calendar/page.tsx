@@ -229,7 +229,7 @@ export default function CalendarPage() {
                 onClick={() => setSelectedDay(dayNum)}
                 className={`min-h-[56px] sm:min-h-[72px] rounded-xl border text-xs font-semibold flex flex-col items-center justify-start gap-0.5 p-1.5 transition-all ${
                   isSelected
-                    ? 'bg-primary text-white border-primary shadow-md'
+                    ? 'bg-primary text-[#151515] border-primary shadow-md'
                     : hasEvent
                       ? 'bg-primary/10 border-primary/40 text-foreground'
                       : 'border-border/60 bg-black/5 dark:bg-white/5 text-foreground hover:border-primary/40'
@@ -239,11 +239,11 @@ export default function CalendarPage() {
                 {hasEvent && (
                   <>
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-primary'}`}
+                      className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-[#151515]' : 'bg-primary'}`}
                     />
                     <span
                       className={`hidden sm:block w-full text-[9px] font-medium truncate px-0.5 ${
-                        isSelected ? 'text-white/90' : 'text-muted'
+                        isSelected ? 'text-[#151515]' : 'text-muted'
                       }`}
                       title={firstTitle}
                     >
@@ -332,7 +332,7 @@ export default function CalendarPage() {
                     accentColor={ev.themeConfig?.accentColor || ev.accentColor || '#6d28d9'}
                     metaText={ev.status === 'draft' ? 'Draft' : undefined}
                   />
-                  <div className="flex justify-end">
+                  <div className="flex justify-center">
                     <a
                       href={`https://calendar.google.com/calendar/render?${gcalParams.toString()}`}
                       target="_blank"

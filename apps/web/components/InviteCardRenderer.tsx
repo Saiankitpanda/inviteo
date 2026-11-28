@@ -9,6 +9,7 @@ import {
   FontOptionId,
 } from '@/lib/themes';
 import { STICKERS } from '@/lib/emoji';
+import { EmojiWallpaper } from '@/components/EmojiWallpaper';
 import styles from './InviteCardRenderer.module.css';
 
 export interface InvitePreviewData {
@@ -189,9 +190,9 @@ export function InviteCardRenderer({
     : 'Date & time TBA';
 
   return (
-    <div className={styles.card3dWrap}>
+    <div className={`${styles.card3dWrap} ${data.compact ? styles.compact3d : ''}`}>
       <div
-        className={`relative overflow-hidden rounded-3xl border-0 ${styles.card3dInner}`}
+        className={`relative rounded-3xl border-0 ${styles.card3dInner}`}
         style={{
           backgroundColor: theme.colors.canvas,
           color: theme.colors.text,
@@ -200,8 +201,8 @@ export function InviteCardRenderer({
           ['--invite-on-primary' as string]: theme.colors.onPrimary,
         }}
       >
-      {/* Cover Hero */}
-      <div className={`relative w-full overflow-hidden ${data.compact ? 'aspect-[16/10]' : 'aspect-[4/3]'}`}>
+      {/* Cover Hero — floated 12px above the card body */}
+      <div className={`relative w-full overflow-hidden ${styles.coverLift} ${styles.coverFrame} ${data.compact ? 'aspect-[16/10]' : 'aspect-[4/3]'}`}>
         {coverSrc ? (
           <img
             src={coverSrc}
@@ -218,6 +219,9 @@ export function InviteCardRenderer({
             }}
           />
         )}
+        {data.emojiDecorations && data.emojiDecorations.length > 0 && (
+          <EmojiWallpaper emojis={data.emojiDecorations} variant="cover" />
+        )}
         <div
           className="absolute inset-0"
           style={{
@@ -227,40 +231,46 @@ export function InviteCardRenderer({
           }}
         />
         <CoverEffect effect={effect} primary={primary} />
-
-        {/* Decorative Sticker & Emojis */}
-        {(sticker || (data.emojiDecorations && data.emojiDecorations.length > 0)) && (
-          <div className="absolute top-3 right-3 z-[3] flex items-center gap-1.5 px-2.5 py-1.5 rounded-full backdrop-blur-md border"
-            style={{ backgroundColor: theme.colors.surface, borderColor: theme.colors.border }}
-          >
-            {sticker && (
-              <img src={sticker.src} alt="" className="w-5 h-5" />
-            )}
-            {data.emojiDecorations?.slice(0, 4).map((em, idx) => (
-              <span key={`${em}-${idx}`} className="text-sm leading-none">{em}</span>
-            ))}
-          </div>
-        )}
-
-        {data.isPasswordProtected && (
-        <div className="absolute top-3 left-3 z-[3] flex flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium backdrop-blur-md border ${radiusClass}`}
-              style={{
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-                color: theme.colors.text,
-              }}
-            >
-              <Lock className="w-3 h-3" />
-              Protected
-            </span>
-        </div>
-        )}
       </div>
 
-      {/* Main Content Card */}
-      <div className="relative z-10 px-4 sm:px-6 pb-6 -mt-6 space-y-4">
+      {/* Apple-Style Scattered Emoji Backdrop behind card content */}
+      {data.emojiDecorations && data.emojiDecorations.length > 0 && (
+        <EmojiWallpaper emojis={data.emojiDecorations} variant="backdrop" />
+      )}
+
+      {/* Decorative Sticker & Emojis — floated 30px above the cover */}
+      {(sticker || (data.emojiDecorations && data.emojiDecorations.length > 0)) && (
+        <div className={`absolute top-3 right-3 z-[3] flex items-center gap-1.5 px-2.5 py-1.5 rounded-full backdrop-blur-md border ${styles.badgeLift}`}
+          style={{ backgroundColor: theme.colors.surface, borderColor: theme.colors.border }}
+        >
+          {sticker && (
+            <img src={sticker.src} alt="" className="w-5 h-5" />
+          )}
+          {data.emojiDecorations?.slice(0, 4).map((em, idx) => (
+            <span key={`${em}-${idx}`} className="text-sm leading-none">{em}</span>
+          ))}
+        </div>
+      )}
+
+      {/* Password / Host Pill — floated 30px above the cover */}
+      {data.isPasswordProtected && (
+      <div className={`absolute top-3 left-3 z-[3] flex flex-wrap items-center gap-2 ${styles.badgeLift}`}>
+          <span
+            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium backdrop-blur-md border ${radiusClass}`}
+            style={{
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+              color: theme.colors.text,
+            }}
+          >
+            <Lock className="w-3 h-3" />
+            Protected
+          </span>
+      </div>
+      )}
+
+      {/* Main Content Card — floated 22px above the cover */}
+      <div className={`relative z-10 px-4 sm:px-6 pb-6 -mt-6 space-y-4 ${styles.layerLift}`}>
         <div
           className="p-4 sm:p-6 rounded-2xl border-0 space-y-4"
           style={{
@@ -269,7 +279,7 @@ export function InviteCardRenderer({
         >
           <div className="space-y-1.5">
             {data.hostName && (
-              <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: primary }}>
+              <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: theme.colors.text }}>
                 Hosted by {data.hostName}
               </p>
             )}

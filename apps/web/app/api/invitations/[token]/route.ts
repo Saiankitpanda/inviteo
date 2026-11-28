@@ -108,6 +108,7 @@ export async function GET(
     const publicProjection = {
       id: event.id,
       title: event.title,
+      status: event.status || 'published',
       description: event.description,
       category: event.category,
       coverPath: event.coverPath,
@@ -167,7 +168,7 @@ export async function GET(
     let canManage = false;
     try {
       const caller = await verifyCaller(req);
-      if (caller && !caller.isDemo) {
+      if (caller) {
         const role = await getCallerEventRole(event.id, caller);
         canManage = role === 'owner' || role === 'co-host';
       }

@@ -28,6 +28,11 @@
 
 > **Note**: Browser was not launched per owner instruction ("I will say open then do else do not"). Live Firestore integration tests (`integration.test.ts`) require starting the Firebase Emulator Suite (`npm run emulators`).
 
+## All invite cards unified on the shared 3D treatment — 2026-11-29
+- `InviteCardRenderer` — the shared card behind the public invite (`/i/[token]`), `/sample` (inline + details modal), `/app/cards` greeting studio, and the editor live preview — now uses the same 3D language as `EventPreview3D`: 1000px perspective, resting `rotateY(-9deg) rotateX(5deg)`, layered `translateZ` depth (cover 12px → content card 22px → corner badges 30px), and a `rotate3d` hover flip (30deg on compact cards, 18deg full-size). Corner pills moved out of the cover's clipping context so they float at full depth; the dropped card outline (owner direction) stays dropped.
+- Every invite card in the app is now the shared 3D treatment; theme colors, fonts, background effects, covers, stickers and children (RSVP, Manage, ICS) are unchanged. Reduced-motion fallback and ≤640px tilt containment preserved.
+- Verification: `npx tsc --noEmit` **0 errors**, `npm run lint` **0 errors** (pre-existing warnings only), Vitest **18/18**, `npm run build` **33 routes compiled cleanly**. Pushed to `master`; Vercel production deploy: https://www.inviteo.me/.
+
 ## Homepage feature-card refinement — 2026-11-26
 - Scope: the lower three homepage feature cards now reuse EventPreview3D via an optional featureStep variant. The four curated previews and other component behavior are unchanged.
 - Full marketing descriptions, step badges, existing real routes, responsive layout and 44px feature CTA targets; no asset or backend changes.
@@ -123,6 +128,21 @@
 - Invite page shows **Manage** for hosts/co-hosts (`canManage` from auth); opens `/app/events/[id]?edit=1` with edit form open.
 - Manage page loads event first (then extras) for lower-RAM devices.
 - OAuth branding / hide personal email: see `docs/GOOGLE_OAUTH_TRUST.md` (Cloud Console consent screen).
+
+## End-to-end fix pass — 2026-11-28
+- Demo sessions survive reload. Firebase `onAuthStateChanged(null)` no longer clears a local emulator session.
+- Demo login returns to `?next=` (the invitation), not always `/app`.
+- `verifyCaller` fails closed: emulator demo tokens require a known uid (`demo-host-1`, `demo-guest-1`, or `phone_` + digits). A missing token is not a host. Event lists and creates use the caller uid only. Notifications require the caller. Admin is the verified Firebase email `saiankitpanda21@gmail.com`, plus any addresses in `INVITEO_ADMIN_EMAILS`. Demo mode is not an admin grant.
+- Reminder “Send now” uses `POST { action: "deliver_now", jobId }` and shows success or the error.
+- Local drafts appear on My Events (All and Drafts). The invite hero refreshes its attending count and names Going or Maybe. New events store the theme name instead of the Birthday default. Delete draft removes a saved draft from this device, on the create screen and on My Events.
+- Publish lists the missing essentials. Hindi covers the dashboard, settings, and dock, and `<html lang>` follows the locale. Appearance is one control. The dock follows light/dark, keeps 44px targets, and no longer clips Calendar. Sponsored placeholders stay hidden until an ad client exists. Pending guests are not offered co-host. Support asks for a name. Reports can be filed again.
+
+## Remaining host, guest, and account flows — 2026-11-28
+- Poll votes use `POST { action: "vote", optionIds }` and return the updated poll.
+- The host photo album upload is on the event space. Guest search filters the guest table. Archived and cancelled events use their own badges, and Cancel event sets `cancelled` on the public invite.
+- A hidden address stays hidden after Not Going. The entry QR shows for Going. The attending line uses total headcount, including plus-ones.
+- Phone OTP shows the server message beside the form. On the local emulator, with no SMS provider, the code is `123456`. A correct code signs the phone in with a Firebase custom token, so later API calls use a real ID token. Production SMS still needs `MSG91_AUTH_KEY` and `MSG91_TEMPLATE_ID`.
+- Online events can Generate Google Meet from the signed-in Google account. The sample page selects the requested theme. The invite text-size row wraps, and the calendar link sits under its card.
 
 ## Google Search Console verification token — 2026-11-28
 - Production HTML now always emits the full Search Console token `ZNm_nHBZSkquCi20E9iP8qFZELDGvSKCDo1cdd7oLJU`.

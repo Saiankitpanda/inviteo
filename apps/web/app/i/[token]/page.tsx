@@ -9,6 +9,7 @@ import { normalizeExternalUrl, getSpotifyEmbedUrl } from '@/lib/url';
 import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import { getSpotifyRecommendations, isValidSpotifyUrl } from '@/lib/spotifyPlaylists';
 import { authFetch } from '@/lib/authFetch';
+import { getThemeById } from '@/lib/themes';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -60,6 +61,19 @@ function themeFromColor(color?: string): 'amethyst' | 'emerald' | 'sapphire' | '
     default:
       return 'amethyst';
   }
+}
+
+function inviteCategoryLabel(invitation: {
+  category?: string;
+  themeConfig?: { themeId?: string } | null;
+}): string {
+  const themeId = invitation.themeConfig?.themeId;
+  if (themeId && themeId !== 'plain' && themeId !== 'gathering') {
+    const theme = getThemeById(themeId);
+    if (theme.id === themeId) return theme.name;
+  }
+  if (invitation.category && invitation.category !== 'birthday') return invitation.category;
+  return 'Gathering';
 }
 
 export default function PublicInvitationPage() {
@@ -282,6 +296,29 @@ export default function PublicInvitationPage() {
       setConfirmedGuest(data.guest);
       setHasSubmittedBefore(true);
       setCancelled(false);
+      setInvitation((prev: any) => {
+        if (!prev?.stats) return prev;
+        const stats = { ...prev.stats };
+        const previous = confirmedGuest?.status as string | undefined;
+        if (previous === 'going') stats.goingCount = Math.max(0, (stats.goingCount || 0) - 1);
+        if (previous === 'maybe') stats.maybeCount = Math.max(0, (stats.maybeCount || 0) - 1);
+        if (previous === 'declined') stats.declinedCount = Math.max(0, (stats.declinedCount || 0) - 1);
+        if (chosenStatus === 'going') stats.goingCount = (stats.goingCount || 0) + 1;
+        if (chosenStatus === 'maybe') stats.maybeCount = (stats.maybeCount || 0) + 1;
+        if (chosenStatus === 'declined') stats.declinedCount = (stats.declinedCount || 0) + 1;
+        const previousHead =
+          previous === 'going' ? 1 + Number(confirmedGuest?.plusOnes || 0) : 0;
+        const nextHead = chosenStatus === 'going' ? 1 + Number(plusOnes || 0) : 0;
+        stats.totalHeadcount = Math.max(0, (stats.totalHeadcount || 0) - previousHead + nextHead);
+        return { ...prev, stats };
+      });
+      try {
+        const fresh = await authFetch(`/api/invitations/${token}`);
+        const freshData = await fresh.json();
+        if (freshData.success && freshData.invitation) setInvitation(freshData.invitation);
+      } catch {
+        // The optimistic count above still reflects this response.
+      }
       if (typeof data.revealedAddress === 'string' && data.revealedAddress) {
         setRevealedAddress(data.revealedAddress);
       }
@@ -592,8 +629,8 @@ export default function PublicInvitationPage() {
         </InviteCardRenderer>
       )}
       {/* Top Bar: Preview Mode Toggle & Font size control */}
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex flex-wrap items-center gap-2">
           {canManage && invitation.id && (
             <Link
               href={`/app/events/${invitation.id}?edit=1`}
@@ -611,7 +648,7 @@ export default function PublicInvitationPage() {
           </button>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <span className="text-[10px] uppercase tracking-wider text-muted mr-1">{dict.invite.fontTitle}</span>
           {(['s', 'm', 'l'] as const).map((sz) => (
             <button
@@ -641,7 +678,7 @@ export default function PublicInvitationPage() {
           <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/30 to-black/30" />
           <div className="absolute top-4 left-4 flex gap-2 items-center">
             <span className="px-3.5 py-1 rounded-full text-xs font-semibold bg-white/80 dark:bg-black/80 backdrop-blur-md text-foreground capitalize shadow-sm">
-              {invitation.category}
+              {inviteCategoryLabel(invitation)}
             </span>
             <span className="px-3 py-1 rounded-full text-xs font-semibold bg-primary/20 backdrop-blur-md text-foreground border border-primary/40 flex items-center gap-1">
               {isOnline ? <Video className="w-3 h-3 text-primary" /> : <MapPin className="w-3 h-3 text-primary" />}
@@ -686,7 +723,9 @@ export default function PublicInvitationPage() {
 
             <div className="flex items-center gap-2">
               <Users className="w-4 h-4 text-primary" />
-              <span>{invitation.stats.goingCount} attending</span>
+              <span>
+                {(invitation.stats.totalHeadcount || invitation.stats.goingCount || 0)} attending
+              </span>
             </div>
 
             {invitation.costPerPerson > 0 && (
@@ -858,15 +897,15 @@ export default function PublicInvitationPage() {
               </>
             )}
 
-            {!isOnline && invitation.location?.hideUntilRsvp && !confirmedGuest && (
+            {!isOnline && invitation.location?.hideUntilRsvp && (!confirmedGuest || confirmedGuest.status === 'declined') && (
               <p className="text-xs text-muted italic">
                 🔒 Exact venue address and directions will be revealed right after you confirm your RSVP.
               </p>
             )}
 
             {!isOnline &&
-              ((invitation.location?.address && (!invitation.location.hideUntilRsvp || confirmedGuest)) ||
-                revealedAddress) && (
+              ((invitation.location?.address && !invitation.location.hideUntilRsvp) ||
+                (revealedAddress && confirmedGuest?.status !== 'declined')) && (
                 <div className="p-3 bg-black/5 dark:bg-white/5 rounded-xl border border-border inline-block text-xs text-foreground">
                   📍 {revealedAddress || invitation.location.address}
                 </div>
@@ -1005,7 +1044,15 @@ export default function PublicInvitationPage() {
         </div>
       )}
 
+      {invitation.status === 'cancelled' && (
+        <p role="status" className="mt-6 rounded-2xl border border-declined/30 bg-declined/10 px-4 py-3 text-sm font-semibold text-foreground">
+          This gathering was cancelled. RSVP is closed.
+        </p>
+      )}
+
       {/* RSVP Section */}
+      {invitation.status !== 'cancelled' && (
+      <>
       <div className="mt-8">
         <Card className="p-6 sm:p-8">
           {confirmedGuest ? (
@@ -1015,9 +1062,9 @@ export default function PublicInvitationPage() {
               </div>
               <h2 className="text-2xl font-serif font-bold text-foreground">
                 {confirmedGuest.status === 'going'
-                  ? dict.rsvp.confirmed
+                  ? dict.rsvp.goingSaved
                   : confirmedGuest.status === 'maybe'
-                  ? 'Your tentative response is saved!'
+                  ? dict.rsvp.maybeSaved
                   : dict.rsvp.declinedMessage}
               </h2>
               <div className="text-4xl leading-none">{confirmedGuest.avatarEmoji || avatarEmoji}</div>
@@ -1060,7 +1107,7 @@ export default function PublicInvitationPage() {
               </div>
 
               {/* QR Code Entry Pass */}
-              {qrCodeDataUrl && (
+              {qrCodeDataUrl && confirmedGuest.status === 'going' && (
                 <div className="mt-6 pt-6 border-t border-border flex flex-col items-center">
                   <span className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">
                     Event Entry Pass
@@ -1264,7 +1311,7 @@ export default function PublicInvitationPage() {
                 placeholder="Your name"
                 value={commentAuthor}
                 onChange={(e) => setCommentAuthor(e.target.value)}
-                className="sm:w-1/3"
+                className="w-full sm:min-w-[16rem] sm:w-auto"
                 required
               />
               <Input
@@ -1319,6 +1366,8 @@ export default function PublicInvitationPage() {
           )}
         </Card>
       </div>
+      </>
+      )}
 
       {/* Event Space: playlist, activities & photo album */}
       <div className="mt-8 space-y-8">
@@ -1478,7 +1527,7 @@ export default function PublicInvitationPage() {
               <img src={invitation.coverPath} alt={invitation.title} className="w-full aspect-video object-cover" />
               <div className="p-4 space-y-2 text-center bg-surface">
                 <span className="text-[10px] uppercase font-bold text-primary tracking-wider">
-                  {invitation.category} • {isOnline ? 'Online' : 'In-Person'}
+                  {inviteCategoryLabel(invitation)} • {isOnline ? 'Online' : 'In-Person'}
                 </span>
                 <h4 className="text-xl font-serif font-bold text-foreground">{invitation.title}</h4>
                 <p className="text-xs text-muted">{invitation.description}</p>

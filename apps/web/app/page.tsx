@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { HomeDemoAnimation } from '@/components/HomeDemoAnimation';
-import { getFontById, getThemeById } from '@/lib/themes';
+import { EventPreview3D } from '@/components/events/EventPreview3D';
+import { getThemeById } from '@/lib/themes';
 import { ArrowRight } from 'lucide-react';
 import styles from '@/components/landing/LandingSections.module.css';
 
@@ -13,25 +14,32 @@ const INVITES = [
     title: 'Birthday Soirée',
     when: 'Sat 5 Dec · 7:00 PM',
     where: 'Meera’s flat',
-    tape: true,
+    startAt: '2026-12-05T19:00:00Z',
+    emojis: ['🎉', '🎂', '🥂', '✨'],
   },
   {
     themeId: 'wedding',
     title: 'Sangeet & Wedding',
     when: 'Sun 14 Dec · 6:30 PM',
     where: 'Ivory hall',
+    startAt: '2026-12-14T18:30:00Z',
+    emojis: ['💐', '🪔', '💃', '🥂'],
   },
   {
     themeId: 'dinner',
     title: 'Candlelit Dinner',
     when: 'Sat 20 Dec · 8:00 PM',
     where: 'Supper club',
+    startAt: '2026-12-20T20:00:00Z',
+    emojis: ['🕯️', '🍷', '🍕', '✨'],
   },
   {
     themeId: 'midnight-disco',
     title: 'Neon House Party',
     when: 'Sun 27 Dec · 10:00 PM',
     where: 'After midnight',
+    startAt: '2026-12-27T22:00:00Z',
+    emojis: ['🪩', '🎧', '🔥', '🍸'],
   },
 ];
 
@@ -119,32 +127,21 @@ export default function HomePage() {
           </h2>
           <p className={`${styles.fine} text-muted`}>Real covers. Tap any of them.</p>
         </div>
-        <div className={styles.sheets}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 justify-items-center max-w-5xl mx-auto pt-2">
           {INVITES.map((item) => {
             const theme = getThemeById(item.themeId);
-            const font = getFontById(theme.defaultFont);
             return (
-              <Link
+              <EventPreview3D
                 key={item.themeId}
+                title={item.title}
+                description={`${item.when} • ${item.where}`}
+                startAt={item.startAt}
+                accentColor={theme.colors.primary}
+                textColor={theme.colors.onPrimary}
+                emojis={item.emojis}
                 href={`/sample?theme=${item.themeId}`}
-                className={styles.sheet}
-                style={{ background: theme.colors.canvas, color: theme.colors.text }}
-              >
-                {item.tape ? <span className={styles.tape}>Soirée</span> : null}
-                <img className={styles.cover} src={theme.coverPath} alt="" />
-                <div className={styles.sheetBody}>
-                  <p className={styles.sheetKicker}>{theme.name}</p>
-                  <h3 className={styles.sheetTitle} style={{ fontFamily: font.displayFont }}>
-                    {item.title}
-                  </h3>
-                  <p className={styles.sheetMeta} style={{ color: theme.colors.muted }}>
-                    {item.when}
-                    <br />
-                    {item.where}
-                  </p>
-                  <span className={styles.preview}>Preview</span>
-                </div>
-              </Link>
+                actionLabel="Preview"
+              />
             );
           })}
         </div>

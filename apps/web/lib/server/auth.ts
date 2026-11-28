@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebase/admin';
 import { isDeveloperEnvironment } from '@/lib/developerAccess';
+import { resolveDemoCaller } from '@/lib/server/demoCaller';
 import { localGetEvent } from '@/lib/server/localEventStore';
 
 export interface VerifiedCaller {
@@ -24,8 +25,8 @@ export function developerSessionAllowed(host?: string | null): boolean {
 
 /**
  * Verifies the caller's Firebase ID token from Authorization: Bearer <token>.
- * Demo tokens are accepted ONLY when emulator/demo mode is explicitly enabled.
- * Fails closed (returns null) in production when no valid Firebase token is present.
+ * Demo tokens are accepted on the local emulator and on Vercel preview.
+ * inviteo.me and Vercel production fail closed without a real Firebase token.
  */
 export async function verifyCaller(req: NextRequest): Promise<VerifiedCaller | null> {
   const authHeader = req.headers.get('authorization') || '';
@@ -45,14 +46,8 @@ export async function verifyCaller(req: NextRequest): Promise<VerifiedCaller | n
     }
   }
 
-  if (developerSessionAllowed(req.headers.get('host'))) {
-    const demoUid = req.headers.get('x-inviteo-demo-uid')?.trim();
-    if (token === 'demo-token' && demoUid) {
-      return { uid: demoUid, email: null, phoneNumber: null, isDemo: true };
-    }
-    if (isDemoModeEnabled()) {
-      return { uid: demoUid || 'demo-host-1', email: null, phoneNumber: null, isDemo: true };
-    }
+  if (token === 'demo-token' && developerSessionAllowed(req.headers.get('host'))) {
+    return resolveDemoCaller(token, req.headers.get('x-inviteo-demo-uid'));
   }
 
   return null;

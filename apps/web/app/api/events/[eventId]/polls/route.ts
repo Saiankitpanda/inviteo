@@ -74,7 +74,11 @@ export async function POST(
         });
       });
 
-      return NextResponse.json({ success: true, message: 'Vote recorded' });
+      const updatedSnap = await pollRef.get();
+      return NextResponse.json({
+        success: true,
+        poll: { id: pollId, ...updatedSnap.data() },
+      });
     }
 
     // Otherwise create poll

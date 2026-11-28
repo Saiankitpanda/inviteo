@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
+import { authFetch } from '@/lib/authFetch';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Button } from '@/components/ui/Button';
 import { Settings, LogIn, LogOut, Bell, CalendarDays } from 'lucide-react';
@@ -48,7 +49,7 @@ export const Navbar: React.FC = () => {
 
     let cancelled = false;
     const load = () => {
-      fetch(`/api/notifications?userId=${encodeURIComponent(user.uid)}`)
+      authFetch('/api/notifications')
         .then((r) => r.json())
         .then((d) => {
           if (cancelled || !d.success) return;
@@ -119,10 +120,10 @@ export const Navbar: React.FC = () => {
           <Link
             href="/app"
             aria-label="My Events"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border text-xs font-semibold text-foreground hover:border-foreground transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-full border border-border text-xs font-semibold text-foreground hover:border-foreground transition-colors"
           >
             <CalendarDays className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">My Events</span>
+            <span className="hidden sm:inline">{dict.nav.events}</span>
           </Link>
           {user ? (
             <div className="flex items-center gap-2">
@@ -130,7 +131,7 @@ export const Navbar: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setNotifOpen((o) => !o)}
-                  className="p-2 rounded-lg border border-border text-muted hover:text-foreground hover:bg-surface transition-colors relative"
+                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg border border-border text-muted hover:text-foreground hover:bg-surface transition-colors relative"
                   title={dict.nav.notifications}
                   aria-expanded={notifOpen}
                   aria-label={dict.nav.notifications}
