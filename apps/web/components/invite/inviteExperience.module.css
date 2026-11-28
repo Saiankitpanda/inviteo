@@ -1,0 +1,1121 @@
+/*
+ * Public invitation experience — Inviteo 2.0 premium guest surface.
+ *
+ * The invitation is the hero. The same shared 3D card (InviteCardRenderer)
+ * expands in place (FLIP) and becomes the top of a naturally scrolling
+ * event page. All colours derive from the invitation theme via CSS vars
+ * set inline on .page (see /i/[token]/page.tsx).
+ */
+
+/* ------------------------------------------------------------------ */
+/* Page + theme tokens                                                 */
+/* ------------------------------------------------------------------ */
+
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--invite-bg);
+  color: var(--invite-text);
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+}
+
+.pageInner {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  /* Bottom space so the persistent RSVP bar never covers content. */
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ------------------------------------------------------------------ */
+/* Minimal header                                                      */
+/* ------------------------------------------------------------------ */
+
+.topBar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  background: color-mix(in srgb, var(--invite-bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+@supports not ((backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))) {
+  .topBar {
+    background: var(--invite-bg);
+  }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--invite-text);
+  border-radius: 12px;
+}
+
+.brand:focus-visible {
+  outline: 3px solid var(--invite-accent);
+  outline-offset: 2px;
+}
+
+.brandIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: block;
+}
+
+.brandWord {
+  font-family: 'Space Grotesk', Inter, sans-serif;
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--invite-border-soft);
+  background: color-mix(in srgb, var(--invite-surface) 70%, transparent);
+  color: var(--invite-text);
+  cursor: pointer;
+  transition: border-color 150ms ease, transform 150ms ease, background-color 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.iconBtn:hover {
+  border-color: var(--invite-accent);
+}
+
+.iconBtn:active {
+  transform: scale(0.96);
+}
+
+.iconBtn:focus-visible {
+  outline: 3px solid var(--invite-accent);
+  outline-offset: 2px;
+}
+
+.managePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--invite-border-soft);
+  background: transparent;
+  color: var(--invite-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+
+.managePill:hover {
+  border-color: var(--invite-accent);
+  color: var(--invite-text);
+}
+
+.managePill:focus-visible {
+  outline: 3px solid var(--invite-accent);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Hero (collapsed invitation)                                         */
+/* ------------------------------------------------------------------ */
+
+.hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 28px 20px 48px;
+  animation: fadeUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hostIntro {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--invite-muted);
+  margin: 0;
+}
+
+.hostIntro strong {
+  color: var(--invite-text);
+  font-weight: 700;
+}
+
+.hostAvatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  background: color-mix(in srgb, var(--invite-accent) 18%, var(--invite-surface));
+  border: 1px solid var(--invite-border-soft);
+  flex-shrink: 0;
+}
+
+/* The FLIP slot. One element, two layouts: hero-centred vs in-flow. */
+.cardSlot {
+  position: relative;
+  width: min(88vw, 420px);
+  margin: 0 auto;
+}
+
+.cardSlotOpen {
+  width: min(100%, 460px);
+  margin: 0;
+}
+
+.cardSlotHero {
+  cursor: pointer;
+  border-radius: 24px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cardSlotHero:focus-visible {
+  outline: 3px solid var(--invite-accent);
+  outline-offset: 6px;
+  border-radius: 24px;
+}
+
+.openHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--invite-border-soft);
+  background: color-mix(in srgb, var(--invite-surface) 70%, transparent);
+  color: var(--invite-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.openHint:hover {
+  border-color: var(--invite-accent);
+}
+
+.openHint:focus-visible {
+  outline: 3px solid var(--invite-accent);
+  outline-offset: 2px;
+}
+
+.openHint svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Expanded content                                                    */
+/* ------------------------------------------------------------------ */
+
+.content {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 8px 20px 48px;
+}
+
+.contentGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 36px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .contentGrid {
+    grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
+    gap: 48px;
+  }
+}
+
+.detailsCol {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  min-width: 0;
+  animation: fadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: 140ms;
+}
+
+.cardCol {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.collapseRow {
+  display: flex;
+  justify-content: center;
+  animation: fadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: 220ms;
+}
+
+@media (min-width: 900px) {
+  .collapseRow {
+    justify-content: flex-start;
+    padding-left: 2px;
+  }
+}
+
+.collapseBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--invite-border-soft);
+  background: transparent;
+  color: var(--invite-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+
+.collapseBtn:hover {
+  border-color: var(--invite-accent);
+  color: var(--invite-text);
+}
+
+.collapseBtn:focus-visible {
+  outline: 3px solid var(--invite-accent);
+  outline-offset: 2px;
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+@media (min-width: 900px) {
+  .cardActions {
+    justify-content: flex-start;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Sections                                                            */
+/* ------------------------------------------------------------------ */
+
+.section {
+  min-width: 0;
+}
+
+.eventTitle {
+  font-size: clamp(1.6rem, 6.4vw, 2.2rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+}
+
+.sectionTitle {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--invite-muted);
+  margin: 0 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sectionTitle::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--invite-border-soft);
+  max-width: 72px;
+}
+
+.infoList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.infoRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.infoIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--invite-accent);
+  background: color-mix(in srgb, var(--invite-accent) 12%, transparent);
+}
+
+.infoRow svg {
+  width: 16px;
+  height: 16px;
+}
+
+.infoLabel {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--invite-muted);
+  margin-bottom: 2px;
+}
+
+.infoValue {
+  color: var(--invite-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.infoSub {
+  color: var(--invite-muted);
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+
+.description {
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: var(--invite-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.guideList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guideRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--invite-muted);
+}
+
+.guideRow strong {
+  color: var(--invite-text);
+  font-weight: 700;
+}
+
+.guideRow svg {
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+  flex-shrink: 0;
+  color: var(--invite-accent);
+}
+
+/* Host */
+.hostCard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--invite-surface) 72%, transparent);
+  border: 1px solid var(--invite-border-soft);
+}
+
+.hostCardAvatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  background: color-mix(in srgb, var(--invite-accent) 18%, var(--invite-surface));
+  border: 1px solid var(--invite-border-soft);
+}
+
+.hostCardName {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--invite-text);
+}
+
+.hostCardBio {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--invite-muted);
+}
+
+.hostCardMeta {
+  margin: 4px 0 0;
+  font-size: 0.7rem;
+  color: var(--invite-muted);
+}
+
+/* Guests */
+.guestLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  color: var(--invite-text);
+}
+
+.guestStack {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.guestCircle {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 2px solid var(--invite-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  background: color-mix(in srgb, var(--invite-accent) 16%, var(--invite-surface));
+  color: var(--invite-text);
+  margin-left: -8px;
+}
+
+.guestCircle:first-child {
+  margin-left: 0;
+}
+
+.guestCounts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.guestCounts strong {
+  font-weight: 700;
+}
+
+.guestCounts span {
+  font-size: 0.75rem;
+  color: var(--invite-muted);
+}
+
+/* Additional actions */
+.actionList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.actionLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--invite-border-soft);
+  background: transparent;
+  color: var(--invite-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.actionLink:hover {
+  border-color: var(--invite-accent);
+}
+
+.actionLink:focus-visible {
+  outline: 3px solid var(--invite-accent);
+  outline-offset: 2px;
+}
+
+.actionLink svg {
+  width: 15px;
+  height: 15px;
+  color: var(--invite-accent);
+  flex-shrink: 0;
+}
+
+.actionPrimary {
+  background: var(--invite-accent);
+  border-color: var(--invite-accent);
+  color: var(--invite-on-accent);
+}
+
+.actionPrimary svg {
+  color: var(--invite-on-accent);
+}
+
+.actionPrimary:hover {
+  filter: brightness(1.06);
+}
+
+/* ------------------------------------------------------------------ */
+/* RSVP panel + persistent bottom bar                                  */
+/* ------------------------------------------------------------------ */
+
+.rsvpPanel {
+  padding: 20px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--invite-surface) 82%, transparent);
+  border: 1px solid var(--invite-border-soft);
+}
+
+.rsvpPanelTitle {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--invite-text);
+}
+
+.rsvpPanelSub {
+  margin: 0 0 18px;
+  font-size: 0.8rem;
+  color: var(--invite-muted);
+}
+
+.rsvpConfirmed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  padding: 8px 0 4px;
+}
+
+.rsvpConfirmedIcon {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--invite-success) 18%, transparent);
+  color: var(--invite-success);
+}
+
+.rsvpConfirmedIcon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.rsvpConfirmedTitle {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--invite-text);
+}
+
+.rsvpConfirmedText {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--invite-muted);
+}
+
+.rsvpBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--invite-bg) 90%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--invite-border-soft);
+  animation: rsvpBarUp 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: 260ms;
+}
+
+/* Desktop keeps the RSVP panel in the details column; no bar needed. */
+@media (min-width: 900px) {
+  .rsvpBar {
+    display: none;
+  }
+}
+
+@supports not ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+  .rsvpBar {
+    background: var(--invite-bg);
+  }
+}
+
+.rsvpBarInner {
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rsvpChoice {
+  flex: 1;
+  min-height: 48px;
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: 14px;
+  border: 1px solid var(--invite-border-soft);
+  background: color-mix(in srgb, var(--invite-surface) 70%, transparent);
+  color: var(--invite-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, transform 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rsvpChoice:active {
+  transform: scale(0.97);
+}
+
+.rsvpChoice:focus-visible {
+  outline: 3px solid var(--invite-accent);
+  outline-offset: 2px;
+}
+
+.rsvpChoiceActive {
+  border-color: var(--invite-accent);
+  background: color-mix(in srgb, var(--invite-accent) 14%, transparent);
+  color: var(--invite-text);
+}
+
+.rsvpChoiceActive[data-choice='going'] {
+  border-color: var(--invite-success);
+  background: color-mix(in srgb, var(--invite-success) 14%, transparent);
+  color: var(--invite-text);
+}
+
+.rsvpChoiceActive[data-choice='declined'] {
+  border-color: var(--invite-declined);
+  background: color-mix(in srgb, var(--invite-declined) 12%, transparent);
+  color: var(--invite-text);
+}
+
+.rsvpConfirm {
+  flex-shrink: 0;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 14px;
+  border: none;
+  background: var(--invite-accent);
+  color: var(--invite-on-accent);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: filter 150ms ease, transform 150ms ease, opacity 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rsvpConfirm:hover {
+  filter: brightness(1.06);
+}
+
+.rsvpConfirm:active {
+  transform: scale(0.97);
+}
+
+.rsvpConfirm:focus-visible {
+  outline: 3px solid var(--invite-accent);
+  outline-offset: 3px;
+}
+
+.rsvpConfirm:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Confirmed toast inside the bar */
+.rsvpBarStatus {
+  flex: 1;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--invite-success) 12%, transparent);
+  border: 1px solid var(--invite-success);
+  color: var(--invite-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  min-width: 0;
+}
+
+.rsvpBarStatus span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Toast for copy-link / transient feedback */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--invite-text);
+  color: var(--invite-bg);
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.25);
+  animation: toastIn 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast[role='alert'] {
+  background: var(--invite-declined);
+  color: #ffffff;
+}
+
+/* ------------------------------------------------------------------ */
+/* Skeleton loading                                                    */
+/* ------------------------------------------------------------------ */
+
+.skeletonPage {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--canvas, #f5f2ea);
+  display: flex;
+  flex-direction: column;
+}
+
+.skeletonTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+}
+
+.skeletonCard {
+  width: min(88vw, 420px);
+  margin: 28px auto 0;
+  border-radius: 24px;
+  overflow: hidden;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, rgba(21, 21, 21, 0.1));
+  box-shadow: 0 26px 40px -18px rgba(15, 23, 42, 0.22);
+}
+
+.skeletonCover {
+  aspect-ratio: 4 / 3;
+}
+
+.skeletonBody {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.shimmer {
+  position: relative;
+  overflow: hidden;
+  background: rgba(128, 128, 128, 0.14);
+  border-radius: 8px;
+}
+
+.shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: shimmerSweep 1.4s ease-in-out infinite;
+}
+
+/* ------------------------------------------------------------------ */
+/* State cards (sign-in gate, locked, error)                           */
+/* ------------------------------------------------------------------ */
+
+.stateWrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 20px;
+}
+
+.stateCard {
+  width: 100%;
+  max-width: 400px;
+  padding: 28px 24px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--invite-surface) 85%, transparent);
+  border: 1px solid var(--invite-border-soft);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: fadeUp 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stateIcon {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--invite-accent) 14%, transparent);
+  color: var(--invite-accent);
+}
+
+.stateIcon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.stateTitle {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--invite-text);
+}
+
+.stateText {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--invite-muted);
+}
+
+/* Primary + secondary minimal buttons for state cards */
+.btnPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 14px;
+  border: none;
+  background: var(--invite-accent);
+  color: var(--invite-on-accent);
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: none;
+  transition: filter 150ms ease, transform 150ms ease;
+}
+
+.btnPrimary:hover {
+  filter: brightness(1.06);
+}
+
+.btnPrimary:active {
+  transform: scale(0.98);
+}
+
+.btnPrimary:focus-visible {
+  outline: 3px solid var(--invite-accent);
+  outline-offset: 3px;
+}
+
+.btnSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 14px;
+  border: 1px solid var(--invite-border-soft);
+  background: transparent;
+  color: var(--invite-text);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 150ms ease;
+}
+
+.btnSecondary:hover {
+  border-color: var(--invite-accent);
+}
+
+.btnSecondary:focus-visible {
+  outline: 3px solid var(--invite-accent);
+  outline-offset: 2px;
+}
+
+/* Locked gate */
+.lockCover {
+  width: 100%;
+  max-height: 150px;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid var(--invite-border-soft);
+}
+
+.unlockForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+/* Small footer line on the public page */
+.pageFooter {
+  padding: 28px 20px calc(28px + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--invite-muted);
+}
+
+.pageFooter a {
+  color: var(--invite-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.pageFooter a:hover {
+  text-decoration: underline;
+}
+
+/* ------------------------------------------------------------------ */
+/* Keyframes + reduced motion                                          */
+/* ------------------------------------------------------------------ */
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rsvpBarUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes shimmerSweep {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (max-width: 767px) {
+  /* Phones: solid surfaces instead of blur (RAM/GPU). */
+  .topBar,
+  .rsvpBar {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero,
+  .content,
+  .rsvpBar,
+  .toast,
+  .stateCard {
+    animation: none !important;
+  }
+
+  .shimmer::after {
+    animation: none !important;
+  }
+
+  .iconBtn,
+  .managePill,
+  .openHint,
+  .collapseBtn,
+  .actionLink,
+  .rsvpChoice,
+  .rsvpConfirm,
+  .btnPrimary,
+  .btnSecondary {
+    transition: none !important;
+  }
+}

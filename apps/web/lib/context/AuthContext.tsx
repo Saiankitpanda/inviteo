@@ -15,6 +15,11 @@ import {
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase/client';
 import { isDeveloperEnvironment } from '@/lib/developerAccess';
+import {
+  accessTokenFromCredential,
+  cacheGoogleAccessToken,
+  saveGoogleLoginHint,
+} from '@/lib/googleOAuth';
 import { UserProfile } from '@inviteo/domain';
 
 interface AuthContextType {
@@ -282,6 +287,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setGoogleRedirectPending(true);
         const cred = await signInWithPopup(auth, provider);
         if (cred?.user) {
+          saveGoogleLoginHint(cred.user.email);
+          cacheGoogleAccessToken(accessTokenFromCredential(cred), cred.user.email);
           setGoogleAuthError(null);
           setGoogleRedirectPending(false);
           return;

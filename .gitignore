@@ -24,3 +24,5 @@ service-account*.json
 credentials.json
 *.key.json
 
+.vercel
+.env*

@@ -8,7 +8,43 @@ export type SpotifyRec = {
   name: string;
   url: string;
   blurb: string;
+  isTopOfWeek?: boolean;
 };
+
+export const TOP_OF_THE_WEEK_SPOTIFY: SpotifyRec[] = [
+  {
+    id: '37i9dQZF1DXcBWIGoYBM5M',
+    name: 'Today’s Top Hits',
+    url: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M',
+    blurb: '#1 Top on the Week · Global chart hits',
+    isTopOfWeek: true,
+  },
+  {
+    id: '37i9dQZEVXbLiRSasKsNU9',
+    name: 'Viral 50 — Global',
+    url: 'https://open.spotify.com/playlist/37i9dQZEVXbLiRSasKsNU9',
+    blurb: 'Top viral tracks this week',
+    isTopOfWeek: true,
+  },
+  {
+    id: '37i9dQZF1DX4WYpdgoIcn6',
+    name: 'Chill Hits',
+    url: 'https://open.spotify.com/playlist/37i9dQZF1DX4WYpdgoIcn6',
+    blurb: 'Trending relaxed hits this week',
+    isTopOfWeek: true,
+  },
+  {
+    id: '37i9dQZF1DX0BcQWzuB7ZO',
+    name: 'Dance Hits',
+    url: 'https://open.spotify.com/playlist/37i9dQZF1DX0BcQWzuB7ZO',
+    blurb: 'Weekly party & dance floor picks',
+    isTopOfWeek: true,
+  },
+];
+
+export function getTopOfTheWeekSpotify(): SpotifyRec[] {
+  return TOP_OF_THE_WEEK_SPOTIFY;
+}
 
 const REC_SETS: Record<string, SpotifyRec[]> = {
   birthday: [
