@@ -112,7 +112,7 @@
 - Create keeps the tilted guest card, with its cover and hue. The small 3D card above it is gone. A predefined theme is optional to change. Font samples all read "event".
 - Create an event opens as Quick invite or Full setup. Acid lime is the primary accent (selected controls, progress, Done, Publish). Electric pink stays secondary (links, errors, and a theme's own RSVP colour).
 - The live card opens as the Sleepover cover with the Poster heading. Date, venue and description stay in Nunito. Description is on both Quick and Full.
-- Theme is Custom or Predefined. Custom edits accent, heading font, background effect and a photo. Predefined locks those to the chosen theme. Effects draw on top of the cover.
+- Theme is Custom or Predefined. Custom opens with pastel accent colours, a palette and a hex field, then the heading font, background effect and a photo. Predefined locks those to the chosen theme. The card does not print the theme name. Effects on the cover are Glow, Gingham, Stripes, paper confetti, hearts and balloons.
 
 ## One-time Google OAuth + Manage + faster redirects — 2026-11-27
 - Shared `lib/googleOAuth.ts`: Drive+Calendar scopes once; session token cache; no forced `consent`/`select_account` on every generate.

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Calendar, MapPin, Video, Shirt, Utensils, Car, BedDouble, Sparkles, Lock } from 'lucide-react';
+import { Calendar, MapPin, Video, Shirt, Utensils, Car, BedDouble, Lock } from 'lucide-react';
 import {
   getThemeById,
   getFontById,
@@ -38,11 +38,20 @@ export interface InvitePreviewData {
   compact?: boolean;
 }
 
-const FLOATING: Partial<Record<BackgroundEffectId, string[]>> = {
-  confetti: ['🎊', '✨', '🎉', '✦', '🟡', '🎊', '✨', '🎉'],
-  hearts: ['💕', '💗', '💖', '💕', '💗', '💖', '❤️', '💗'],
-  balloons: ['🎈', '🎈', '🟡', '🎈', '🎈', '⚪', '🎈', '🎈'],
-};
+const CONFETTI_COLORS = ['#ffffff', '#F6E3A4', '#C9D6F8', '#E4D4F7', '#C5EDD8', '#F6CFAE', '#B7E0F5', '#ffffff'];
+const HEART_COLORS = ['#ffffff', '#ff5a7a', '#ffd0dc', '#ffffff', '#ff8fa3'];
+const BALLOON_COLORS = ['#ff5a7a', '#F6E3A4', '#7ec8f2', '#ffffff', '#c4b5fd', '#ffb4a2'];
+
+function pieceStyle(index: number, count: number) {
+  const drift = ((index % 2 === 0 ? 1 : -1) * (16 + (index % 7) * 9));
+  return {
+    left: `${(index * 53 + (index % 4) * 11) % 94}%`,
+    animationDelay: `${-((index * 0.47) % 6)}s`,
+    animationDuration: `${3.6 + (index % count) * 0.42}s`,
+    ['--drift' as string]: `${drift}px`,
+    ['--spin' as string]: `${120 + (index % 8) * 50}deg`,
+  };
+}
 
 function CoverEffect({
   effect,
@@ -51,53 +60,58 @@ function CoverEffect({
   effect: BackgroundEffectId;
   primary: string;
 }) {
-  if (effect === 'none') return null;
-  const glyphs = FLOATING[effect] || [];
+  if (effect === 'gingham') return <div aria-hidden="true" className={styles.gingham} />;
+  if (effect === 'stripes') return <div aria-hidden="true" className={styles.stripes} />;
+  if (effect === 'none' || effect === 'aurora' || effect === 'grain' || effect === 'starfield' || effect === 'shimmer') {
+    return null;
+  }
   return (
-    <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`} style={{ zIndex: 2 }}>
-      {effect === 'aurora' && (
-        <>
-          <span className={styles.auroraBlob} style={{ backgroundColor: primary, top: '-8%', left: '-6%' }} />
-          <span className={styles.auroraBlob} style={{ backgroundColor: primary, bottom: '-12%', right: '-10%' }} />
-        </>
-      )}
+    <div aria-hidden="true" className={`${styles.effectLayer} motion-reduce:hidden`}>
       {effect === 'orbs' && (
         <>
-          <span className={styles.orb} style={{ backgroundColor: primary, width: 140, height: 140, top: -20, right: -10 }} />
-          <span className={styles.orb} style={{ backgroundColor: primary, width: 160, height: 160, bottom: 10, left: -30 }} />
+          <span className={styles.orb} style={{ backgroundColor: primary, width: 180, height: 180, top: -30, right: -20 }} />
+          <span className={styles.orb} style={{ backgroundColor: '#ffffff', width: 140, height: 140, bottom: 20, left: -24, opacity: 0.35 }} />
+          <span className={styles.orb} style={{ backgroundColor: primary, width: 120, height: 120, top: '38%', left: '34%' }} />
         </>
       )}
-      {effect === 'starfield' &&
-        [12, 28, 44, 61, 73, 19, 36, 82, 55, 8].map((left, i) => (
+      {effect === 'confetti' &&
+        Array.from({ length: 26 }, (_, i) => (
           <span
             key={i}
-            className={styles.starSpeck}
-            style={{ left: `${left}%`, top: `${(i * 17) % 80}%`, color: '#ffffff', animationDelay: `${i * 0.22}s` }}
+            className={styles.confetti}
+            style={{
+              ...pieceStyle(i, 6),
+              width: 6 + (i % 4) * 3,
+              height: i % 3 === 0 ? 6 + (i % 4) * 3 : 10 + (i % 3) * 4,
+              backgroundColor: i % 9 === 0 ? primary : CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+              borderRadius: i % 6 === 0 ? 999 : 1,
+            }}
           />
         ))}
-      {effect === 'shimmer' && <span className={styles.shimmerSweep} />}
-      {effect === 'grain' && (
-        <span
-          className={styles.grain}
-          style={{
-            backgroundImage: 'radial-gradient(rgba(255,255,255,0.85) 0.7px, transparent 0.7px)',
-            opacity: 0.55,
-          }}
-        />
-      )}
-      {glyphs.map((glyph, i) => (
-        <span
-          key={`${glyph}-${i}`}
-          className={effect === 'balloons' || effect === 'hearts' ? styles.riser : styles.faller}
-          style={{
-            left: `${8 + ((i * 17) % 80)}%`,
-            animationDelay: `${-i * 0.6}s`,
-            fontSize: effect === 'balloons' ? 22 : 16,
-          }}
-        >
-          {glyph}
-        </span>
-      ))}
+      {effect === 'hearts' &&
+        Array.from({ length: 12 }, (_, i) => (
+          <svg
+            key={i}
+            viewBox="0 0 24 24"
+            className={styles.floater}
+            style={{ ...pieceStyle(i + 3, 5), width: 16 + (i % 3) * 6, height: 16 + (i % 3) * 6 }}
+          >
+            <path
+              fill={i % 4 === 0 ? primary : HEART_COLORS[i % HEART_COLORS.length]}
+              d="M12 21s-6.7-4.35-9.33-8.2C.55 10.1 1.15 6.4 4.2 5.05 6.35 4.1 8.5 4.75 12 8.1c3.5-3.35 5.65-4 7.8-3.05 3.05 1.35 3.65 5.05 1.53 7.75C18.7 16.65 12 21 12 21z"
+            />
+          </svg>
+        ))}
+      {effect === 'balloons' &&
+        Array.from({ length: 9 }, (_, i) => (
+          <span key={i} className={styles.balloon} style={pieceStyle(i + 2, 5)}>
+            <span
+              className={styles.balloonBody}
+              style={{ backgroundColor: i % 5 === 0 ? primary : BALLOON_COLORS[i % BALLOON_COLORS.length], width: 18 + (i % 3) * 6, height: 24 + (i % 3) * 7 }}
+            />
+            <span className={styles.balloonString} />
+          </span>
+        ))}
     </div>
   );
 }
@@ -143,11 +157,10 @@ export function InviteCardRenderer({
   return (
     <div className={styles.card3dWrap}>
       <div
-        className={`relative overflow-hidden rounded-3xl border transition-colors duration-300 ${styles.card3dInner}`}
+        className={`relative overflow-hidden rounded-3xl border-0 ${styles.card3dInner}`}
         style={{
           backgroundColor: theme.colors.canvas,
           color: theme.colors.text,
-          borderColor: theme.colors.border,
           fontFamily: '"Nunito", system-ui, sans-serif',
           ['--invite-primary' as string]: primary,
           ['--invite-on-primary' as string]: theme.colors.onPrimary,
@@ -159,7 +172,7 @@ export function InviteCardRenderer({
           <img
             src={coverSrc}
             alt={data.title || 'Event cover'}
-            className="w-full h-full object-cover"
+            className={`w-full h-full object-cover ${styles.coverFill}`}
           />
         ) : (
           <div
@@ -191,22 +204,8 @@ export function InviteCardRenderer({
           </div>
         )}
 
-        {/* Password / Host Pill */}
+        {data.isPasswordProtected && (
         <div className="absolute top-3 left-3 z-[3] flex flex-wrap items-center gap-2">
-          {theme.id !== 'plain' && (
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold backdrop-blur-md border ${radiusClass}`}
-            style={{
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border,
-              color: theme.colors.text,
-            }}
-          >
-            <Sparkles className="w-3.5 h-3.5" style={{ color: primary }} />
-            {theme.name}
-          </span>
-          )}
-          {data.isPasswordProtected && (
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium backdrop-blur-md border ${radiusClass}`}
               style={{
@@ -218,17 +217,16 @@ export function InviteCardRenderer({
               <Lock className="w-3 h-3" />
               Protected
             </span>
-          )}
         </div>
+        )}
       </div>
 
       {/* Main Content Card */}
       <div className="relative z-10 px-4 sm:px-6 pb-6 -mt-6 space-y-4">
         <div
-          className="p-4 sm:p-6 rounded-2xl border backdrop-blur-md space-y-4"
+          className="p-4 sm:p-6 rounded-2xl border-0 space-y-4"
           style={{
             backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
           }}
         >
           <div className="space-y-1.5">

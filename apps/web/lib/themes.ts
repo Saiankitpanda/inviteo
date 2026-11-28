@@ -1,13 +1,15 @@
 export type BackgroundEffectId =
   | 'none'
+  | 'orbs'
+  | 'confetti'
+  | 'hearts'
+  | 'balloons'
+  | 'gingham'
+  | 'stripes'
   | 'aurora'
   | 'grain'
   | 'starfield'
-  | 'orbs'
-  | 'shimmer'
-  | 'confetti'
-  | 'hearts'
-  | 'balloons';
+  | 'shimmer';
 
 export type ButtonStyleId = 'pill' | 'rounded' | 'sharp' | 'glass';
 
@@ -143,14 +145,12 @@ export const FONT_OPTIONS: FontOption[] = [
 
 export const BACKGROUND_EFFECTS: BackgroundEffectOption[] = [
   { id: 'none', label: 'None', description: 'Clean surface', emoji: '🚫', category: 'classic' },
-  { id: 'aurora', label: 'Aurora', description: 'Drifting glow', emoji: '🌌', category: 'trending' },
-  { id: 'orbs', label: 'Orbs', description: 'Floating lights', emoji: '🫧', category: 'fun' },
-  { id: 'starfield', label: 'Stars', description: 'Twinkling night', emoji: '✨', category: 'classic' },
-  { id: 'shimmer', label: 'Shimmer', description: 'Silk light sweep', emoji: '💫', category: 'trending' },
-  { id: 'grain', label: 'Grain', description: 'Film texture', emoji: '🎞️', category: 'classic' },
-  { id: 'confetti', label: 'Confetti', description: 'Falling celebration', emoji: '🎊', category: 'trending' },
-  { id: 'hearts', label: 'Hearts', description: 'Floating hearts', emoji: '💕', category: 'seasonal' },
-  { id: 'balloons', label: 'Balloons', description: 'Rising balloons', emoji: '🎈', category: 'fun' },
+  { id: 'orbs', label: 'Glow', description: 'Soft light wash', emoji: '🌕', category: 'fun' },
+  { id: 'gingham', label: 'Gingham', description: 'White checks', emoji: '▦', category: 'classic' },
+  { id: 'stripes', label: 'Stripes', description: 'White bands', emoji: '▤', category: 'classic' },
+  { id: 'confetti', label: 'Confetti', description: 'Falling paper', emoji: '🎊', category: 'trending' },
+  { id: 'hearts', label: 'Hearts', description: 'Drifting hearts', emoji: '💕', category: 'seasonal' },
+  { id: 'balloons', label: 'Balloons', description: 'Drifting balloons', emoji: '🎈', category: 'fun' },
 ];
 
 export const INVITE_THEMES: InviteThemeConfig[] = [
@@ -161,7 +161,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/birthday.svg',
     defaultFont: 'playful',
-    defaultEffect: 'aurora',
+    defaultEffect: 'none',
     buttonStyle: 'pill',
     colors: {
       canvas: '#f5f2ea',
@@ -181,7 +181,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/wedding.svg',
     defaultFont: 'serif-luxe',
-    defaultEffect: 'shimmer',
+    defaultEffect: 'none',
     buttonStyle: 'rounded',
     colors: {
       canvas: '#f5f2ea',
@@ -201,7 +201,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/dinner.svg',
     defaultFont: 'editorial',
-    defaultEffect: 'grain',
+    defaultEffect: 'none',
     buttonStyle: 'rounded',
     colors: {
       canvas: '#f5f2ea',
@@ -261,7 +261,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/festival.svg',
     defaultFont: 'serif-luxe',
-    defaultEffect: 'shimmer',
+    defaultEffect: 'none',
     buttonStyle: 'pill',
     colors: {
       canvas: '#f5f2ea',
@@ -281,7 +281,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/graduation.svg',
     defaultFont: 'editorial',
-    defaultEffect: 'shimmer',
+    defaultEffect: 'none',
     buttonStyle: 'rounded',
     colors: {
       canvas: '#f5f2ea',
@@ -301,7 +301,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/trip.svg',
     defaultFont: 'modern',
-    defaultEffect: 'aurora',
+    defaultEffect: 'none',
     buttonStyle: 'pill',
     colors: {
       canvas: '#f5f2ea',
@@ -321,7 +321,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: true,
     coverPath: '/assets/covers/house-party.svg',
     defaultFont: 'modern',
-    defaultEffect: 'starfield',
+    defaultEffect: 'none',
     buttonStyle: 'glass',
     colors: {
       canvas: '#151515',
@@ -341,7 +341,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/dinner.svg',
     defaultFont: 'editorial',
-    defaultEffect: 'grain',
+    defaultEffect: 'none',
     buttonStyle: 'rounded',
     colors: {
       canvas: '#f5f2ea',
@@ -361,7 +361,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: true,
     coverPath: '/assets/covers/festival.svg',
     defaultFont: 'modern',
-    defaultEffect: 'aurora',
+    defaultEffect: 'none',
     buttonStyle: 'pill',
     colors: {
       canvas: '#151515',
@@ -381,7 +381,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/meetup.svg',
     defaultFont: 'mono-studio',
-    defaultEffect: 'grain',
+    defaultEffect: 'none',
     buttonStyle: 'sharp',
     colors: {
       canvas: '#f5f2ea',
@@ -441,7 +441,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: true,
     coverPath: '/assets/covers/festival.svg',
     defaultFont: 'serif-luxe',
-    defaultEffect: 'starfield',
+    defaultEffect: 'none',
     buttonStyle: 'pill',
     colors: {
       canvas: '#151515',
@@ -461,7 +461,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: true,
     coverPath: '/assets/covers/dinner.svg',
     defaultFont: 'editorial',
-    defaultEffect: 'aurora',
+    defaultEffect: 'none',
     buttonStyle: 'glass',
     colors: {
       canvas: '#151515',
@@ -481,7 +481,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/birthday.svg',
     defaultFont: 'playful',
-    defaultEffect: 'grain',
+    defaultEffect: 'none',
     buttonStyle: 'sharp',
     colors: {
       canvas: '#f5f2ea',
@@ -501,7 +501,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: true,
     coverPath: '/assets/covers/wedding.svg',
     defaultFont: 'serif-luxe',
-    defaultEffect: 'shimmer',
+    defaultEffect: 'none',
     buttonStyle: 'rounded',
     colors: {
       canvas: '#151515',
@@ -581,7 +581,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: false,
     coverPath: '/assets/covers/house-party.svg',
     defaultFont: 'clean-sans',
-    defaultEffect: 'shimmer',
+    defaultEffect: 'none',
     buttonStyle: 'rounded',
     colors: {
       canvas: '#f5f2ea',
@@ -601,7 +601,7 @@ export const INVITE_THEMES: InviteThemeConfig[] = [
     isDark: true,
     coverPath: '/assets/covers/festival.svg',
     defaultFont: 'modern',
-    defaultEffect: 'starfield',
+    defaultEffect: 'none',
     buttonStyle: 'pill',
     colors: {
       canvas: '#151515',

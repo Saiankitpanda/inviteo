@@ -37,6 +37,8 @@ const EFFECT_GLYPHS: Record<BackgroundEffectId, string[]> = {
   confetti: ['🎊', '🎉', '✨', '🎊', '🎉', '✨', '🎊', '🎉', '✨', '🎊', '🎉', '✨', '🎊', '🎉'],
   hearts: ['💕', '💗', '💖', '💕', '💗', '💖', '💞', '💓', '💕', '💗', '💖', '💞'],
   balloons: ['🎈', '🏀', '🎈', '🎾', '🎈', '⚽', '🎈', '🏀', '🎈', '🎾', '🎈', '⚽', '🏀', '🎈'],
+  gingham: [],
+  stripes: [],
 };
 
 type StudioTab = 'cover' | 'effect' | 'font';

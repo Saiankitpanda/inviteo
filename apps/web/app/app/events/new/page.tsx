@@ -63,6 +63,25 @@ const SECTIONS: Array<{ id: string; name: string; hint: string }> = [
 
 const SHORT_THEME_IDS = ['birthday', 'dinner', 'house-party', 'birthday-party'];
 
+const PASTEL_ACCENTS = [
+  '#E4D4F7',
+  '#C9D6F8',
+  '#B7E0F5',
+  '#C5EDD8',
+  '#F6E3A4',
+  '#F6CFAE',
+  '#D5E4C8',
+  '#DDD4F5',
+  '#C8E4F2',
+  '#F3E6C4',
+  '#151515',
+  '#F5F2EA',
+];
+
+function hexColour(value: string): string {
+  return /^#[0-9a-fA-F]{6}$/.test(value) ? value : PASTEL_ACCENTS[0];
+}
+
 const fieldClass =
   'w-full px-4 py-2.5 rounded-xl border border-[#3a3a3a] bg-[#221f1c] text-[#f5f2ea] placeholder:text-[#777777] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF00]';
 
@@ -422,7 +441,7 @@ export default function NewEventPage() {
             themeId: usingPreset ? themeId : usingCustom ? 'plain' : 'birthday',
             fontId: usingPreset ? chosen?.defaultFont || '' : fontId || 'editorial',
             effectId: usingPreset ? chosen?.defaultEffect || 'none' : effectId || 'none',
-            accentColor: usingCustom ? accentColor || '#D7FF00' : '',
+            accentColor: usingCustom ? hexColour(accentColor) : '',
           },
           startAt: new Date(startAt).toISOString(),
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
@@ -690,7 +709,9 @@ export default function NewEventPage() {
           onClick={() => {
             setStyleMode('custom');
             setThemeId('');
-            setAccentColor('');
+            if (!accentColor || accentColor.toLowerCase() === '#d7ff00' || accentColor.toLowerCase() === '#ff3d9a') {
+              setAccentColor(PASTEL_ACCENTS[0]);
+            }
           }}
           className={choiceButton(styleMode === 'custom')}
         >
@@ -732,6 +753,45 @@ export default function NewEventPage() {
       )}
       {styleMode === 'custom' && (
         <div className="space-y-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] mb-2">Accent colour</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {PASTEL_ACCENTS.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  aria-label={color}
+                  aria-pressed={accentColor.toLowerCase() === color.toLowerCase()}
+                  onClick={() => setAccentColor(color)}
+                  className={`w-9 h-9 rounded-full border-2 ${accentColor.toLowerCase() === color.toLowerCase() ? 'border-[#D7FF00]' : 'border-[#3a3a3a]'}`}
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+              <input
+                type="color"
+                aria-label={dict.event.colorCustom}
+                value={hexColour(accentColor)}
+                onChange={(e) => setAccentColor(e.target.value)}
+                className="w-9 h-9 rounded-lg bg-transparent"
+              />
+              <input
+                type="text"
+                aria-label="Hex colour"
+                inputMode="text"
+                spellCheck={false}
+                maxLength={7}
+                placeholder="#E4D4F7"
+                value={accentColor}
+                onChange={(e) => {
+                  const next = e.target.value.trim();
+                  if (/^#?[0-9a-fA-F]{0,6}$/.test(next)) {
+                    setAccentColor(next.startsWith('#') || next === '' ? next : `#${next}`);
+                  }
+                }}
+                className="w-28 px-3 py-2 rounded-xl border border-[#3a3a3a] bg-[#221f1c] text-sm text-[#f5f2ea] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF00]"
+              />
+            </div>
+          </div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="secondary" size="sm" onClick={() => setCropperOpen(true)}>
               <Crop className="w-3.5 h-3.5" /> Photo background
@@ -744,7 +804,7 @@ export default function NewEventPage() {
                 const pick = pickRandomThemeSelection();
                 setFontId(pick.fontId);
                 setEffectId(pick.effectId);
-                setAccentColor(pick.accentColor);
+                setAccentColor(PASTEL_ACCENTS[Math.floor(Math.random() * PASTEL_ACCENTS.length)]);
               }}
             >
               <Shuffle className="w-3.5 h-3.5" /> Randomize
@@ -790,16 +850,6 @@ export default function NewEventPage() {
               ))}
             </div>
           </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] mb-2">Accent colour</p>
-            <div className="flex flex-wrap items-center gap-2">
-              {['#D7FF00', '#FF3D9A', '#151515', '#F5F2EA'].map((color) => (
-                <button key={color} type="button" aria-label={color} aria-pressed={accentColor === color} onClick={() => setAccentColor(color)} className={`w-9 h-9 rounded-full border-2 ${accentColor === color ? 'border-[#D7FF00]' : 'border-[#3a3a3a]'}`} style={{ backgroundColor: color }} />
-              ))}
-              <input type="color" aria-label={dict.event.colorCustom} value={accentColor || '#D7FF00'} onChange={(e) => setAccentColor(e.target.value)} className="w-9 h-9 rounded-lg bg-transparent" />
-              {accentColor && <button type="button" className="text-xs text-[#777777] underline" onClick={() => setAccentColor('')}>Clear colour</button>}
-            </div>
-          </div>
         </div>
       )}
     </div>
@@ -820,7 +870,7 @@ export default function NewEventPage() {
           themeId: previewThemeId,
           fontId: previewFont,
           effectId: previewEffect,
-          accentColor: styleMode === 'custom' ? accentColor || '#D7FF00' : undefined,
+          accentColor: styleMode === 'custom' ? hexColour(accentColor) : undefined,
           coverPath: styleMode === 'custom' ? customCoverUrl || undefined : undefined,
           startAt,
           locationName: locationName || 'Venue location',
@@ -836,7 +886,7 @@ export default function NewEventPage() {
         }}
       >
         <div className="flex items-center justify-between gap-3 border-t border-black/10 pt-3" style={{ fontFamily: '"Nunito", system-ui, sans-serif' }}>
-          <span className="text-sm">Live Theme Engine Preview</span>
+          <span className="text-sm">Live preview</span>
           <span className="shrink-0 rounded-full px-3 py-1.5 text-xs font-bold" style={{ background: 'var(--invite-primary)', color: 'var(--invite-on-primary)' }}>
             RSVP
           </span>
