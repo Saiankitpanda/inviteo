@@ -73,6 +73,30 @@ export function EventPreview3D({
         className={isFeature ? `${styles.previewCard} ${styles.featureCard}` : styles.previewCard}
         data-has-cover={coverImage ? 'true' : undefined}
       >
+        {/* Floating Orbs Background Effect */}
+        <div aria-hidden="true" className={`${styles.orbLayer} motion-reduce:hidden`}>
+          <span
+            className={styles.orb}
+            style={{
+              backgroundColor: accentColor,
+              width: 70,
+              height: 70,
+              top: -20,
+              right: -15,
+            }}
+          />
+          <span
+            className={styles.orb}
+            style={{
+              backgroundColor: accentColor,
+              width: 90,
+              height: 90,
+              bottom: -25,
+              left: -20,
+            }}
+          />
+        </div>
+
         {coverImage && (
           <div className={styles.coverPlane} aria-hidden="true">
             <img src={coverImage} alt="" />

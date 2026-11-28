@@ -120,3 +120,7 @@
 - Invite page shows **Manage** for hosts/co-hosts (`canManage` from auth); opens `/app/events/[id]?edit=1` with edit form open.
 - Manage page loads event first (then extras) for lower-RAM devices.
 - OAuth branding / hide personal email: see `docs/GOOGLE_OAUTH_TRUST.md` (Cloud Console consent screen).
+
+## Google Search Console verification token — 2026-11-28
+- Production HTML now always emits the full Search Console token `ZNm_nHBZSkquCi20E9iP8qFZELDGvSKCDo1cdd7oLJU`.
+- A truncated Vercel env value can no longer override it. DNS TXT for a Domain property is the same string with the `google-site-verification=` prefix.

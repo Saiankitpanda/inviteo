@@ -17,14 +17,6 @@
     <priority>0.8</priority>
   </url>
   
-  <!-- Templates -->
-  <url>
-    <loc>https://www.inviteo.me/app/templates</loc>
-    <lastmod>2026-11-28</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  
   <!-- Sample Invitation -->
   <url>
     <loc>https://www.inviteo.me/sample</loc>
