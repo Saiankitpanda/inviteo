@@ -86,12 +86,11 @@ export async function getGoogleAccessToken(user?: User | null): Promise<string> 
     result = await signInWithPopup(auth, provider);
   } catch (err: any) {
     const code = err?.code || '';
-    if (
-      code === 'auth/popup-blocked' ||
-      code === 'auth/popup-closed-by-user' ||
-      code === 'auth/cancelled-popup-request'
-    ) {
-      throw new Error('Allow popups for inviteo, then try Generate Drive / Calendar again.');
+    if (code === 'auth/popup-blocked') {
+      throw new Error('Allow popups for inviteo, then try again.');
+    }
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      throw new Error('The Google window closed before inviteo could finish. Open it again and finish signing in.');
     }
     throw err;
   }
@@ -115,12 +114,11 @@ export async function signInWithGooglePopupOrRedirect(): Promise<{
     return { result, redirected: false };
   } catch (err: any) {
     const code = err?.code || '';
-    if (
-      code === 'auth/popup-blocked' ||
-      code === 'auth/popup-closed-by-user' ||
-      code === 'auth/cancelled-popup-request'
-    ) {
+    if (code === 'auth/popup-blocked') {
       throw new Error('Allow popups for inviteo, then try again.');
+    }
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      throw new Error('The Google window closed before inviteo could finish. Open it again and finish signing in.');
     }
     throw err;
   }

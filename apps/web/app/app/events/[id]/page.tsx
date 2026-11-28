@@ -8,6 +8,9 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
+import { DateTimeField } from '@/components/DateTimeField';
+import { MeetLinkField } from '@/components/MeetLinkField';
+import { toLocalInputValue } from '@/lib/dateTimeValue';
 import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } from '@inviteo/domain';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl, buildGoogleCalendarUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
@@ -712,7 +715,7 @@ export default function ManageEventPage() {
     setEditForm({
       title: event.title || '',
       description: event.description || '',
-      startAt: event.startAt ? new Date(event.startAt).toISOString().slice(0, 16) : '',
+      startAt: event.startAt ? toLocalInputValue(event.startAt) : '',
       locationName: event.location?.name || '',
       address: event.location?.address || '',
       costPerPerson: event.costPerPerson ? String(event.costPerPerson) : '',
@@ -980,12 +983,13 @@ export default function ManageEventPage() {
           <form onSubmit={handleSaveEdit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input label="Title" value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} required />
-              <Input
-                label="Date & Start Time"
-                type="datetime-local"
-                value={editForm.startAt}
-                onChange={(e) => setEditForm({ ...editForm, startAt: e.target.value })}
-              />
+              <div className="sm:col-span-2">
+                <DateTimeField
+                  label="Date & Start Time"
+                  value={editForm.startAt}
+                  onChange={(startAt) => setEditForm({ ...editForm, startAt })}
+                />
+              </div>
               <Input label="Venue" value={editForm.locationName} onChange={(e) => setEditForm({ ...editForm, locationName: e.target.value })} />
               <Input label="Address" value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} />
               <Input
@@ -995,9 +999,14 @@ export default function ManageEventPage() {
                 value={editForm.costPerPerson}
                 onChange={(e) => setEditForm({ ...editForm, costPerPerson: e.target.value })}
               />
-              {event.location?.isOnline && (
-                <Input label="Meeting link" value={editForm.onlineUrl} onChange={(e) => setEditForm({ ...editForm, onlineUrl: e.target.value })} />
-              )}
+              <div className="sm:col-span-2">
+                <MeetLinkField
+                  value={editForm.onlineUrl}
+                  onChange={(onlineUrl) => setEditForm({ ...editForm, onlineUrl })}
+                  title={editForm.title}
+                  startAt={editForm.startAt}
+                />
+              </div>
               <Input
                 label="Dress Code"
                 placeholder="e.g. Smart Casual / Traditional"

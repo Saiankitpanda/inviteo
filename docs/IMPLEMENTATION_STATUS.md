@@ -115,6 +115,7 @@
 - Theme is Custom or Predefined. Custom opens with pastel accent colours, a palette and a hex field, then Gradient or Solid, the heading font, background effect and a photo. Predefined locks those to the chosen theme. The card does not print the theme name. Effects on the cover are Stars, Glow, Gingham, Stripes, paper confetti, hearts and balloons.
 - Publishing creates a shared Google Drive folder and a Google Meet link when those fields are empty. Choosing a place fills the Google location, address and Maps link. In-person invites keep the venue and also show the meeting link.
 - Developer preview and local runs sign in as a developer host without Google signup, and those sessions can create, publish and RSVP. inviteo.me and Vercel production still require a real account.
+- Create and edit use a built-in date and time picker (one month, 15-minute steps, no date library) and a Generate Meet link button. The button asks Google Calendar for a real `meet.google.com` URL and shows that URL. The day grid is mounted only while the picker is open.
 
 ## One-time Google OAuth + Manage + faster redirects — 2026-11-27
 - Shared `lib/googleOAuth.ts`: Drive+Calendar scopes once; session token cache; no forced `consent`/`select_account` on every generate.

@@ -35,6 +35,8 @@ import {
   getThemeById,
 } from '@/lib/themes';
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
+import { DateTimeField } from '@/components/DateTimeField';
+import { MeetLinkField } from '@/components/MeetLinkField';
 import { ImageCropperModal } from '@/components/ImageCropperModal';
 import {
   CreateFormValues,
@@ -655,13 +657,11 @@ export default function NewEventPage() {
           onChange={(e) => setDescription(e.target.value)}
         />
       </label>
-      <Input
+      <DateTimeField
         label={dict.event.startAtLabel}
-        type="datetime-local"
         value={startAt}
-        onChange={(e) => setStartAt(e.target.value)}
+        onChange={setStartAt}
         error={showErrors ? errors.startAt : undefined}
-        aria-invalid={showErrors && Boolean(errors.startAt)}
       />
       <fieldset>
         <legend className="text-xs font-semibold uppercase tracking-wider text-[#777777]">Event format</legend>
@@ -730,15 +730,7 @@ export default function NewEventPage() {
         </div>
       )}
       {formatChoice && (
-        <div className="space-y-1.5">
-          <Input
-            label="Meeting link"
-            placeholder="Created when you publish"
-            value={onlineUrl}
-            onChange={(e) => setOnlineUrl(e.target.value)}
-          />
-          <p className="text-xs text-[#777777]">A Google Meet link is created when you publish, unless you paste one.</p>
-        </div>
+        <MeetLinkField value={onlineUrl} onChange={setOnlineUrl} title={title} startAt={startAt} />
       )}
     </div>
   );
