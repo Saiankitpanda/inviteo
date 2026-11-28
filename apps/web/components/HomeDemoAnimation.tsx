@@ -320,6 +320,12 @@ export function HomeDemoAnimation() {
         ))}
         <div className={styles.rig}>
         <div className={styles.phone}>
+          <div className={styles.faceBack} aria-hidden="true" />
+          <div className={`${styles.face} ${styles.faceLeft}`} aria-hidden="true" />
+          <div className={`${styles.face} ${styles.faceRight}`} aria-hidden="true" />
+          <div className={`${styles.face} ${styles.faceTop}`} aria-hidden="true" />
+          <div className={`${styles.face} ${styles.faceBottom}`} aria-hidden="true" />
+          <div className={styles.faceFront}>
           <div className={styles.screen}>
             <div className={styles.chrome} aria-hidden="true">
               <span className={styles.island} />
@@ -382,6 +388,7 @@ export function HomeDemoAnimation() {
               </button>
               <input className={styles.field} readOnly placeholder="Message" aria-label="Message, demo only" />
             </form>
+          </div>
           </div>
         </div>
         </div>
