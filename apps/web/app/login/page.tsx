@@ -24,6 +24,7 @@ function LoginInner() {
     signUpWithEmail,
     signInWithEmail,
     signInWithPhone,
+    signInWithVerifiedPhone,
   } = useAuth();
   const { dict } = useAppTheme();
   const router = useRouter();
@@ -290,8 +291,12 @@ function LoginInner() {
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Incorrect OTP');
-      await signInWithPhone(phone);
-      router.push('/app');
+      if (typeof data.customToken === 'string' && data.customToken) {
+        await signInWithVerifiedPhone(data.customToken);
+      } else {
+        await signInWithPhone(phone);
+      }
+      router.push(resolveReturnTo());
     } catch (err: any) {
       setError(err.message || 'Verification failed');
     } finally {

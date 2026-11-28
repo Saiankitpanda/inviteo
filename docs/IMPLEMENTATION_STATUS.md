@@ -133,7 +133,7 @@
 - Poll votes use `POST { action: "vote", optionIds }` and return the updated poll.
 - The host photo album upload is on the event space. Guest search filters the guest table. Archived and cancelled events use their own badges, and Cancel event sets `cancelled` on the public invite.
 - A hidden address stays hidden after Not Going. The entry QR shows for Going. The attending line uses total headcount, including plus-ones.
-- Phone OTP shows the server error beside the form. On the local emulator, with no SMS provider, the code is `123456`.
+- Phone OTP shows the server message beside the form. On the local emulator, with no SMS provider, the code is `123456`. A correct code signs the phone in with a Firebase custom token, so later API calls use a real ID token. Production SMS still needs `MSG91_AUTH_KEY` and `MSG91_TEMPLATE_ID`.
 - Online events can Generate Google Meet from the signed-in Google account. The sample page selects the requested theme. The invite text-size row wraps, and the calendar link sits under its card.
 
 ## Google Search Console verification token — 2026-11-28

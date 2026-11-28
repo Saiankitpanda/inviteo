@@ -11,6 +11,7 @@ import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithCustomToken,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase/client';
 import { UserProfile } from '@inviteo/domain';
@@ -27,6 +28,7 @@ interface AuthContextType {
   signUpWithEmail: (email: string, password: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signInWithPhone: (phone: string) => Promise<void>;
+  signInWithVerifiedPhone: (customToken: string) => Promise<void>;
   signInAsDemoUser: (asHost?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
   updateProfileData: (data: Partial<UserProfile>) => Promise<void>;
@@ -313,6 +315,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await signInWithEmailAndPassword(auth, email.trim(), password);
   };
 
+  const signInWithVerifiedPhone = async (customToken: string) => {
+    await signInWithCustomToken(auth, customToken);
+    try {
+      localStorage.removeItem(DEMO_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
   const signInWithPhone = async (phone: string) => {
     const digits = phone.replace(/\D/g, '');
     const uid = `phone_${digits}`;
@@ -422,6 +433,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signUpWithEmail,
         signInWithEmail,
         signInWithPhone,
+        signInWithVerifiedPhone,
         signInAsDemoUser,
         signOut,
         updateProfileData,

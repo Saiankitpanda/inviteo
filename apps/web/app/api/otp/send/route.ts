@@ -6,6 +6,15 @@ const MSG91_BASE = 'https://control.msg91.com/api/v5/otp';
 
 export async function POST(req: NextRequest) {
   try {
+    const body = await req.json().catch(() => ({}));
+    const mobile = normalizeMobile(body.phone);
+    if (!mobile) {
+      return NextResponse.json(
+        { success: false, error: 'Enter a valid 10-digit Indian mobile number' },
+        { status: 400 }
+      );
+    }
+
     const key = process.env.MSG91_AUTH_KEY;
     const emulator =
       process.env.FIREBASE_USE_EMULATOR === 'true' ||
@@ -24,16 +33,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
-    const mobile = normalizeMobile(body.phone);
-    if (!mobile) {
+    const templateId = process.env.MSG91_TEMPLATE_ID?.trim();
+    if (!templateId) {
       return NextResponse.json(
-        { success: false, error: 'Enter a valid 10-digit Indian mobile number' },
-        { status: 400 }
+        { success: false, error: 'Phone codes need MSG91_TEMPLATE_ID on the server.' },
+        { status: 503 }
       );
     }
 
-    const url = `${MSG91_BASE}?template_id=&mobile=${mobile}&authkey=${encodeURIComponent(key)}&otp_length=6`;
+    const url = `${MSG91_BASE}?template_id=${encodeURIComponent(templateId)}&mobile=${mobile}&authkey=${encodeURIComponent(key)}&otp_length=6`;
     const res = await fetch(url, { method: 'POST' });
     const data = await res.json().catch(() => ({}));
 
