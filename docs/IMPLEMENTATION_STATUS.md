@@ -129,6 +129,13 @@
 - Local drafts appear on My Events (All and Drafts). The invite hero refreshes its attending count and names Going or Maybe. New events store the theme name instead of the Birthday default.
 - Publish lists the missing essentials. Hindi covers the dashboard, settings, and dock, and `<html lang>` follows the locale. Appearance is one control. The dock follows light/dark, keeps 44px targets, and no longer clips Calendar. Sponsored placeholders stay hidden until an ad client exists. Pending guests are not offered co-host. Support asks for a name. Reports can be filed again.
 
+## Remaining host, guest, and account flows — 2026-11-28
+- Poll votes use `POST { action: "vote", optionIds }` and return the updated poll.
+- The host photo album upload is on the event space. Guest search filters the guest table. Archived and cancelled events use their own badges, and Cancel event sets `cancelled` on the public invite.
+- A hidden address stays hidden after Not Going. The entry QR shows for Going. The attending line uses total headcount, including plus-ones.
+- Phone OTP shows the server message beside the form. On the local emulator, with no SMS provider, the code is `123456`. A correct code signs the phone in with a Firebase custom token, so later API calls use a real ID token. Production SMS still needs `MSG91_AUTH_KEY` and `MSG91_TEMPLATE_ID`.
+- Online events can Generate Google Meet from the signed-in Google account. The sample page selects the requested theme. The invite text-size row wraps, and the calendar link sits under its card.
+
 ## Google Search Console verification token — 2026-11-28
 - Production HTML now always emits the full Search Console token `ZNm_nHBZSkquCi20E9iP8qFZELDGvSKCDo1cdd7oLJU`.
 - A truncated Vercel env value can no longer override it. DNS TXT for a Domain property is the same string with the `google-site-verification=` prefix.

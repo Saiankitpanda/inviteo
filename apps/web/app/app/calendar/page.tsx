@@ -332,7 +332,7 @@ export default function CalendarPage() {
                     accentColor={ev.themeConfig?.accentColor || ev.accentColor || '#6d28d9'}
                     metaText={ev.status === 'draft' ? 'Draft' : undefined}
                   />
-                  <div className="flex justify-end">
+                  <div className="flex justify-center">
                     <a
                       href={`https://calendar.google.com/calendar/render?${gcalParams.toString()}`}
                       target="_blank"

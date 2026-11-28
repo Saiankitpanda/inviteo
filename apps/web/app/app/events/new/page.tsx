@@ -21,6 +21,7 @@ import {
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
+import { createGoogleMeetLink } from '@/lib/googleMeet';
 import {
   INVITE_THEMES,
   FONT_OPTIONS,
@@ -105,6 +106,8 @@ export default function NewEventPage() {
   const [formatChoice, setFormatChoice] = useState<FormatChoice>('');
   const [startAt, setStartAt] = useState('');
   const [onlineUrl, setOnlineUrl] = useState('');
+  const [meetBusy, setMeetBusy] = useState(false);
+  const [meetNote, setMeetNote] = useState<string | null>(null);
   const [locationName, setLocationName] = useState('');
   const [address, setAddress] = useState('');
   const [hideUntilRsvp, setHideUntilRsvp] = useState(false);
@@ -686,12 +689,47 @@ export default function NewEventPage() {
         </div>
       )}
       {formatChoice === 'online' && (
-        <Input
-          label="Meeting link"
-          placeholder="https://meet.google.com/xyz-abcd-efg"
-          value={onlineUrl}
-          onChange={(e) => setOnlineUrl(e.target.value)}
-        />
+        <div className="space-y-2">
+          <Input
+            label="Meeting link"
+            placeholder="https://meet.google.com/xyz-abcd-efg"
+            value={onlineUrl}
+            onChange={(e) => setOnlineUrl(e.target.value)}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            isLoading={meetBusy}
+            onClick={async () => {
+              setMeetNote('Opening Google to create the Meet link.');
+              setMeetBusy(true);
+              try {
+                const created = await createGoogleMeetLink(
+                  {
+                    title: title.trim() || 'inviteo gathering',
+                    startAt: startAt || undefined,
+                    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                  },
+                  null
+                );
+                setOnlineUrl(created.meetUrl);
+                setMeetNote('Google Meet link added.');
+              } catch (err) {
+                setMeetNote(err instanceof Error ? err.message : 'Could not create a Google Meet link.');
+              } finally {
+                setMeetBusy(false);
+              }
+            }}
+          >
+            <Video className="w-3.5 h-3.5" /> Generate Google Meet
+          </Button>
+          {meetNote && (
+            <p role="status" className="text-xs text-[#FF3D9A]">
+              {meetNote}
+            </p>
+          )}
+        </div>
       )}
     </div>
   );
