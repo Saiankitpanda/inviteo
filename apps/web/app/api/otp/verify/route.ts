@@ -7,9 +7,20 @@ const MSG91_BASE = 'https://control.msg91.com/api/v5/otp';
 export async function POST(req: NextRequest) {
   try {
     const key = process.env.MSG91_AUTH_KEY;
+    const emulator =
+      process.env.FIREBASE_USE_EMULATOR === 'true' ||
+      process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true';
+    if (!key && emulator) {
+      const body = await req.json();
+      const otp = String(body.otp || '').trim();
+      if (otp !== '123456') {
+        return NextResponse.json({ success: false, error: 'Incorrect or expired OTP' }, { status: 400 });
+      }
+      return NextResponse.json({ success: true, message: 'OTP verified' });
+    }
     if (!key) {
       return NextResponse.json(
-        { success: false, error: 'MSG91 is not configured on the server' },
+        { success: false, error: 'Phone codes are not configured on this server yet.' },
         { status: 503 }
       );
     }

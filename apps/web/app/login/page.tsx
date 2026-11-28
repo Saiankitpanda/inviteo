@@ -39,6 +39,7 @@ function LoginInner() {
 
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
+  const [otpHint, setOtpHint] = useState<string | null>(null);
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -264,6 +265,7 @@ function LoginInner() {
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Could not send OTP');
+      setOtpHint(typeof data.message === 'string' ? data.message : null);
       setStep('otp');
     } catch (err: any) {
       setError(err.message || 'Could not send OTP');
@@ -487,6 +489,11 @@ function LoginInner() {
             </form>
 
             <div className="mt-6 space-y-3">
+              {error && (
+                <p role="alert" className="p-3 rounded-xl bg-declined/10 text-declined text-xs border border-declined/20 text-left">
+                  {error}
+                </p>
+              )}
               {step === 'phone' ? (
                 <form onSubmit={handleSendOtp} className="space-y-3 text-left">
                   <Input
@@ -505,6 +512,11 @@ function LoginInner() {
                 </form>
               ) : (
                 <form onSubmit={handleVerifyOtp} className="space-y-3 text-left">
+                  {otpHint && (
+                    <p role="status" className="text-xs text-foreground text-left">
+                      {otpHint}
+                    </p>
+                  )}
                   <Input
                     label="SMS Verification Code"
                     inputMode="numeric"

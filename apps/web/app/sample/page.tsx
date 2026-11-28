@@ -151,6 +151,7 @@ export default function SampleInvitationPage() {
       setDescription(presetMatch.description);
       return;
     }
+    setPresetId('');
     const matched = getThemeById(requestedTheme);
     setThemeId(matched.id);
     setFontId(matched.defaultFont);

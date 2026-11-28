@@ -77,9 +77,12 @@ export async function POST(
       Object.assign(guestRecord, extraRsvpFields);
     }
 
-    // If RSVP accepted, provide full venue address reveal if it was hidden
-    const revealedAddress = event.location?.hideUntilRsvp ? event.location?.address || null : null;
-    const revealedOnlineUrl = event.location?.hideUntilRsvp ? event.location?.onlineUrl || null : null;
+    // Hidden venue details open for Going and Maybe. A decline stays locked.
+    const attending = guestRecord.status === 'going' || guestRecord.status === 'maybe';
+    const revealedAddress =
+      attending && event.location?.hideUntilRsvp ? event.location?.address || null : null;
+    const revealedOnlineUrl =
+      attending && event.location?.hideUntilRsvp ? event.location?.onlineUrl || null : null;
 
     return NextResponse.json({
       success: true,

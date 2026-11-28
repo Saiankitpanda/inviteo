@@ -7,9 +7,19 @@ const MSG91_BASE = 'https://control.msg91.com/api/v5/otp';
 export async function POST(req: NextRequest) {
   try {
     const key = process.env.MSG91_AUTH_KEY;
+    const emulator =
+      process.env.FIREBASE_USE_EMULATOR === 'true' ||
+      process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true';
+    if (!key && emulator) {
+      return NextResponse.json({
+        success: true,
+        devCode: '123456',
+        message: 'Emulator code 123456. No SMS is sent on this machine.',
+      });
+    }
     if (!key) {
       return NextResponse.json(
-        { success: false, error: 'MSG91 is not configured on the server' },
+        { success: false, error: 'Phone codes are not configured on this server yet.' },
         { status: 503 }
       );
     }
