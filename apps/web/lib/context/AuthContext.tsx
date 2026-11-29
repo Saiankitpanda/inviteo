@@ -364,7 +364,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setGoogleRedirectPending(false);
         const code = err?.code || '';
         if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'access_denied') {
-          return;
+          const mapped =
+            mapGoogleAuthError(err) ||
+            'Google closed before inviteo could save your account. Tap Continue with Google and press Continue.';
+          setGoogleAuthError(mapped);
+          throw Object.assign(new Error(mapped), { code: code || 'popup_closed' });
         }
         const mapped = mapGoogleAuthError(err);
         if (mapped) setGoogleAuthError(mapped);

@@ -71,8 +71,21 @@ function LoginInner() {
     } catch {
       // ignore
     }
-    router.replace(returnTo);
+    // Full load so Safari reads the saved session instead of bouncing back here.
+    window.location.assign(returnTo);
   };
+
+  useEffect(() => {
+    if (auth.currentUser) return;
+    try {
+      if (sessionStorage.getItem('inviteo_google_attempt') === '1') {
+        sessionStorage.removeItem('inviteo_google_attempt');
+        setError('Your Google account did not stay signed in. Tap Continue with Google, then tap Continue on the Google card.');
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const handleGoogle = async (opts?: { forceRedirect?: boolean }) => {
     setError(null);
@@ -80,12 +93,25 @@ function LoginInner() {
     setGoogleLoading(true);
     setShowMore(false);
     try {
+      sessionStorage.setItem('inviteo_google_attempt', '1');
+    } catch {
+      // ignore
+    }
+    try {
       await signInWithGoogle(opts);
       // A saved Firebase session means signup finished. Leave this screen.
       if (auth.currentUser) {
         goToApp();
         return;
       }
+      try {
+        sessionStorage.removeItem('inviteo_google_attempt');
+      } catch {
+        // ignore
+      }
+      setError(
+        'Your Google account did not stay signed in. Tap Continue with Google, then tap Continue on the Google card.',
+      );
       setGoogleLoading(false);
     } catch (err: any) {
       console.warn(err);
@@ -137,14 +163,26 @@ function LoginInner() {
     }
   }, [googleAuthError]);
 
-  // A signed-in account leaves the signup screen. Do not wait on this page.
+  // A saved Firebase user leaves even if React has not caught up yet.
+  const firebaseUid = auth.currentUser?.uid || null;
   useEffect(() => {
-    if (!user || authLoading) return;
+    if (!user && !firebaseUid) return;
+    if (authLoading && !firebaseUid) return;
     goToApp();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- enter once per signed-in session on this page
-  }, [user?.uid, authLoading]);
+  }, [user?.uid, authLoading, firebaseUid]);
 
-  if (authLoading || googleRedirectPending || (googleLoading && !user)) {
+  if (auth.currentUser && !user) {
+    return (
+      <div className="max-w-md mx-auto my-12 px-4 text-center">
+        <Card>
+          <h2 className="font-serif text-lg font-bold text-foreground">Taking you into the app…</h2>
+        </Card>
+      </div>
+    );
+  }
+
+  if (authLoading || googleRedirectPending) {
     return (
       <div className="max-w-md mx-auto my-12 px-4 text-center">
         <Card>

@@ -3,6 +3,8 @@
 import React, { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
+import { auth } from '@/lib/firebase/client';
+import { authGate } from '@/lib/authGate';
 import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { Card } from '@/components/ui/Card';
@@ -28,23 +30,34 @@ export function RequireAuth({
   // Block only demo-* accounts in production. Google/email Firebase users and
   // phone OTP sessions (uid phone_*) may enter the host workspace.
   const isDemoOnly = Boolean(user?.uid?.startsWith('demo-'));
-  const signedIn = Boolean(user && (emulator || developer || !isDemoOnly));
+  const reactSignedIn = Boolean(user && (emulator || developer || !isDemoOnly));
+  const firebaseSignedIn = Boolean(auth.currentUser);
+  const gate = authGate(loading, reactSignedIn, firebaseSignedIn);
 
   useEffect(() => {
-    if (loading || signedIn) return;
+    if (gate !== 'allow') return;
+    try {
+      sessionStorage.removeItem('inviteo_google_attempt');
+    } catch {
+      // ignore
+    }
+  }, [gate]);
+
+  useEffect(() => {
+    if (gate !== 'login') return;
     if (developer) {
       void signInAsDemoUser(true);
       return;
     }
     const next = encodeURIComponent(pathname);
     router.replace(`/login?next=${next}`);
-  }, [loading, signedIn, developer, pathname, router, signInAsDemoUser]);
+  }, [gate, developer, pathname, router, signInAsDemoUser]);
 
-  if (loading) {
+  if (gate === 'wait') {
     return <FeedbackState variant="loading" title="Checking your account..." />;
   }
 
-  if (!signedIn) {
+  if (gate === 'login') {
     if (developer) {
       return <FeedbackState variant="loading" title="Opening the developer workspace..." />;
     }
