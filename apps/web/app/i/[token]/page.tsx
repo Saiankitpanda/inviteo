@@ -46,6 +46,7 @@ import QRCode from 'qrcode';
 import { EMOJI_SET } from '@/lib/emoji';
 import { launchConfetti } from '@/lib/confetti';
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
+import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { EventRoomPanel } from '@/components/EventRoomPanel';
 import { DirectionalRsvp, RsvpChoice } from '@/components/rsvp/DirectionalRsvp';
 import { InvitationSkeleton } from '@/components/invite/InvitationSkeleton';
@@ -670,21 +671,40 @@ export default function PublicInvitationPage() {
   // Guests must sign in (Firebase Auth) before previewing / RSVPing — accounts appear in Console
   if (invitation && !guestSignedIn) {
     const next = encodeURIComponent(`/i/${token}`);
+    const gateMeta = [
+      invitation.startAt
+        ? `${formatEventDate(invitation.startAt, invitation.timeZone)} · ${formatEventTime(invitation.startAt, invitation.timeZone)}`
+        : '',
+      invitation.location?.name || '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
     return renderStatePage(
-      <div className={styles.stateCard}>
-        <div className={styles.stateIcon}>
-          <Lock aria-hidden="true" />
-        </div>
-        <p className={styles.stateTitle}>{invitation.title}</p>
-        <p className={styles.stateText}>
-          Sign in to open this invitation, RSVP, and join the photo album. Your account is saved
-          in Firebase so the host can manage guests securely.
+      <div className="w-full max-w-[360px] flex flex-col items-center gap-4">
+        <p className={styles.hostIntro}>
+          <span className={styles.hostAvatar} aria-hidden="true">
+            {invitation.hostAvatarEmoji || '🎉'}
+          </span>
+          <span>
+            <strong>{invitation.hostName || 'Your host'}</strong> {dict.invite.invitedYou}!
+          </span>
         </p>
-        <Link href={`/login?next=${next}`} className={styles.btnPrimary}>
-          Sign in to open &amp; RSVP
-        </Link>
-        <p className={styles.stateText} style={{ fontSize: '0.72rem' }}>
-          Use Google or email — the same signup hosts use.
+        <div className="w-full">
+          <EventPreview3D
+            title={invitation.title}
+            startAt={invitation.startAt}
+            href={`/login?next=${next}`}
+            actionLabel="Sign in to Open"
+            accentColor={accent}
+            hostName={invitation.hostName}
+            metaText={gateMeta}
+            coverImage={invitation.coverPath || undefined}
+            emojis={invitation.emojiDecorations}
+          />
+        </div>
+        <p className={styles.stateText} style={{ fontSize: '0.78rem', textAlign: 'center' }}>
+          Sign in with Google or email to open the full invite &amp; RSVP.
         </p>
       </div>
     );
