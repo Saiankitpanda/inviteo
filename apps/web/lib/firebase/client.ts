@@ -10,6 +10,7 @@ import {
 } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator, Firestore } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator, FirebaseStorage } from 'firebase/storage';
+import { browserShouldUseGoogleIdentityPopup } from '@/lib/googleSignInMode';
 
 // Must match an Authorized redirect URI on the Firebase Google OAuth client.
 // Production sign-in stays on https://www.inviteo.me. authDomain stays the
@@ -36,8 +37,11 @@ if (!getApps().length) {
 
 if (typeof window !== 'undefined') {
   try {
+    const keepSessionInLocalStorage = browserShouldUseGoogleIdentityPopup(navigator.userAgent || '');
     auth = initializeAuth(app, {
-      persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+      persistence: keepSessionInLocalStorage
+        ? [browserLocalPersistence, indexedDBLocalPersistence]
+        : [indexedDBLocalPersistence, browserLocalPersistence],
       popupRedirectResolver: browserPopupRedirectResolver,
     });
   } catch {

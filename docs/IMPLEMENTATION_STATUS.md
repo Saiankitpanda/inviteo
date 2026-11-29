@@ -94,6 +94,7 @@
 - Google “unsafe / unverified” signup: app requests only default non-sensitive scopes; login links Privacy/Terms; owner must **Publish OAuth consent as inviteo (Production)** — see `docs/GOOGLE_OAUTH_VERIFICATION.md` (project `inviteo-2411`, production host `https://www.inviteo.me`).
 - Google signup redirect repair: `/__/auth` proxy kept for future custom authDomain; login uses registered `inviteo-2411.firebaseapp.com` authDomain (avoids redirect_uri_mismatch); basic scopes only; Drive/Calendar OAuth popup-only.
 - Safari, Firefox, and iPhone Google signup: those browsers open Google Identity Services on `www.inviteo.me` (“continue to inviteo.me”) and finish with `signInWithCredential`. They no longer sit on “Opening Google…” while Google shows `inviteo-2411.firebaseapp.com`. Chrome still uses the Firebase popup. `www.inviteo.me/__/auth/handler` is not an authorized redirect URI, so authDomain stays on the Firebase host.
+- Signup return: Safari, Firefox, and iPhone use the Google “Sign in to inviteo.me” card (ID token). The session is stored in localStorage on www.inviteo.me. If Firebase rejects the token, `/api/auth/google` verifies it and returns a custom token. A signed-in account leaves `/login` for the app instead of showing the signup form again.
 
 ## Autofill / effects / publish fixes — 2026-11-26
 - Autofill: single active suggestion field (no stacked duplicate dropdowns), deduped results, mousedown-safe selection.

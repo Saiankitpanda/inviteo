@@ -18,10 +18,13 @@ import { auth } from '@/lib/firebase/client';
 import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import {
   clearGoogleConnection,
+  googleErrorCode,
   preloadGoogleIdentity,
   readGoogleLoginHint,
   requestGoogleLoginAccessToken,
+  requestGoogleLoginIdToken,
   saveGoogleLoginHint,
+  shouldFallbackFromGoogleIdPrompt,
 } from '@/lib/googleOAuth';
 import { browserShouldUseGoogleIdentityPopup } from '@/lib/googleSignInMode';
 import { UserProfile } from '@inviteo/domain';
@@ -111,7 +114,57 @@ function mapGoogleAuthError(err: { code?: string; message?: string } | null | un
   if (code === 'popup_blocked' || code === 'popup_failed_to_open' || code === 'auth/popup-blocked') {
     return 'Allow popups for www.inviteo.me, then tap Continue with Google again.';
   }
+  if (code === 'popup_closed') {
+    return 'Google closed before inviteo could save your account. Tap Continue with Google and press Continue.';
+  }
+  if (code === 'auth/invalid-credential' || code === 'google_session') {
+    return 'Google confirmed you, but inviteo could not keep the account. Tap Continue with Google again.';
+  }
   return message || 'Google sign-in failed. Please try again.';
+}
+
+async function establishGoogleSession(tokens: { idToken?: string | null; accessToken?: string | null }) {
+  const { idToken, accessToken } = tokens;
+  if (idToken) {
+    try {
+      const cred = await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+      if (cred.user) {
+        saveGoogleLoginHint(cred.user.email);
+        return cred.user;
+      }
+    } catch (err) {
+      console.warn('Google ID token sign-in:', googleErrorCode(err));
+    }
+  }
+  if (accessToken && !auth.currentUser) {
+    try {
+      const cred = await signInWithCredential(auth, GoogleAuthProvider.credential(null, accessToken));
+      if (cred.user) {
+        saveGoogleLoginHint(cred.user.email);
+        return cred.user;
+      }
+    } catch (err) {
+      console.warn('Google access token sign-in:', googleErrorCode(err));
+    }
+  }
+  if (auth.currentUser) return auth.currentUser;
+  if (!idToken && !accessToken) {
+    throw Object.assign(new Error('Google did not return an account.'), { code: 'missing_token' });
+  }
+  const res = await fetch('/api/auth/google', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken: idToken || undefined, accessToken: accessToken || undefined }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.success || typeof data.customToken !== 'string') {
+    throw Object.assign(new Error(data.error || 'Could not save your Google account on inviteo.'), {
+      code: 'google_session',
+    });
+  }
+  const cred = await signInWithCustomToken(auth, data.customToken);
+  saveGoogleLoginHint(cred.user?.email || data.email);
+  return cred.user;
 }
 
 function makeLoginGoogleProvider() {
@@ -292,31 +345,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Chrome keeps the Firebase popup. In-app browsers still use redirect.
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
     if (browserShouldUseGoogleIdentityPopup(ua)) {
-      setGoogleRedirectPending(true);
       try {
-        const accessToken = await requestGoogleLoginAccessToken();
-        const cred = await signInWithCredential(
-          auth,
-          GoogleAuthProvider.credential(null, accessToken),
-        );
-        if (cred?.user) saveGoogleLoginHint(cred.user.email);
+        let idToken: string | null = null;
+        let accessToken: string | null = null;
+        try {
+          idToken = await requestGoogleLoginIdToken();
+        } catch (err: any) {
+          const code = err?.code || '';
+          if (!shouldFallbackFromGoogleIdPrompt(code)) throw err;
+          accessToken = await requestGoogleLoginAccessToken();
+        }
+        setGoogleRedirectPending(true);
+        await establishGoogleSession({ idToken, accessToken });
         setGoogleAuthError(null);
         setGoogleRedirectPending(false);
         return;
       } catch (err: any) {
         setGoogleRedirectPending(false);
         const code = err?.code || '';
-        if (
-          code === 'popup_closed' ||
-          code === 'popup_closed_by_user' ||
-          code === 'access_denied' ||
-          code === 'auth/popup-closed-by-user' ||
-          code === 'auth/cancelled-popup-request'
-        ) {
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'access_denied') {
           return;
         }
         const mapped = mapGoogleAuthError(err);
         if (mapped) setGoogleAuthError(mapped);
+        if (code === 'popup_closed') {
+          throw Object.assign(new Error(mapped || 'Google closed before inviteo could save your account.'), { code });
+        }
         throw err;
       }
     }

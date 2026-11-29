@@ -11,6 +11,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Sparkles, Phone, ShieldCheck, UserCheck, Mail } from 'lucide-react';
 import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import { browserShouldUseGoogleIdentityPopup } from '@/lib/googleSignInMode';
+import { auth } from '@/lib/firebase/client';
 
 function LoginInner() {
   const {
@@ -48,7 +49,6 @@ function LoginInner() {
   const [error, setError] = useState<string | null>(null);
   // Home Sign in lands on ?google=1 — keep Google as the only primary CTA.
   const [showMore, setShowMore] = useState(false);
-  const [enterCountdown, setEnterCountdown] = useState<number | null>(null);
   const [googleAutoStarted, setGoogleAutoStarted] = useState(false);
 
   const resolveReturnTo = () => {
@@ -81,7 +81,11 @@ function LoginInner() {
     setShowMore(false);
     try {
       await signInWithGoogle(opts);
-      // Popup path resolves here with a live session; redirect path navigates away.
+      // A saved Firebase session means signup finished. Leave this screen.
+      if (auth.currentUser) {
+        goToApp();
+        return;
+      }
       setGoogleLoading(false);
     } catch (err: any) {
       console.warn(err);
@@ -133,31 +137,12 @@ function LoginInner() {
     }
   }, [googleAuthError]);
 
-  // After welcome + profile are ready, count down then enter the app.
+  // A signed-in account leaves the signup screen. Do not wait on this page.
   useEffect(() => {
-    if (!user || authLoading || googleRedirectPending) {
-      setEnterCountdown(null);
-      return;
-    }
-    if (isDeveloperEnvironment()) {
-      goToApp();
-      return;
-    }
-    // Give profile upsert a moment; still enter even if profile is slow.
-    setEnterCountdown(3);
-    const started = Date.now();
-    const id = window.setInterval(() => {
-      const elapsed = Math.floor((Date.now() - started) / 1000);
-      const left = Math.max(0, 3 - elapsed);
-      setEnterCountdown(left);
-      if (left <= 0) {
-        window.clearInterval(id);
-        goToApp();
-      }
-    }, 250);
-    return () => window.clearInterval(id);
+    if (!user || authLoading) return;
+    goToApp();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- enter once per signed-in session on this page
-  }, [user?.uid, authLoading, googleRedirectPending]);
+  }, [user?.uid, authLoading]);
 
   if (authLoading || googleRedirectPending || (googleLoading && !user)) {
     return (
@@ -253,11 +238,7 @@ function LoginInner() {
             <Button variant="primary" className="min-h-[48px] w-full" onClick={goToApp}>
               Enter inviteo
             </Button>
-            <p className="text-[11px] text-muted">
-              {enterCountdown !== null && enterCountdown > 0
-                ? `Opening your app in ${enterCountdown}…`
-                : 'Taking you into the app…'}
-            </p>
+            <p className="text-[11px] text-muted">Taking you into the app…</p>
           </div>
         </Card>
       </div>

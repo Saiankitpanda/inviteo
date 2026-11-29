@@ -45,6 +45,16 @@ type TokenClient = {
   requestAccessToken: (override?: { prompt?: string }) => void;
 };
 
+type GoogleIdMoment = {
+  isDisplayed?: () => boolean;
+  isNotDisplayed: () => boolean;
+  isSkippedMoment: () => boolean;
+  isDismissedMoment: () => boolean;
+  getNotDisplayedReason: () => string;
+  getSkippedReason: () => string;
+  getDismissedReason: () => string;
+};
+
 declare global {
   interface Window {
     google?: {
@@ -57,6 +67,19 @@ declare global {
             callback: (response: TokenResponse) => void;
             error_callback?: (error: { type?: string; message?: string }) => void;
           }) => TokenClient;
+        };
+        id?: {
+          initialize: (config: {
+            client_id: string;
+            callback: (response: { credential?: string }) => void;
+            auto_select?: boolean;
+            cancel_on_tap_outside?: boolean;
+            itp_support?: boolean;
+            use_fedcm_for_prompt?: boolean;
+            context?: 'signin' | 'signup' | 'use';
+          }) => void;
+          prompt: (listener?: (notification: GoogleIdMoment) => void) => void;
+          cancel: () => void;
         };
       };
     };
@@ -205,6 +228,102 @@ export async function acquireGoogleAccessToken(
   const consented = await request('consent');
   cacheGoogleAccessToken(consented.token, consented.expiresInMs);
   return consented.token;
+}
+
+const ID_PROMPT_FALLBACK = new Set([
+  'prompt_unavailable',
+  'browser_not_supported',
+  'opt_out_or_no_session',
+  'suppressed_by_user',
+  'unregistered_origin',
+  'invalid_client',
+  'missing_client_id',
+  'secure_http_required',
+  'unknown_reason',
+  'google_loading',
+]);
+
+export function shouldFallbackFromGoogleIdPrompt(code: string): boolean {
+  return ID_PROMPT_FALLBACK.has(code);
+}
+
+let googleIdReady = false;
+let googleIdHandlers: { resolve: (idToken: string) => void; reject: (error: unknown) => void } | null = null;
+
+function settleGoogleId(run: (handlers: { resolve: (idToken: string) => void; reject: (error: unknown) => void }) => void) {
+  const handlers = googleIdHandlers;
+  if (!handlers) return;
+  googleIdHandlers = null;
+  run(handlers);
+}
+
+/**
+ * Safari/Firefox card: "Sign in to inviteo.me with Google".
+ * The callback credential is a Google ID token for Firebase.
+ * Must run in the same turn as the tap, so the script is preloaded.
+ */
+export function requestGoogleLoginIdToken(): Promise<string> {
+  const id = typeof window !== 'undefined' ? window.google?.accounts?.id : undefined;
+  if (!id) {
+    preloadGoogleIdentity();
+    return Promise.reject(
+      Object.assign(new Error('Google is still loading. Tap Continue with Google again.'), {
+        code: 'google_loading',
+      }),
+    );
+  }
+  return new Promise((resolve, reject) => {
+    googleIdHandlers = { resolve, reject };
+    if (!googleIdReady) {
+      id.initialize({
+        client_id: GOOGLE_OAUTH_CLIENT_ID,
+        callback: (response) => {
+          settleGoogleId((handlers) => {
+            if (!response?.credential) {
+              handlers.reject(
+                Object.assign(new Error('Google did not return an account.'), { code: 'missing_token' }),
+              );
+              return;
+            }
+            handlers.resolve(response.credential);
+          });
+        },
+        auto_select: false,
+        cancel_on_tap_outside: false,
+        itp_support: true,
+        use_fedcm_for_prompt: true,
+        context: 'signup',
+      });
+      googleIdReady = true;
+    }
+    try {
+      id.prompt((notification) => {
+        if (notification.isDisplayed?.()) return;
+        if (notification.isDismissedMoment()) {
+          const reason = notification.getDismissedReason() || '';
+          if (reason === 'credential_returned') return;
+          settleGoogleId((handlers) => {
+            handlers.reject(Object.assign(new Error('Google sign-in was closed.'), { code: 'popup_closed' }));
+          });
+          return;
+        }
+        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+          const reason = notification.isNotDisplayed()
+            ? notification.getNotDisplayedReason()
+            : notification.getSkippedReason();
+          settleGoogleId((handlers) => {
+            handlers.reject(
+              Object.assign(new Error(reason || 'Google prompt was not shown.'), {
+                code: reason || 'prompt_unavailable',
+              }),
+            );
+          });
+        }
+      });
+    } catch (err) {
+      settleGoogleId((handlers) => handlers.reject(err));
+    }
+  });
 }
 
 export function preloadGoogleIdentity(): void {

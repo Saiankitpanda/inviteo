@@ -5,6 +5,7 @@ import {
   canRetryGoogleConsent,
   clearGoogleConnection,
   readCachedGoogleAccessToken,
+  shouldFallbackFromGoogleIdPrompt,
 } from '../lib/googleOAuth';
 
 function installStorage() {
@@ -57,6 +58,11 @@ describe('google connection reuse', () => {
     await expect(acquireGoogleAccessToken(request)).rejects.toThrow('access_denied');
     expect(request).toHaveBeenCalledTimes(1);
     expect(canRetryGoogleConsent(Object.assign(new Error('x'), { code: 'interaction_required' }))).toBe(true);
+  });
+
+  it('opens the Google window when the inviteo card cannot be shown', () => {
+    expect(shouldFallbackFromGoogleIdPrompt('browser_not_supported')).toBe(true);
+    expect(shouldFallbackFromGoogleIdPrompt('popup_closed')).toBe(false);
   });
 
   it('forgets the connection on sign-out', () => {
