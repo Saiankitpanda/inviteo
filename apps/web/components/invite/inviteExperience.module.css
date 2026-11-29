@@ -185,7 +185,10 @@
 /* The FLIP slot. One element, two layouts: hero-centred vs in-flow. */
 .cardSlot {
   position: relative;
-  width: min(88vw, 420px);
+  /* 85vw keeps the hero card inside the 20px gutters on 320px so the
+     expanded width (100% of the padded column) is always ≥ the hero width
+     and the FLIP never plays in reverse. */
+  width: min(85vw, 420px);
   margin: 0 auto;
 }
 
