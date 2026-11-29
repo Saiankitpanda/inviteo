@@ -12,8 +12,8 @@ import { getFirestore, connectFirestoreEmulator, Firestore } from 'firebase/fire
 import { getStorage, connectStorageEmulator, FirebaseStorage } from 'firebase/storage';
 
 // Must match an Authorized redirect URI on the Firebase Google OAuth client.
-// Using the Vercel hostname as authDomain causes Error 400: redirect_uri_mismatch
-// until https://inviteo-gules.vercel.app/__/auth/handler is added in Cloud Console.
+// Production sign-in stays on https://www.inviteo.me. authDomain stays the
+// Firebase host unless https://www.inviteo.me/__/auth/handler is on the OAuth client.
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || 'fake-api-key',
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || 'inviteo-2411.firebaseapp.com',

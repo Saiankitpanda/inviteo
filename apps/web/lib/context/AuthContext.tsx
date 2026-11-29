@@ -75,7 +75,7 @@ function mapGoogleAuthError(err: { code?: string; message?: string } | null | un
     return 'Google sign-in is not enabled yet. Enable Google in Firebase Authentication → Sign-in method.';
   }
   if (code === 'auth/unauthorized-domain') {
-    return 'This site is not authorized. Add inviteo-gules.vercel.app under Firebase Authentication → Settings → Authorized domains.';
+    return 'This site is not authorized. Add www.inviteo.me and inviteo.me under Firebase Authentication → Settings → Authorized domains.';
   }
   if (
     code === 'auth/popup-closed-by-user' ||

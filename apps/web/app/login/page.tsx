@@ -402,10 +402,10 @@ function LoginInner() {
           <p className="text-[11px] text-muted leading-relaxed">
             Sign-in asks only for your Google name and email. On the published site, open{' '}
             <a
-              href="https://inviteo-gules.vercel.app/login"
+              href="https://www.inviteo.me/login"
               className="text-primary underline-offset-2 hover:underline"
             >
-              inviteo-gules.vercel.app/login
+              www.inviteo.me/login
             </a>
             .{' '}
             <Link href="/legal/privacy" className="text-primary underline-offset-2 hover:underline">

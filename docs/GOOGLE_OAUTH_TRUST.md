@@ -7,7 +7,7 @@ Google shows **“Google hasn’t verified this app”** and your personal email
 1. Open [OAuth consent screen](https://console.cloud.google.com/apis/credentials/consent?project=inviteo-2411)
 2. Set **App name** to `inviteo` (not `project-284008052369`)
 3. Set **User support email** / **Developer contact** to a support address you are OK showing (or a Google Group)
-4. Add app logo / homepage: `https://inviteo-gules.vercel.app`
+4. Add app logo / homepage: `https://www.inviteo.me`
 5. Under **Test users**, add every Google account that will sign in during Testing
 6. Save
 
