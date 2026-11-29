@@ -49,6 +49,8 @@ export function EventPreview3D({
   selected,
   emojis,
 }: EventPreview3DProps) {
+  const [imgFailed, setImgFailed] = React.useState(false);
+  const effectiveCover = coverImage && !imgFailed ? coverImage : undefined;
   const isFeature = featureStep !== undefined;
   const inkText = textColor.replace(/\s/g, '').toLowerCase() === '#151515';
   const parsed = startAt ? new Date(startAt) : null;
@@ -75,7 +77,7 @@ export function EventPreview3D({
     >
       <div
         className={isFeature ? `${styles.previewCard} ${styles.featureCard}` : styles.previewCard}
-        data-has-cover={coverImage ? 'true' : undefined}
+        data-has-cover={effectiveCover ? 'true' : undefined}
       >
         {/* Floating Orbs Background Effect */}
         <div aria-hidden="true" className={`${styles.orbLayer} motion-reduce:hidden`}>
@@ -101,9 +103,9 @@ export function EventPreview3D({
           />
         </div>
 
-        {coverImage && (
+        {effectiveCover && (
           <div className={styles.coverPlane} aria-hidden="true">
-            <img src={coverImage} alt="" />
+            <img src={effectiveCover} alt="" onError={() => setImgFailed(true)} />
           </div>
         )}
         {emojis && emojis.length > 0 && <EmojiWallpaper emojis={emojis} variant="card3d" />}

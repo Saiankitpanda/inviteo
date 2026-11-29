@@ -690,7 +690,7 @@ export default function PublicInvitationPage() {
             <strong>{invitation.hostName || 'Your host'}</strong> {dict.invite.invitedYou}!
           </span>
         </p>
-        <div className="w-full">
+        <div className="w-full max-w-[300px] mx-auto flex justify-center">
           <EventPreview3D
             title={invitation.title}
             startAt={invitation.startAt}
