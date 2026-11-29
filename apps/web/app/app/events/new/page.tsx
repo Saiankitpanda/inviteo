@@ -23,7 +23,6 @@ import {
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
-import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import {
   createGoogleMeetLink,
   createGoogleMeetLinkWithToken,
@@ -533,11 +532,14 @@ export default function NewEventPage() {
       let meet = onlineUrl.trim();
       let album = driveAlbumUrl.trim();
       let photos = showPhotos;
-      if (!isValidMeetUrl(meet) || !isValidDriveUrl(album)) {
+      let googleWarning = '';
+      const needMeet = isOnline && !isValidMeetUrl(meet);
+      const needDrive = photos && !isValidDriveUrl(album);
+      if (needMeet || needDrive) {
         try {
           const token = await getGoogleAccessToken(user);
-          cacheGoogleAccessToken(token);
-          if (!isValidMeetUrl(meet)) {
+          cacheGoogleAccessToken(token, user?.email);
+          if (needMeet) {
             const created = await createGoogleMeetLinkWithToken(token, {
               title,
               startAt,
@@ -546,18 +548,17 @@ export default function NewEventPage() {
             meet = created.meetUrl;
             setOnlineUrl(meet);
           }
-          if (!isValidDriveUrl(album)) {
+          if (needDrive) {
             const created = await createSharedPhotoAlbumFolderWithToken(
               token,
               `${title.trim() || 'Event'} — Photos`,
             );
             album = created.url;
-            photos = true;
             setDriveAlbumUrl(album);
-            setShowPhotos(true);
           }
+          setGoogleConnected(true);
         } catch (err) {
-          if (!isDeveloperEnvironment()) throw err;
+          googleWarning = err instanceof Error ? err.message : 'Google Drive or Meet could not be created.';
         }
       }
       const usingPreset = styleMode === 'predefined' && Boolean(themeId);
@@ -638,6 +639,13 @@ export default function NewEventPage() {
         throw new Error(data?.error || (res.status === 401 ? 'Please sign in first to publish.' : 'Failed to create event'));
       }
       removeEventDraft(draftIdRef.current);
+      if (googleWarning) {
+        try {
+          sessionStorage.setItem('inviteo-google-note', googleWarning);
+        } catch {
+          // ignore
+        }
+      }
       router.push(`/app/events/${data.event.id}${publishNow ? '?published=1' : ''}`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Something went wrong');

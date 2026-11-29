@@ -126,6 +126,18 @@ export default function ManageEventPage() {
   const [savingDrive, setSavingDrive] = useState(false);
   const [showDriveHelp, setShowDriveHelp] = useState(false);
   const [driveSuccess, setDriveSuccess] = useState(false);
+  const [googleNote, setGoogleNote] = useState('');
+
+  useEffect(() => {
+    try {
+      const note = sessionStorage.getItem('inviteo-google-note');
+      if (!note) return;
+      sessionStorage.removeItem('inviteo-google-note');
+      setGoogleNote(note);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const [statusFilter, setStatusFilter] = useState<'all' | 'going' | 'maybe' | 'declined'>('all');
   const [guestQuery, setGuestQuery] = useState('');
@@ -985,6 +997,12 @@ export default function ManageEventPage() {
       </div>
 
       {/* Published Shareable Link Banner — Cross-Platform Sharing */}
+      {googleNote && (
+        <p className="rounded-2xl border border-[#FF3D9A] bg-[#221f1c] px-4 py-3 text-sm font-semibold text-[#FF3D9A]" role="status">
+          {googleNote} The invitation is saved. Use Generate Meet link or Auto-create Drive Folder when you are ready.
+        </p>
+      )}
+
       {(event.status === 'published' || searchParams.get('published') === '1') && event.invitationToken && (
         <Card className="p-4 border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0 space-y-0.5">

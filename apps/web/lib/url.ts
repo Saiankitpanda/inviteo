@@ -57,7 +57,11 @@ export function buildGoogleCalendarUrl(input: {
   location?: string;
 }): string {
   const start = new Date(input.startAt);
+  if (Number.isNaN(start.getTime())) return '';
   const end = input.endAt ? new Date(input.endAt) : new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  const safeEnd = Number.isNaN(end.getTime()) || end.getTime() <= start.getTime()
+    ? new Date(start.getTime() + 2 * 60 * 60 * 1000)
+    : end;
   const fmt = (d: Date) =>
     d
       .toISOString()
@@ -66,7 +70,7 @@ export function buildGoogleCalendarUrl(input: {
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: input.title,
-    dates: `${fmt(start)}/${fmt(end)}`,
+    dates: `${fmt(start)}/${fmt(safeEnd)}`,
     details: input.details || '',
     location: input.location || '',
   });

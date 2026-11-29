@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useAuth } from '@/lib/context/AuthContext';
 import { cacheGoogleAccessToken, getGoogleAccessToken } from '@/lib/googleOAuth';
 import { createGoogleMeetLinkWithToken, isValidMeetUrl } from '@/lib/googleMeet';
+import { GoogleConnectionNote } from '@/components/GoogleConnectionNote';
 
 export function MeetLinkField({
   value,
@@ -87,6 +88,7 @@ export function MeetLinkField({
         </label>
       )}
       {!ready && <p className="text-xs font-semibold text-[#f5f2ea]">Add the event title and a date first.</p>}
+      <GoogleConnectionNote />
       {note && <p className="text-xs font-semibold text-[#D7FF00]">{note}</p>}
       {error && <p className="text-xs font-semibold text-[#FF3D9A]">{error}</p>}
     </div>

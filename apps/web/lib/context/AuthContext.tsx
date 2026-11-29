@@ -16,8 +16,8 @@ import {
 import { auth } from '@/lib/firebase/client';
 import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import {
-  accessTokenFromCredential,
-  cacheGoogleAccessToken,
+  clearGoogleConnection,
+  readGoogleLoginHint,
   saveGoogleLoginHint,
 } from '@/lib/googleOAuth';
 import { UserProfile } from '@inviteo/domain';
@@ -108,7 +108,8 @@ function makeLoginGoogleProvider() {
   // Login/signup must use ONLY default non-sensitive scopes.
   // Drive/Calendar scopes belong in googleOAuth.ts feature flows — never here.
   const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
+  const hint = readGoogleLoginHint();
+  provider.setCustomParameters(hint ? { login_hint: hint } : { prompt: 'select_account' });
   return provider;
 }
 
@@ -260,6 +261,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signInWithGoogle = async (opts?: { forceRedirect?: boolean }) => {
     setGoogleAuthError(null);
+    if (auth.currentUser) return;
     const provider = makeLoginGoogleProvider();
 
     if (typeof window !== 'undefined') {
@@ -288,7 +290,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const cred = await signInWithPopup(auth, provider);
         if (cred?.user) {
           saveGoogleLoginHint(cred.user.email);
-          cacheGoogleAccessToken(accessTokenFromCredential(cred), cred.user.email);
           setGoogleAuthError(null);
           setGoogleRedirectPending(false);
           return;
@@ -409,6 +410,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       sessionStorage.removeItem('inviteo_notifications_cache');
       sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
       sessionStorage.removeItem(GOOGLE_RETURN_TO_KEY);
+      clearGoogleConnection();
     } catch {
       // ignore
     }

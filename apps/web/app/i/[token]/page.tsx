@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { useAuth } from '@/lib/context/AuthContext';
-import { normalizeExternalUrl, getSpotifyEmbedUrl } from '@/lib/url';
+import { normalizeExternalUrl, getSpotifyEmbedUrl, buildGoogleCalendarUrl } from '@/lib/url';
 import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import { getSpotifyRecommendations, isValidSpotifyUrl } from '@/lib/spotifyPlaylists';
 import { authFetch } from '@/lib/authFetch';
@@ -522,15 +522,25 @@ export default function PublicInvitationPage() {
 
   const generateICS = () => {
     if (!invitation) return;
+    const start = new Date(invitation.startAt);
+    if (Number.isNaN(start.getTime())) return;
+    const end = invitation.endAt ? new Date(invitation.endAt) : new Date(start.getTime() + 2 * 60 * 60 * 1000);
+    const safeEnd = Number.isNaN(end.getTime()) ? new Date(start.getTime() + 2 * 60 * 60 * 1000) : end;
+    const stamp = (d: Date) => d.toISOString().replace(/-|:|\.\d+/g, '');
+    const where = invitation.location?.isOnline
+      ? invitation.location?.onlineUrl || invitation.location?.name || ''
+      : invitation.location?.name || '';
     const icsContent = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
       'PRODID:-//inviteo//Events//EN',
       'BEGIN:VEVENT',
-      `SUMMARY:${invitation.title}`,
-      `DESCRIPTION:${invitation.description}`,
-      `LOCATION:${invitation.location?.name || ''}`,
-      `DTSTART:${new Date(invitation.startAt).toISOString().replace(/-|:|\.\d+/g, '')}`,
+      `UID:${invitation.id || 'inviteo'}@inviteo.me`,
+      `SUMMARY:${invitation.title || 'inviteo Event'}`,
+      `DESCRIPTION:${[invitation.description, invitation.location?.onlineUrl].filter(Boolean).join(' ')}`,
+      `LOCATION:${where}`,
+      `DTSTART:${stamp(start)}`,
+      `DTEND:${stamp(safeEnd)}`,
       'END:VEVENT',
       'END:VCALENDAR',
     ].join('\r\n');
@@ -745,19 +755,15 @@ export default function PublicInvitationPage() {
   const goingCount = Number(invitation.stats?.goingCount || 0);
   const maybeCount = Number(invitation.stats?.maybeCount || 0);
 
-  const googleCalendarUrl = (() => {
-    const start = new Date(invitation.startAt);
-    const end = invitation.endAt ? new Date(invitation.endAt) : new Date(start.getTime() + 2 * 60 * 60 * 1000);
-    const fmt = (d: Date) => d.toISOString().replace(/-|:|\.\d+/g, '');
-    const params = new URLSearchParams({
-      action: 'TEMPLATE',
-      text: invitation.title || 'Inviteo Event',
-      dates: `${fmt(start)}/${fmt(end)}`,
-      details: invitation.description || '',
-      location: invitation.location?.name || '',
-    });
-    return `https://calendar.google.com/calendar/render?${params.toString()}`;
-  })();
+  const googleCalendarUrl = buildGoogleCalendarUrl({
+    title: invitation.title || 'inviteo Event',
+    startAt: invitation.startAt,
+    endAt: invitation.endAt,
+    details: [invitation.description, invitation.location?.onlineUrl].filter(Boolean).join('\n'),
+    location: invitation.location?.isOnline
+      ? invitation.location?.onlineUrl || invitation.location?.name || ''
+      : [invitation.location?.name, invitation.location?.address].filter(Boolean).join(', '),
+  });
 
   const addressLocked =
     Boolean(invitation.location?.hideUntilRsvp) &&
@@ -1149,12 +1155,14 @@ export default function PublicInvitationPage() {
                         {dict.invite.addCalendarLabel}
                       </button>
                     </li>
-                    <li>
-                      <a href={googleCalendarUrl} target="_blank" rel="noreferrer" className={styles.actionLink}>
-                        <Calendar />
-                        {dict.invite.addGoogleCalendarLabel}
-                      </a>
-                    </li>
+                    {googleCalendarUrl && (
+                      <li>
+                        <a href={googleCalendarUrl} target="_blank" rel="noreferrer" className={styles.actionLink}>
+                          <Calendar />
+                          {dict.invite.addGoogleCalendarLabel}
+                        </a>
+                      </li>
+                    )}
                     {isOnline && (invitation.location?.onlineUrl || revealedAddress) && (
                       <li>
                         <a

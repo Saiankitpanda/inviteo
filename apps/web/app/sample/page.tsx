@@ -8,6 +8,7 @@ import {
   BackgroundEffectId,
 } from '@/lib/themes';
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
+import { buildGoogleCalendarUrl } from '@/lib/url';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { DirectionalRsvp, RsvpChoice } from '@/components/rsvp/DirectionalRsvp';
 import { Button } from '@/components/ui/Button';
@@ -131,6 +132,13 @@ export default function SampleInvitationPage() {
   const [customEmojiInput, setCustomEmojiInput] = useState('');
 
   const activePreset = SAMPLE_PRESETS.find((p) => p.id === presetId) || SAMPLE_PRESETS[0];
+  const sampleStart = '2026-12-12T13:30:00.000Z';
+  const sampleCalendarUrl = buildGoogleCalendarUrl({
+    title,
+    startAt: sampleStart,
+    details: description,
+    location: `${activePreset.locationName}, ${activePreset.address}`,
+  });
   const activeTheme = getThemeById(themeId);
 
   const toggleSampleEmoji = (emoji: string) => {
@@ -236,8 +244,48 @@ export default function SampleInvitationPage() {
               />
             );
           })}
-        </div>
-      </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={sampleCalendarUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-[44px] items-center rounded-full bg-[#D7FF00] px-4 text-sm font-bold text-[#151515]"
+            >
+              Add to Google Calendar
+            </a>
+            <button
+              type="button"
+              className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 text-sm font-semibold"
+              onClick={() => {
+                const stamp = (d: Date) => d.toISOString().replace(/-|:|\.\d+/g, '');
+                const start = new Date(sampleStart);
+                const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+                const ics = [
+                  'BEGIN:VCALENDAR',
+                  'VERSION:2.0',
+                  'PRODID:-//inviteo//Events//EN',
+                  'BEGIN:VEVENT',
+                  `SUMMARY:${title}`,
+                  `DESCRIPTION:${description}`,
+                  `LOCATION:${activePreset.locationName}, ${activePreset.address}`,
+                  `DTSTART:${stamp(start)}`,
+                  `DTEND:${stamp(end)}`,
+                  'END:VEVENT',
+                  'END:VCALENDAR',
+                ].join('\r\n');
+                const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = 'inviteo-sample.ics';
+                link.click();
+                URL.revokeObjectURL(link.href);
+              }}
+            >
+              Download .ics
+            </button>
+          </div>
 
       {/* Live 3D Info Preview + Toggle + Directional RSVP Controller V3 */}
       <div id="live-invite-preview" className="space-y-4">

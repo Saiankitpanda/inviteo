@@ -15,7 +15,7 @@ While status is **Testing**, only test users can complete Google sign-in. They s
 
 ## One-time consent (app side)
 
-inviteo now requests Drive + Calendar scopes together and **caches the access token for the browser session**, so Generate Drive / Meet should not re-open the unverified-app wall every click.
+inviteo requests Drive and Calendar together, saves the token on this device, and asks Google silently before opening another window. Generate Drive, Generate Meet, and Add to Google Calendar reuse that connection. Signing out of inviteo clears it.
 
 ## Full public trust
 

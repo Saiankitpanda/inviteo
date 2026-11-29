@@ -1,7 +1,7 @@
 /**
- * Shared Google OAuth for Drive + Calendar.
- * Consent is requested once; access tokens are cached so generate buttons
- * do not re-prompt "Google hasn’t verified this app" on every click.
+ * One Google connection for Drive, Meet, and Calendar.
+ * A saved token is reused. Otherwise Google is asked silently, and a window
+ * opens only when Google requires a new permission.
  */
 
 import {
@@ -15,12 +15,52 @@ import { auth } from '@/lib/firebase/client';
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const CALENDAR_EVENTS_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+export const GOOGLE_OAUTH_CLIENT_ID =
+  process.env.NEXT_PUBLIC_GOOGLE_OAUTH_CLIENT_ID ||
+  '284008052369-nft03ip5do41nln00g3nnbfe8bpevsqn.apps.googleusercontent.com';
 
 const TOKEN_KEY = 'inviteo-google-access-token';
 const TOKEN_EXP_KEY = 'inviteo-google-access-token-exp';
+const GRANTED_KEY = 'inviteo-google-scopes-granted';
 const GOOGLE_EMAIL_KEY = 'inviteo-google-email';
-/** Access tokens typically last ~1h; refresh a bit early. */
+const GSI_SRC = 'https://accounts.google.com/gsi/client';
+const FEATURE_SCOPES = `${DRIVE_SCOPE} ${CALENDAR_EVENTS_SCOPE}`;
 const TOKEN_TTL_MS = 50 * 60 * 1000;
+
+const SILENT_RETRY = new Set([
+  'interaction_required',
+  'consent_required',
+  'login_required',
+  'immediate_failed',
+]);
+
+type TokenResponse = {
+  access_token?: string;
+  expires_in?: number;
+  error?: string;
+};
+
+type TokenClient = {
+  requestAccessToken: (override?: { prompt?: string }) => void;
+};
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        oauth2?: {
+          initTokenClient: (config: {
+            client_id: string;
+            scope: string;
+            include_granted_scopes?: boolean;
+            callback: (response: TokenResponse) => void;
+            error_callback?: (error: { type?: string; message?: string }) => void;
+          }) => TokenClient;
+        };
+      };
+    };
+  }
+}
 
 export function saveGoogleLoginHint(email: string | null | undefined) {
   if (!email || typeof window === 'undefined') return;
@@ -46,7 +86,6 @@ export function buildInviteoGoogleProvider(loginHint?: string | null): GoogleAut
   provider.addScope(CALENDAR_EVENTS_SCOPE);
   provider.addScope('email');
   provider.addScope('profile');
-  // Never force consent/select_account on every call — that re-triggers the unverified-app wall.
   const hint = (loginHint || readGoogleLoginHint() || '').trim();
   provider.setCustomParameters({
     include_granted_scopes: 'true',
@@ -59,30 +98,44 @@ export function accessTokenFromCredential(result: UserCredential): string | null
   return GoogleAuthProvider.credentialFromResult(result)?.accessToken || null;
 }
 
-export function cacheGoogleAccessToken(token: string | null | undefined, email?: string | null) {
-  if (!token || typeof window === 'undefined') return;
-  const exp = String(Date.now() + TOKEN_TTL_MS);
-  try {
-    sessionStorage.setItem(TOKEN_KEY, token);
-    sessionStorage.setItem(TOKEN_EXP_KEY, exp);
-  } catch {
-    // private mode / quota
+function stores(): Storage[] {
+  if (typeof window === 'undefined') return [];
+  const found: Storage[] = [];
+  for (const kind of ['localStorage', 'sessionStorage'] as const) {
+    try {
+      found.push(window[kind]);
+    } catch {
+      // private mode
+    }
   }
-  try {
-    localStorage.setItem(TOKEN_KEY, token);
-    localStorage.setItem(TOKEN_EXP_KEY, exp);
-  } catch {
-    // ignore
+  return found;
+}
+
+export function cacheGoogleAccessToken(
+  token: string | null | undefined,
+  emailOrTtl?: string | null | number,
+) {
+  if (!token || typeof window === 'undefined') return;
+  const ttl = typeof emailOrTtl === 'number' ? emailOrTtl : TOKEN_TTL_MS;
+  const email = typeof emailOrTtl === 'string' ? emailOrTtl : null;
+  const exp = String(Date.now() + Math.max(60_000, ttl - 60_000));
+  for (const store of stores()) {
+    try {
+      store.setItem(TOKEN_KEY, token);
+      store.setItem(TOKEN_EXP_KEY, exp);
+      store.setItem(GRANTED_KEY, '1');
+    } catch {
+      // quota
+    }
   }
   if (email) saveGoogleLoginHint(email);
 }
 
 export function readCachedGoogleAccessToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  for (const storage of [sessionStorage, localStorage]) {
+  for (const store of stores()) {
     try {
-      const token = storage.getItem(TOKEN_KEY);
-      const exp = Number(storage.getItem(TOKEN_EXP_KEY) || 0);
+      const token = store.getItem(TOKEN_KEY);
+      const exp = Number(store.getItem(TOKEN_EXP_KEY) || 0);
       if (token && exp && Date.now() <= exp) return token;
     } catch {
       // ignore
@@ -95,37 +148,135 @@ export function hasCachedGoogleAccessToken(): boolean {
   return Boolean(readCachedGoogleAccessToken());
 }
 
+export function hasRememberedGoogleConnection(): boolean {
+  if (hasCachedGoogleAccessToken()) return true;
+  try {
+    return window.localStorage.getItem(GRANTED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function clearCachedGoogleAccessToken() {
-  if (typeof window === 'undefined') return;
-  for (const storage of [sessionStorage, localStorage]) {
+  for (const store of stores()) {
     try {
-      storage.removeItem(TOKEN_KEY);
-      storage.removeItem(TOKEN_EXP_KEY);
+      store.removeItem(TOKEN_KEY);
+      store.removeItem(TOKEN_EXP_KEY);
     } catch {
       // ignore
     }
   }
 }
 
-/**
- * Returns a Google OAuth access token with Drive + Calendar scopes.
- * Uses cache first; only opens a popup when needed (and without forced consent).
- */
-export async function getGoogleAccessToken(user?: User | null): Promise<string> {
+export function clearGoogleConnection() {
+  clearCachedGoogleAccessToken();
+  for (const store of stores()) {
+    try {
+      store.removeItem(GRANTED_KEY);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export function googleErrorCode(err: unknown): string {
+  if (!err || typeof err !== 'object') return '';
+  const record = err as { code?: string; type?: string; message?: string; error?: string };
+  return String(record.code || record.type || record.error || record.message || '');
+}
+
+export function canRetryGoogleConsent(err: unknown): boolean {
+  return SILENT_RETRY.has(googleErrorCode(err));
+}
+
+export async function acquireGoogleAccessToken(
+  request: (prompt: '' | 'consent') => Promise<{ token: string; expiresInMs: number }>,
+): Promise<string> {
   const cached = readCachedGoogleAccessToken();
   if (cached) return cached;
+  try {
+    const silent = await request('');
+    cacheGoogleAccessToken(silent.token, silent.expiresInMs);
+    return silent.token;
+  } catch (err) {
+    if (!canRetryGoogleConsent(err)) throw err;
+  }
+  const consented = await request('consent');
+  cacheGoogleAccessToken(consented.token, consented.expiresInMs);
+  return consented.token;
+}
 
+function loadGoogleIdentity(): Promise<void> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('Google sign-in is only available in the browser.'));
+  }
+  if (window.google?.accounts?.oauth2) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const finish = () => {
+      if (window.google?.accounts?.oauth2) resolve();
+      else reject(new Error('Google sign-in could not load.'));
+    };
+    const existing = document.querySelector<HTMLScriptElement>(`script[src="${GSI_SRC}"]`);
+    if (existing) {
+      if (window.google?.accounts?.oauth2) {
+        resolve();
+        return;
+      }
+      existing.addEventListener('load', finish, { once: true });
+      existing.addEventListener('error', () => reject(new Error('Google sign-in could not load.')), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = GSI_SRC;
+    script.async = true;
+    script.onload = finish;
+    script.onerror = () => reject(new Error('Google sign-in could not load.'));
+    document.head.appendChild(script);
+  });
+}
+
+function requestIdentityToken(prompt: '' | 'consent'): Promise<{ token: string; expiresInMs: number }> {
+  return new Promise((resolve, reject) => {
+    const oauth = window.google?.accounts?.oauth2;
+    if (!oauth) {
+      reject(new Error('Google sign-in could not load.'));
+      return;
+    }
+    const client = oauth.initTokenClient({
+      client_id: GOOGLE_OAUTH_CLIENT_ID,
+      scope: FEATURE_SCOPES,
+      include_granted_scopes: true,
+      callback: (response) => {
+        if (response.error || !response.access_token) {
+          reject(Object.assign(new Error(response.error || 'Google did not return an access token.'), {
+            code: response.error || 'missing_token',
+          }));
+          return;
+        }
+        resolve({
+          token: response.access_token,
+          expiresInMs: Math.max(60, Number(response.expires_in || 3600)) * 1000,
+        });
+      },
+      error_callback: (error) => {
+        reject(Object.assign(new Error(error.message || error.type || 'Google sign-in was interrupted.'), {
+          code: error.type || 'google_error',
+        }));
+      },
+    });
+    client.requestAccessToken({ prompt });
+  });
+}
+
+async function tokenFromFirebasePopup(user?: User | null): Promise<string> {
   const hint = user?.email || readGoogleLoginHint();
   if (hint) saveGoogleLoginHint(hint);
   const provider = buildInviteoGoogleProvider(hint);
-
-  // Popup only — never redirect here. Redirect with Drive/Calendar scopes
-  // breaks login signup (sensitive-scope unverified wall + stolen redirect result).
   let result: UserCredential;
   try {
     result = await signInWithPopup(auth, provider);
-  } catch (err: any) {
-    const code = err?.code || '';
+  } catch (err: unknown) {
+    const code = googleErrorCode(err);
     if (code === 'auth/popup-blocked') {
       throw new Error('Allow popups for inviteo, then try again.');
     }
@@ -134,13 +285,32 @@ export async function getGoogleAccessToken(user?: User | null): Promise<string> 
     }
     throw err;
   }
-
   const token = accessTokenFromCredential(result);
   if (!token) {
-    throw new Error('Google did not return an access token. Try signing in with Google once more.');
+    throw new Error('Google did not return an access token. Try again in a moment.');
   }
   cacheGoogleAccessToken(token, result.user?.email || hint);
   return token;
+}
+
+export async function getGoogleAccessToken(user?: User | null): Promise<string> {
+  const cached = readCachedGoogleAccessToken();
+  if (cached) return cached;
+  try {
+    await loadGoogleIdentity();
+    return await acquireGoogleAccessToken(requestIdentityToken);
+  } catch (err) {
+    const code = googleErrorCode(err);
+    if (
+      canRetryGoogleConsent(err) ||
+      code === 'popup_closed' ||
+      code === 'popup_closed_by_user' ||
+      code === 'access_denied'
+    ) {
+      throw new Error('The Google window closed before inviteo could finish. Open it again and finish signing in.');
+    }
+    return tokenFromFirebasePopup(user);
+  }
 }
 
 export async function signInWithGooglePopupOrRedirect(): Promise<{
@@ -150,10 +320,10 @@ export async function signInWithGooglePopupOrRedirect(): Promise<{
   const provider = buildInviteoGoogleProvider();
   try {
     const result = await signInWithPopup(auth, provider);
-    cacheGoogleAccessToken(accessTokenFromCredential(result));
+    cacheGoogleAccessToken(accessTokenFromCredential(result), result.user?.email);
     return { result, redirected: false };
-  } catch (err: any) {
-    const code = err?.code || '';
+  } catch (err: unknown) {
+    const code = googleErrorCode(err);
     if (code === 'auth/popup-blocked') {
       throw new Error('Allow popups for inviteo, then try again.');
     }
@@ -167,7 +337,7 @@ export async function signInWithGooglePopupOrRedirect(): Promise<{
 export async function consumeGoogleRedirectResult(): Promise<UserCredential | null> {
   try {
     const result = await getRedirectResult(auth);
-    if (result) cacheGoogleAccessToken(accessTokenFromCredential(result));
+    if (result) cacheGoogleAccessToken(accessTokenFromCredential(result), result.user?.email);
     return result;
   } catch {
     return null;
