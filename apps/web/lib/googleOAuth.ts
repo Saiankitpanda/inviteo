@@ -24,6 +24,7 @@ const TOKEN_EXP_KEY = 'inviteo-google-access-token-exp';
 const GRANTED_KEY = 'inviteo-google-scopes-granted';
 const GOOGLE_EMAIL_KEY = 'inviteo-google-email';
 const GSI_SRC = 'https://accounts.google.com/gsi/client';
+const LOGIN_SCOPES = 'openid email profile';
 const FEATURE_SCOPES = `${DRIVE_SCOPE} ${CALENDAR_EVENTS_SCOPE}`;
 const TOKEN_TTL_MS = 50 * 60 * 1000;
 
@@ -204,6 +205,71 @@ export async function acquireGoogleAccessToken(
   const consented = await request('consent');
   cacheGoogleAccessToken(consented.token, consented.expiresInMs);
   return consented.token;
+}
+
+export function preloadGoogleIdentity(): void {
+  if (typeof window === 'undefined' || window.google?.accounts?.oauth2) return;
+  if (document.querySelector(`script[src="${GSI_SRC}"]`)) return;
+  const script = document.createElement('script');
+  script.src = GSI_SRC;
+  script.async = true;
+  document.head.appendChild(script);
+}
+
+/**
+ * Opens Google on this site (continue to inviteo.me) and returns an access
+ * token. Must run in the same turn as the click, so the script is preloaded.
+ * The token is only for Firebase sign-in. It is not a Drive or Calendar token.
+ */
+export function requestGoogleLoginAccessToken(): Promise<string> {
+  const oauth = typeof window !== 'undefined' ? window.google?.accounts?.oauth2 : undefined;
+  if (!oauth) {
+    preloadGoogleIdentity();
+    return Promise.reject(
+      Object.assign(new Error('Google is still loading. Tap Continue with Google again.'), {
+        code: 'google_loading',
+      }),
+    );
+  }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (run: () => void) => {
+      if (settled) return;
+      settled = true;
+      run();
+    };
+    const client = oauth.initTokenClient({
+      client_id: GOOGLE_OAUTH_CLIENT_ID,
+      scope: LOGIN_SCOPES,
+      callback: (response) => {
+        finish(() => {
+          if (response.error || !response.access_token) {
+            reject(
+              Object.assign(new Error(response.error || 'Google did not return an access token.'), {
+                code: response.error || 'missing_token',
+              }),
+            );
+            return;
+          }
+          resolve(response.access_token);
+        });
+      },
+      error_callback: (error) => {
+        finish(() => {
+          reject(
+            Object.assign(new Error(error.message || error.type || 'Google sign-in was interrupted.'), {
+              code: error.type || 'google_error',
+            }),
+          );
+        });
+      },
+    });
+    try {
+      client.requestAccessToken({ prompt: 'select_account' });
+    } catch (err) {
+      finish(() => reject(err));
+    }
+  });
 }
 
 function loadGoogleIdentity(): Promise<void> {

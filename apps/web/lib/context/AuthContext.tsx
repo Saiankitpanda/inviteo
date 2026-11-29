@@ -7,6 +7,7 @@ import {
   signOut as fbSignOut,
   signInWithPopup,
   signInWithRedirect,
+  signInWithCredential,
   getRedirectResult,
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
@@ -17,9 +18,12 @@ import { auth } from '@/lib/firebase/client';
 import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import {
   clearGoogleConnection,
+  preloadGoogleIdentity,
   readGoogleLoginHint,
+  requestGoogleLoginAccessToken,
   saveGoogleLoginHint,
 } from '@/lib/googleOAuth';
+import { browserShouldUseGoogleIdentityPopup } from '@/lib/googleSignInMode';
 import { UserProfile } from '@inviteo/domain';
 
 interface AuthContextType {
@@ -101,6 +105,12 @@ function mapGoogleAuthError(err: { code?: string; message?: string } | null | un
   if (code === 'auth/network-request-failed') {
     return 'Network error during Google sign-in. Check your connection and try again.';
   }
+  if (code === 'google_loading') {
+    return 'Google is still loading. Tap Continue with Google again.';
+  }
+  if (code === 'popup_blocked' || code === 'popup_failed_to_open' || code === 'auth/popup-blocked') {
+    return 'Allow popups for www.inviteo.me, then tap Continue with Google again.';
+  }
   return message || 'Google sign-in failed. Please try again.';
 }
 
@@ -153,6 +163,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return false;
     }
   };
+
+  useEffect(() => {
+    preloadGoogleIdentity();
+  }, []);
 
   // Complete Google redirect return (same-origin authDomain + /__/auth proxy).
   useEffect(() => {
@@ -273,14 +287,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       sessionStorage.setItem(GOOGLE_RETURN_TO_KEY, returnTo);
     }
 
-    // On Vercel, full-page redirect via firebaseapp.com often loses the session
-    // (third-party storage). Popup keeps auth on this origin when COOP allows it.
-    // Fall back to redirect when popup is blocked, on iOS/in-app, or when the
-    // caller requests redirect (e.g. auto-start after a navigation loses gesture).
+    // Safari, Firefox, and iPhone lose the session when Google returns through
+    // inviteo-2411.firebaseapp.com. Open Google on www.inviteo.me instead.
+    // Chrome keeps the Firebase popup. In-app browsers still use redirect.
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+    if (browserShouldUseGoogleIdentityPopup(ua)) {
+      setGoogleRedirectPending(true);
+      try {
+        const accessToken = await requestGoogleLoginAccessToken();
+        const cred = await signInWithCredential(
+          auth,
+          GoogleAuthProvider.credential(null, accessToken),
+        );
+        if (cred?.user) saveGoogleLoginHint(cred.user.email);
+        setGoogleAuthError(null);
+        setGoogleRedirectPending(false);
+        return;
+      } catch (err: any) {
+        setGoogleRedirectPending(false);
+        const code = err?.code || '';
+        if (
+          code === 'popup_closed' ||
+          code === 'popup_closed_by_user' ||
+          code === 'access_denied' ||
+          code === 'auth/popup-closed-by-user' ||
+          code === 'auth/cancelled-popup-request'
+        ) {
+          return;
+        }
+        const mapped = mapGoogleAuthError(err);
+        if (mapped) setGoogleAuthError(mapped);
+        throw err;
+      }
+    }
+
     const preferRedirect =
       Boolean(opts?.forceRedirect) ||
-      /iPhone|iPad|iPod/i.test(ua) ||
       /FBAN|FBAV|Instagram|Line\//i.test(ua) ||
       /Android.+wv\)/i.test(ua);
 

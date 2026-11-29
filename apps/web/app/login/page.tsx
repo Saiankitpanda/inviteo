@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Sparkles, Phone, ShieldCheck, UserCheck, Mail } from 'lucide-react';
 import { isDeveloperEnvironment } from '@/lib/developerAccess';
+import { browserShouldUseGoogleIdentityPopup } from '@/lib/googleSignInMode';
 
 function LoginInner() {
   const {
@@ -110,6 +111,7 @@ function LoginInner() {
 
   // Home "Sign In" (?google=1) starts Google automatically via redirect
   // (popup would be blocked after a navigation loses the user gesture).
+  // Safari and Firefox need the tap itself, so the Google window stays on inviteo.me.
   useEffect(() => {
     if (!isDeveloperEnvironment() || authLoading || user) return;
     void signInAsDemoUser(true);
@@ -118,6 +120,7 @@ function LoginInner() {
   useEffect(() => {
     if (isDeveloperEnvironment()) return;
     if (!googleEntry || googleAutoStarted || authLoading || user || googleRedirectPending) return;
+    if (browserShouldUseGoogleIdentityPopup(navigator.userAgent)) return;
     setGoogleAutoStarted(true);
     void handleGoogle({ forceRedirect: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
