@@ -192,9 +192,10 @@ export function InviteCardRenderer({
   return (
     <div className={`${styles.card3dWrap} ${data.compact ? styles.compact3d : ''}`}>
       <div
-        className={`relative rounded-3xl border-0 ${styles.card3dInner}`}
+        className={`relative rounded-3xl border overflow-hidden ${styles.card3dInner}`}
         style={{
           backgroundColor: theme.colors.canvas,
+          borderColor: theme.colors.border,
           color: theme.colors.text,
           fontFamily: '"Nunito", system-ui, sans-serif',
           ['--invite-primary' as string]: primary,
