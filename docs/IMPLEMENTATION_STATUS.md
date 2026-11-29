@@ -4,6 +4,20 @@
 
 ---
 
+## Phase 9 — Premium 3D invitation experience redesign — 2026-11-29
+- **What**: Redesigned the *experience around* the existing 3D invitation on `/i/[token]` — the card itself is untouched (same shared `InviteCardRenderer`, same Uiverse components, same theme engine).
+- **Journey**: open link → original 3D card centred on a minimal hero (Inviteo logo + share only) → tap/click → the *same* card expands in place via a FLIP transition (380ms, `lib/flip.ts`) → naturally scrollable event page → RSVP → confirmation. No modal, no route change, no duplicate card.
+- **Reused components**: `InviteCardRenderer` (unchanged renderer; only hover-timing refined: 180ms in / 450ms gentle return), `DirectionalRsvp` (GreyD097 Uiverse switch, preserved), `EmojiWallpaper`, `EventRoomPanel`, `Input`. Host controls (Manage) appear contextually only.
+- **Removed from the public guest page**: duplicate "Premium Hero Card" (second invitation render), Preview-Invite-Look modal, text-size controls, marketing nav — the global `Navbar`/`Footer` are now suppressed on `/i/*` via `AppChrome` (GlassDock already self-hid). Sample/creator flows untouched.
+- **New**: theme-derived page surroundings (canvas/surface/text/accent tokens from the event's theme config), Sections A–F (info, location, host, about, guests, actions), persistent mobile RSVP bar (`InviteRsvpBar`, safe-area aware, never preselects Going), invitation-shaped loading skeleton (`InvitationSkeleton`), themed lock/error/sign-in states with retry, toast + screen-reader status announcements, keyboard-accessible expansion (Enter/Space, `aria-expanded`), `prefers-reduced-motion` respected everywhere.
+- **Preserved**: existing invitation IDs/URLs, RSVP API + optimistic counts, auth gate (documented conflict — see below), password lock, reveal-address rules, playlist suggestion, photo album upload, comments, event room, QR entry pass, confetti.
+- **Documented conflicts** (kept existing behaviour per spec §27): (1) guests must Firebase-sign-in before previewing — an existing product decision so accounts appear in the Firebase console; the prompt's "no auth to view" would require a product decision reversal. (2) The API strips `hostEmail` server-side, so the public Contact-host action renders only if the backend ever exposes it.
+- **Tests**: new `tests/inviteExperience.test.tsx` (FLIP math, skeleton, RSVP bar states) — 9 tests; full suite 49/49 passing. `tsc --noEmit` 0 errors; `npm run lint` clean (pre-existing warnings only); `npm run build` clean (33 routes incl. `/i/[token]` 31.4 kB).
+- **Screenshots**: dev-only `scripts/invite-screenshots.mjs` (mobile 390 + desktop 1440: collapsed → expanded → RSVP → collapse, plus `/sample` regression). Run with `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true` and a `.inviteo-local` preview record; no production data or RSVP writes are involved.
+- **Not deployed** — owner review requested before production.
+
+---
+
 ## Phase Overview
 
 | Phase | Name | Status | Summary |
