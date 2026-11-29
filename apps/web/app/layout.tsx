@@ -71,6 +71,12 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@600;700&family=Space+Grotesk:wght@500;700&family=Fraunces:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;700&family=Caveat:wght@600;700&family=Pacifico&family=Fredoka:wght@600;700&family=Permanent+Marker&family=Abril+Fatface&family=Lilita+One&family=Bungee&family=Gochi+Hand&family=Nunito:wght@400;600;700;800&display=swap"
         />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="google-adsense-account" content="ca-pub-6051554277615278" />
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6051554277615278"
+          crossOrigin="anonymous"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
