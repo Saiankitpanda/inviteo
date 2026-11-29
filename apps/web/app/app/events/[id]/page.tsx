@@ -44,6 +44,8 @@ import {
 import Link from 'next/link';
 import type { PhotoDoc } from '@/app/api/events/[eventId]/photos/route';
 import { ACTIVITY_SUGGESTIONS, EMOJI_SET } from '@/lib/emoji';
+import { EventPreview3D } from '@/components/events/EventPreview3D';
+import { getThemeById } from '@/lib/themes';
 
 export default function ManageEventPage() {
   const { id } = useParams<{ id: string }>();
@@ -910,89 +912,129 @@ export default function ManageEventPage() {
       .some((value) => String(value || '').toLowerCase().includes(query));
   });
 
+  const ev = event as any;
+  const theme = getThemeById(ev.themeConfig?.themeId || event.templateId);
+  const previewAccent = ev.themeConfig?.accentColor || ev.accentColor || theme.colors.primary;
+  const previewMeta = [
+    new Date(event.startAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+    event.location?.isOnline ? 'Online Event' : event.location?.name,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <div className="max-w-7xl mx-auto py-4 space-y-6">
-      {/* Top Bar Header */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-6 glass rounded-2xl">
-        <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl overflow-hidden shrink-0 border border-border">
-            <img src={event.coverPath} alt="Cover" className="w-full h-full object-cover" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-serif font-bold text-foreground">{event.title}</h1>
-              <Badge
-                variant={
-                  event.status === 'published' ? 'going' : event.status === 'cancelled' ? 'declined' : 'pending'
-                }
-              >
-                {event.status === 'published'
-                  ? '✨ Live Celebration'
-                  : event.status === 'archived'
-                  ? 'Archived'
-                  : event.status === 'cancelled'
-                  ? 'Cancelled'
-                  : `✏️ ${dict.dashboard.draftBadge}`}
-              </Badge>
-              {savedMsg && (
-                <span role="status" className="text-xs font-semibold" style={{ color: 'var(--success)' }}>
-                  ✓ Changes saved
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-muted mt-1 flex items-center gap-2">
-              <Calendar className="w-3.5 h-3.5" />
-              {new Date(event.startAt).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })}
-              <span>•</span>
-              {event.location?.isOnline ? <Video className="w-3.5 h-3.5" /> : <MapPin className="w-3.5 h-3.5" />}
-              {event.location?.isOnline ? 'Online Event' : event.location.name}
-            </p>
-          </div>
+      {/* Host Preview & Console Header */}
+      <div className="flex flex-col md:flex-row items-center md:items-start gap-6 p-6 glass rounded-3xl">
+        <div className="w-full max-w-[260px] shrink-0">
+          <EventPreview3D
+            title={event.title}
+            startAt={event.startAt}
+            href={`/i/${event.invitationToken}`}
+            actionLabel="View Live Invite"
+            accentColor={previewAccent}
+            metaText={previewMeta}
+            coverImage={event.coverPath || undefined}
+            emojis={ev.emojiDecorations}
+          />
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button variant="secondary" size="sm" onClick={openEdit}>
-            <Eye className="w-4 h-4" />
-            Edit Event
-          </Button>
+        <div className="flex-1 min-w-0 w-full space-y-4">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Badge
+              variant={
+                event.status === 'published' ? 'going' : event.status === 'cancelled' ? 'declined' : 'pending'
+              }
+            >
+              {event.status === 'published'
+                ? '✨ Live Celebration'
+                : event.status === 'archived'
+                ? 'Archived'
+                : event.status === 'cancelled'
+                ? 'Cancelled'
+                : `✏️ ${dict.dashboard.draftBadge}`}
+            </Badge>
+            {savedMsg && (
+              <span role="status" className="text-xs font-semibold" style={{ color: 'var(--success)' }}>
+                ✓ Changes saved
+              </span>
+            )}
+          </div>
 
-          {event.status === 'archived' ? (
-            <Button variant="outline" size="sm" onClick={() => handleArchive('unarchive')}>
-              <EyeOff className="w-4 h-4" />
-              Unarchive
-            </Button>
-          ) : (
-            <Button variant="outline" size="sm" onClick={() => handleArchive('archive')}>
-              <EyeOff className="w-4 h-4" />
-              Archive
-            </Button>
-          )}
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-foreground leading-tight">
+              {event.title}
+            </h1>
+            <div className="mt-2.5 flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:gap-4 text-sm text-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 shrink-0" />
+                {new Date(event.startAt).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                {event.location?.isOnline ? <Video className="w-4 h-4 shrink-0" /> : <MapPin className="w-4 h-4 shrink-0" />}
+                {event.location?.isOnline ? 'Online Event' : event.location.name}
+              </span>
+            </div>
+          </div>
 
-          {event.status !== 'cancelled' && (
-            <Button variant="outline" size="sm" onClick={handleCancelEvent}>
-              Cancel event
+          <div className="pt-1 flex flex-wrap items-center gap-2.5">
+            <Link href={`/i/${event.invitationToken}`} target="_blank">
+              <Button variant="primary" size="sm">
+                <ExternalLink className="w-4 h-4" />
+                View Live Invite
+              </Button>
+            </Link>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const url = `${window.location.origin}/i/${event.invitationToken}`;
+                navigator.clipboard.writeText(url);
+                alert('Public invitation link copied to clipboard!');
+              }}
+            >
+              <Copy className="w-4 h-4" />
+              Copy Link
             </Button>
-          )}
-
-          <Link href={`/i/${event.invitationToken}`} target="_blank">
-            <Button variant="secondary" size="sm">
-              <ExternalLink className="w-4 h-4" />
-              View Live Invite
+            <Button variant="outline" size="sm" onClick={openEdit}>
+              <Pencil className="w-4 h-4" />
+              Edit Event
             </Button>
-          </Link>
+          </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const url = `${window.location.origin}/i/${event.invitationToken}`;
-              navigator.clipboard.writeText(url);
-              alert('Public invitation link copied to clipboard!');
-            }}
-          >
-            <Copy className="w-4 h-4" />
-            Copy Link
-          </Button>
+          <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-muted">
+            {event.status === 'archived' ? (
+              <button
+                type="button"
+                onClick={() => handleArchive('unarchive')}
+                className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
+              >
+                <EyeOff className="w-3.5 h-3.5" />
+                Unarchive
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleArchive('archive')}
+                className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
+              >
+                <EyeOff className="w-3.5 h-3.5" />
+                Archive event
+              </button>
+            )}
+            {event.status !== 'cancelled' && (
+              <>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={handleCancelEvent}
+                  className="inline-flex items-center gap-1 text-[#FF3D9A] hover:underline"
+                >
+                  Cancel event
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
