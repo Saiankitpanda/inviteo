@@ -47,6 +47,7 @@ import { EMOJI_SET } from '@/lib/emoji';
 import { launchConfetti } from '@/lib/confetti';
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
+import { suggestColorFromText } from '@/lib/autoColor';
 import { EventRoomPanel } from '@/components/EventRoomPanel';
 import { DirectionalRsvp, RsvpChoice } from '@/components/rsvp/DirectionalRsvp';
 import { InvitationSkeleton } from '@/components/invite/InvitationSkeleton';
@@ -598,9 +599,13 @@ export default function PublicInvitationPage() {
   /* Theme-derived tokens (computed early so gate/state pages are themed) */
   /* ------------------------------------------------------------------ */
 
-  const earlyTheme = getThemeById(invitation?.themeConfig?.themeId || invitation?.templateId);
+  const rawThemeId = invitation?.themeConfig?.themeId || invitation?.templateId;
+  const earlyTheme = getThemeById(rawThemeId);
+  const isGenericInviteTheme = !rawThemeId || rawThemeId === 'gathering' || rawThemeId === 'plain';
   const accent = invitation
-    ? invitation.themeConfig?.accentColor || invitation.accentColor || earlyTheme.colors.primary
+    ? invitation.themeConfig?.accentColor ||
+      invitation.accentColor ||
+      (isGenericInviteTheme ? suggestColorFromText(invitation.title, invitation.description) : earlyTheme.colors.primary)
     : earlyTheme.colors.primary;
   const isDark = Boolean(earlyTheme.isDark);
   const softBorder = isDark ? 'rgba(245,242,234,0.16)' : 'rgba(21,21,21,0.14)';
@@ -946,7 +951,7 @@ export default function PublicInvitationPage() {
                         <span className={styles.infoLabel}>{dict.invite.startsAt}</span>
                         <span className={styles.infoValue}>
                           {formatEventDate(invitation.startAt, invitation.timeZone)}
-                        </span>
+                        </span>{' · '}
                         <span className={styles.infoSub}>
                           {formatEventTime(invitation.startAt, invitation.timeZone)}
                           {invitation.timeZone ? ` · ${invitation.timeZone}` : ''}

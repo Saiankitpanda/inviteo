@@ -10,6 +10,7 @@ import {
 } from '@/lib/themes';
 import { STICKERS } from '@/lib/emoji';
 import { EmojiWallpaper } from '@/components/EmojiWallpaper';
+import { suggestColorFromText } from '@/lib/autoColor';
 import styles from './InviteCardRenderer.module.css';
 
 export interface InvitePreviewData {
@@ -161,10 +162,27 @@ export function InviteCardRenderer({
   const theme = getThemeById(requestedTheme);
   const font = getFontById(data.fontId || theme.defaultFont);
   const effect = data.effectId || theme.defaultEffect;
-  const primary = data.accentColor || theme.colors.primary;
-  const coverSrc = data.coverPath || theme.coverPath;
+  const isGenericTheme = !requestedTheme || requestedTheme === 'gathering' || requestedTheme === 'plain';
+  const autoColor = suggestColorFromText(data.title, data.description);
+  const primary = data.accentColor || (isGenericTheme ? autoColor : theme.colors.primary);
+
+  const rawCoverSrc = data.coverPath || theme.coverPath;
+  const [coverFailed, setCoverFailed] = React.useState(false);
+  React.useEffect(() => {
+    setCoverFailed(false);
+  }, [rawCoverSrc]);
+  const coverSrc = rawCoverSrc && !coverFailed ? rawCoverSrc : undefined;
+
   const solidCover = data.backgroundMode === 'solid' && !coverSrc;
   const sticker = STICKERS.find((s) => s.id === data.stickerId);
+
+  const parsedStart = data.startAt ? new Date(data.startAt) : null;
+  const badgeMonth =
+    parsedStart && !isNaN(parsedStart.getTime())
+      ? parsedStart.toLocaleString(undefined, { month: 'short' }).toUpperCase()
+      : null;
+  const badgeDay =
+    parsedStart && !isNaN(parsedStart.getTime()) ? String(parsedStart.getDate()) : null;
 
   const radiusClass =
     theme.buttonStyle === 'pill'
@@ -202,12 +220,13 @@ export function InviteCardRenderer({
           ['--invite-on-primary' as string]: theme.colors.onPrimary,
         }}
       >
-      {/* Cover Hero — floated 12px above the card body */}
+      {/* Cover Hero */}
       <div className={`relative w-full overflow-hidden ${styles.coverLift} ${styles.coverFrame} ${data.compact ? 'aspect-[16/10]' : 'aspect-[4/3]'}`}>
         {coverSrc ? (
           <img
             src={coverSrc}
             alt={data.title || 'Event cover'}
+            onError={() => setCoverFailed(true)}
             className={`w-full h-full object-cover ${styles.coverFill}`}
           />
         ) : (
@@ -216,9 +235,22 @@ export function InviteCardRenderer({
             style={{
               background: solidCover
                 ? primary
-                : `linear-gradient(160deg, ${primary} 0%, ${theme.colors.canvas} 70%)`,
+                : `linear-gradient(155deg, ${primary} 0%, color-mix(in srgb, ${primary} 45%, ${theme.colors.canvas}) 52%, ${theme.colors.canvas} 100%)`,
             }}
           />
+        )}
+        {!coverSrc && badgeMonth && badgeDay && !data.isPasswordProtected && (
+          <div
+            className="absolute top-3.5 left-3.5 z-[4] flex flex-col items-center justify-center rounded-2xl bg-white/95 px-3 py-1.5 shadow-md border border-black/10"
+            aria-hidden="true"
+          >
+            <span className="text-[10px] font-extrabold tracking-wider uppercase leading-none" style={{ color: primary }}>
+              {badgeMonth}
+            </span>
+            <span className="text-lg font-black leading-tight text-[#151515]">
+              {badgeDay}
+            </span>
+          </div>
         )}
         {data.emojiDecorations && data.emojiDecorations.length > 0 && (
           <EmojiWallpaper emojis={data.emojiDecorations} variant="cover" />

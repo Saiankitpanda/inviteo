@@ -53,6 +53,7 @@ import {
 } from '@/lib/themes';
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
+import { suggestColorFromText } from '@/lib/autoColor';
 import { ImageCropperModal } from '@/components/ImageCropperModal';
 import {
   CreateFormValues,
@@ -1069,7 +1070,13 @@ export default function NewEventPage() {
   );
 
   const previewTheme = getThemeById(previewThemeId);
-  const previewAccent = styleMode === 'custom' ? hexColour(accentColor) : previewTheme.colors.primary;
+  const autoMoodColor = suggestColorFromText(title, description);
+  const previewAccent =
+    styleMode === 'custom' && accentColor
+      ? hexColour(accentColor)
+      : styleMode === 'predefined' && themeId
+        ? previewTheme.colors.primary
+        : autoMoodColor;
   const previewLocation = isOnline ? (onlineUrl ? 'Google Meet' : 'Online event') : (locationName || address || 'Location TBD');
 
   const livePreview = (
@@ -1532,7 +1539,7 @@ export default function NewEventPage() {
                 themeId: previewThemeId,
                 fontId: previewFont,
                 effectId: previewEffect,
-                accentColor: styleMode === 'custom' ? hexColour(accentColor) : undefined,
+                accentColor: previewAccent,
                 backgroundMode: styleMode === 'custom' ? coverMode : 'gradient',
                 coverPath: styleMode === 'custom' ? customCoverUrl || undefined : undefined,
                 startAt,
