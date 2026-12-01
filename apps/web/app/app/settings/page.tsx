@@ -45,7 +45,9 @@ export default function SettingsPage() {
                 key={emoji}
                 type="button"
                 onClick={() => updateProfileData({ avatarEmoji: emoji } as any)}
-                className={`text-xl w-9 h-9 rounded-lg flex items-center justify-center transition-all ${
+                aria-label={`Choose ${emoji} as your avatar`}
+                aria-pressed={(profile as any)?.avatarEmoji === emoji}
+                className={`text-xl w-11 h-11 rounded-lg flex items-center justify-center transition-all ${
                   (profile as any)?.avatarEmoji === emoji
                     ? 'bg-primary/20 ring-2 ring-primary/40 scale-110'
                     : 'bg-black/5 dark:bg-white/5 hover:bg-black/10'

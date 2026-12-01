@@ -54,7 +54,7 @@ export const Footer: React.FC = () => {
               <Link
                 key={link.href}
                 href={link.href}
-                className="hover:text-foreground transition-colors whitespace-nowrap"
+                className="hover:text-foreground transition-colors whitespace-nowrap inline-flex items-center min-h-[32px] px-0.5"
               >
                 {link.label}
               </Link>
@@ -67,7 +67,7 @@ export const Footer: React.FC = () => {
               onClick={toggleMode}
               title={`Colour mode: ${modeLabel}`}
               aria-pressed={isAfterHours}
-              className="h-9 px-2.5 rounded-xl border border-border bg-surface flex items-center gap-1.5 text-xs font-medium text-foreground hover:border-foreground transition-colors"
+              className="min-h-[44px] px-2.5 rounded-xl border border-border bg-surface flex items-center gap-1.5 text-xs font-medium text-foreground hover:border-foreground transition-colors"
             >
               <span
                 className="w-3.5 h-3.5 rounded-full shrink-0 border border-ink"
@@ -79,7 +79,7 @@ export const Footer: React.FC = () => {
             <button
               type="button"
               onClick={() => setLocale(locale === 'en' ? 'hi' : 'en')}
-              className="h-9 px-2.5 rounded-xl border border-border bg-surface text-xs font-semibold text-foreground hover:border-foreground transition-colors flex items-center gap-1"
+              className="min-h-[44px] px-2.5 rounded-xl border border-border bg-surface text-xs font-semibold text-foreground hover:border-foreground transition-colors flex items-center gap-1"
               title="Switch Language (English / हिन्दी)"
             >
               <Globe className="w-3.5 h-3.5" />
@@ -89,7 +89,7 @@ export const Footer: React.FC = () => {
             <button
               type="button"
               onClick={() => setAppearance(appearance === 'dark' ? 'light' : 'dark')}
-              className="h-9 px-2.5 rounded-xl border border-border bg-surface text-foreground hover:border-foreground transition-colors flex items-center gap-1"
+              className="min-h-[44px] px-2.5 rounded-xl border border-border bg-surface text-foreground hover:border-foreground transition-colors flex items-center gap-1"
               title="Toggle Light / Dark mode"
             >
               {appearance === 'dark' ? (

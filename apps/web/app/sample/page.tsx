@@ -320,7 +320,7 @@ export default function SampleInvitationPage() {
                 type="button"
                 onClick={() => setDetailsModalOpen(true)}
                 aria-label="Open full event details modal"
-                className="px-2.5 py-1.5 min-h-[36px] rounded-full text-xs font-semibold text-muted hover:text-foreground inline-flex items-center gap-1"
+                className="px-2.5 py-1.5 min-h-[44px] min-w-[44px] rounded-full text-xs font-semibold text-muted hover:text-foreground inline-flex items-center justify-center gap-1"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
               </button>
@@ -340,7 +340,7 @@ export default function SampleInvitationPage() {
                   type="button"
                   onClick={() => toggleSampleEmoji(em)}
                   aria-pressed={active}
-                  className={`w-8 h-8 rounded-full text-base flex items-center justify-center border transition-transform ${
+                  className={`w-10 h-10 rounded-full text-lg flex items-center justify-center border transition-transform ${
                     active
                       ? 'border-primary bg-primary/15 scale-110'
                       : 'border-border/60 bg-canvas hover:scale-105'

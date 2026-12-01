@@ -142,14 +142,14 @@ export const Navbar: React.FC = () => {
 
   return (
     <header className="sticky top-0 z-[80] w-full bg-canvas border-b border-border transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-3 group shrink-0">
+      <div className="max-w-7xl mx-auto px-3 min-[360px]:px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-2.5 min-[360px]:gap-3 group shrink-0">
           <img
             src="/assets/brand/icon.svg"
             alt="inviteo"
             className="w-9 h-9 rounded-xl group-hover:scale-105 transition-transform shrink-0"
           />
-          <div className="flex flex-col leading-none">
+          <div className="hidden min-[360px]:flex flex-col leading-none">
             <span
               className="text-xl font-bold tracking-tight text-foreground"
               style={{ fontFamily: "'Space Grotesk', Inter, sans-serif" }}
@@ -162,7 +162,7 @@ export const Navbar: React.FC = () => {
           </div>
         </Link>
 
-        <div className="flex items-center gap-1.5 sm:gap-3">
+        <div className="flex items-center gap-1 min-[360px]:gap-1.5 sm:gap-3">
           <Link
             href="/pricing"
             aria-label="Pricing"
