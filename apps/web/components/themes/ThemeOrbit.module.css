@@ -24,7 +24,6 @@
   height: var(--card-h);
   transform: translate(-50%, -50%);
   transform-origin: center center;
-  will-change: transform, opacity;
 }
 
 .card:focus-within {

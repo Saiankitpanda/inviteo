@@ -6,6 +6,7 @@ import {
   buildMonthCells,
   formatWhen,
   fromDateTimeValue,
+  isPastDay,
   shiftMonth,
   toDateTimeValue,
   toHour12,
@@ -21,11 +22,13 @@ export function DateTimeField({
   value,
   onChange,
   error,
+  disablePast = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   error?: string;
+  disablePast?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const parsed = fromDateTimeValue(value);
@@ -66,6 +69,7 @@ export function DateTimeField({
   const shown = formatWhen(value);
 
   const commit = (next: NonNullable<typeof draft>) => {
+    if (disablePast && isPastDay(next.year, next.month, next.day)) return;
     setDraft(next);
     onChange(toDateTimeValue(next));
   };
@@ -112,17 +116,27 @@ export function DateTimeField({
               {WEEKDAYS.map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}
             </div>
             <div className={styles.days} role="grid" aria-label="Choose a day">
-              {cells.map((day, index) => (
-                <button
-                  key={index}
-                  type="button"
-                  className={`${styles.day} ${day && draft.day === day && draft.month === view.month && draft.year === view.year ? styles.selected : ''}`}
-                  disabled={!day}
-                  onClick={() => day && commit({ ...draft, year: view.year, month: view.month, day })}
-                >
-                  {day || ''}
-                </button>
-              ))}
+              {cells.map((day, index) => {
+                const past = Boolean(disablePast && day && isPastDay(view.year, view.month, day));
+                const selected = Boolean(
+                  day && draft.day === day && draft.month === view.month && draft.year === view.year && !past,
+                );
+                return (
+                  <button
+                    key={index}
+                    type="button"
+                    className={`${styles.day} ${selected ? styles.selected : ''} ${past ? styles.past : ''}`}
+                    disabled={!day || past}
+                    aria-label={day ? (past ? `${day} has already passed` : `Choose ${day}`) : undefined}
+                    onClick={() => {
+                      if (!day || past) return;
+                      commit({ ...draft, year: view.year, month: view.month, day });
+                    }}
+                  >
+                    {day || ''}
+                  </button>
+                );
+              })}
             </div>
           </div>
           <div className={styles.time}>

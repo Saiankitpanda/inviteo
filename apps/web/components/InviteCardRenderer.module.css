@@ -6,12 +6,10 @@
    edges and rounded-3xl corners align with zero 3D Z-shear or clipping.
    On pointer hover, the entire unified card tilts gently (~8deg) as one object. */
 .card3dInner {
-  transform-style: preserve-3d;
   transform: none;
-  overflow: hidden;
+  overflow: clip;
   transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 250ms cubic-bezier(0.22, 1, 0.36, 1);
   box-shadow: rgba(15, 23, 42, 0.24) 0px 20px 40px -16px;
-  backface-visibility: hidden;
 }
 
 @media (hover: hover) and (pointer: fine) {

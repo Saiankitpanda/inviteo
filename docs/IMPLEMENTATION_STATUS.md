@@ -4,6 +4,15 @@
 
 ---
 
+## Create-flow previews, calendar, collaborators — 2026-12-01
+- **3D surfaces**: Theme Studio cards and `EventPreview3D` paint a flat pastel fill with the pattern only on the top strip. White card outlines, `preserve-3d`, and `backface-visibility: hidden` are gone so Safari and Chrome keep the background. The full invite on the create page is measured without a transform so a parent scale cannot hide it.
+- **Calendar**: Days before today are struck through on `/app/calendar` and in the create-page date picker. A past start date cannot be published.
+- **Collaborators**: Review & publish can add a co-host by a phone number checked with OTP (`checkOnly`, no sign-in token) or by email. Members are saved after the event is created.
+- **Shared invite**: `/i/[token]` opens on “{name} sent you an invite” plus the 3D card. Open reveals the existing full invite and RSVP.
+- **Not pushed** — waiting for owner approval.
+
+---
+
 ## Pricing removed — inviteo is always free — 2026-12-01
 - **Owner decision**: remove all pricing from the website. inviteo is free for hosts and guests — always. No paid plans, no paid-plan roadmap.
 - **Removed**: `/pricing` page (`app/pricing/page.tsx` + `layout.tsx`), the navbar Pricing link (and its `Tag` icon import), the footer Pricing link, the Help Centre related-page link to `/pricing`, and `nav.pricing` from the English/Hindi dictionaries.

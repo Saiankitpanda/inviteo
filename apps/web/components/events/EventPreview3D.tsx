@@ -6,6 +6,7 @@ import React from 'react';
 import Link from 'next/link';
 import { EmojiWallpaper } from '@/components/EmojiWallpaper';
 import { badgeMonth, badgeDay } from '@/lib/dates';
+import { inkOnPastel, toPastel } from '@/lib/pastel';
 import styles from './EventPreview3D.module.css';
 
 interface EventPreview3DProps {
@@ -57,7 +58,9 @@ export function EventPreview3D({
   const [imgFailed, setImgFailed] = React.useState(false);
   const effectiveCover = coverImage && !imgFailed ? coverImage : undefined;
   const isFeature = featureStep !== undefined;
-  const inkText = textColor.replace(/\s/g, '').toLowerCase() === '#151515';
+  const fill = toPastel(accentColor);
+  const ink = inkOnPastel(fill);
+  const inkText = ink.replace(/\s/g, '').toLowerCase() === '#151515';
   const month = badgeTop ?? (isFeature ? 'STEP' : badgeMonth(startAt, timeZone) ?? 'TBA');
   const day = badgeBottom ?? (isFeature ? String(featureStep).padStart(2, '0') : badgeDay(startAt, timeZone) ?? '--');
 
@@ -66,8 +69,8 @@ export function EventPreview3D({
       className={isFeature ? `${styles.previewShell} ${styles.featureShell}` : styles.previewShell}
       style={
         {
-          '--event-card-bg': accentColor,
-          '--event-card-fg': textColor,
+          '--event-card-bg': fill,
+          '--event-card-fg': textColor && textColor.toLowerCase() !== '#ffffff' ? textColor : ink,
           ...(inkText
             ? { '--event-card-badge': '#151515', '--event-card-badge-border': '#151515' }
             : {}),
@@ -78,12 +81,13 @@ export function EventPreview3D({
         className={isFeature ? `${styles.previewCard} ${styles.featureCard}` : styles.previewCard}
         data-has-cover={effectiveCover ? 'true' : undefined}
       >
+        <div className={styles.topBar} aria-hidden="true" />
         {/* Floating Orbs Background Effect */}
         <div aria-hidden="true" className={`${styles.orbLayer} motion-reduce:hidden`}>
           <span
             className={styles.orb}
             style={{
-              backgroundColor: accentColor,
+              backgroundColor: fill,
               width: 70,
               height: 70,
               top: -20,
@@ -93,7 +97,7 @@ export function EventPreview3D({
           <span
             className={styles.orb}
             style={{
-              backgroundColor: accentColor,
+              backgroundColor: fill,
               width: 90,
               height: 90,
               bottom: -25,

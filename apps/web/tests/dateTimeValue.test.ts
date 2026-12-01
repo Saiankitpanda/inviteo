@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildMonthCells, fromDateTimeValue, toDateTimeValue, toHour12, toHour24 } from '../lib/dateTimeValue';
+import { buildMonthCells, fromDateTimeValue, isPastDay, toDateTimeValue, toHour12, toHour24 } from '../lib/dateTimeValue';
 
 describe('date time value', () => {
   it('round-trips a local date and time', () => {
@@ -12,6 +12,13 @@ describe('date time value', () => {
     expect(cells[0]).toBe(1);
     expect(cells[27]).toBe(28);
     expect(cells.length % 7).toBe(0);
+  });
+
+  it('marks days before today as past and keeps today open', () => {
+    const now = new Date(2026, 11, 1, 18, 30);
+    expect(isPastDay(2026, 11, 30, now)).toBe(true);
+    expect(isPastDay(2026, 12, 1, now)).toBe(false);
+    expect(isPastDay(2026, 12, 2, now)).toBe(false);
   });
 
   it('converts 7 PM to 19 and back', () => {

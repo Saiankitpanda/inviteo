@@ -1,5 +1,6 @@
 import React from 'react';
 import type { InviteThemeConfig } from '@/lib/themes';
+import { inkOnPastel, toPastel } from '@/lib/pastel';
 import styles from './ThemePreviewCard.module.css';
 
 const SAMPLE: Record<string, { month: string; day: string; line: string }> = {
@@ -18,43 +19,25 @@ const SAMPLE: Record<string, { month: string; day: string; line: string }> = {
   'christmas-party': { month: 'Dec', day: '25', line: 'Lights on' },
 };
 
-function chipInk(hex: string, fallback: string): string {
-  const raw = hex.replace('#', '');
-  if (raw.length !== 6) return fallback;
-  const r = Number.parseInt(raw.slice(0, 2), 16);
-  const g = Number.parseInt(raw.slice(2, 4), 16);
-  const b = Number.parseInt(raw.slice(4, 6), 16);
-  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-  return luminance > 0.72 ? fallback : hex;
-}
-
 export function ThemePreviewCard({ theme }: { theme: InviteThemeConfig }) {
   const sample = SAMPLE[theme.id] ?? { month: 'Dec', day: '6', line: theme.category };
-  const ink = theme.colors.onPrimary;
+  const fill = toPastel(theme.colors.primary);
+  const ink = inkOnPastel(fill);
 
   return (
-    <div
-      className={styles.shell}
-      style={
-        {
-          '--card-solid': theme.colors.primary,
-          '--card-ink': ink,
-          '--chip-ink': chipInk(theme.colors.primary, ink),
-        } as React.CSSProperties
-      }
-    >
-      <div className={styles.card}>
+    <div className={styles.shell}>
+      <article className={styles.card} style={{ backgroundColor: fill, color: ink }}>
         <div className={styles.top} aria-hidden="true" />
         <p className={styles.chip}>
           <span>{sample.month}</span>
           <b>{sample.day}</b>
         </p>
-        <div className={styles.body}>
+        <div className={styles.body} style={{ backgroundColor: fill }}>
           <p className={styles.kicker}>{theme.category}</p>
           <p className={styles.title}>{theme.name}</p>
           <p className={styles.line}>{sample.line}</p>
         </div>
-      </div>
+      </article>
     </div>
   );
 }

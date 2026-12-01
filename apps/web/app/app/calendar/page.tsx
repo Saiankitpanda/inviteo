@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { useMyEvents } from '@/lib/hooks/useMyEvents';
+import { isPastDay } from '@/lib/dateTimeValue';
 import {
   CalendarDays,
   Download,
@@ -220,22 +221,30 @@ export default function CalendarPage() {
             const dayNum = idx + 1;
             const dayEvents = eventsByDay.get(dayNum) || [];
             const hasEvent = dayEvents.length > 0;
-            const isSelected = selectedDay === dayNum;
+            const past = isPastDay(year, month + 1, dayNum);
+            const isSelected = selectedDay === dayNum && !past;
             const firstTitle = dayEvents[0]?.title as string | undefined;
             return (
               <button
                 key={dayNum}
                 type="button"
-                onClick={() => setSelectedDay(dayNum)}
+                disabled={past && !hasEvent}
+                aria-label={past ? `${dayNum} has already passed` : `Show ${dayNum}`}
+                onClick={() => {
+                  if (past && !hasEvent) return;
+                  setSelectedDay(dayNum);
+                }}
                 className={`min-h-[56px] sm:min-h-[72px] rounded-xl border text-xs font-semibold flex flex-col items-center justify-start gap-0.5 p-1.5 transition-all ${
-                  isSelected
-                    ? 'bg-primary text-[#151515] border-primary shadow-md'
-                    : hasEvent
-                      ? 'bg-primary/10 border-primary/40 text-foreground'
-                      : 'border-border/60 bg-black/5 dark:bg-white/5 text-foreground hover:border-primary/40'
+                  past
+                    ? `border-border/40 bg-transparent text-[#8a8a8a] line-through ${hasEvent ? '' : 'cursor-not-allowed'}`
+                    : isSelected
+                      ? 'bg-primary text-[#151515] border-primary shadow-md'
+                      : hasEvent
+                        ? 'bg-primary/10 border-primary/40 text-foreground'
+                        : 'border-border/60 bg-black/5 dark:bg-white/5 text-foreground hover:border-primary/40'
                 }`}
               >
-                <span className="leading-none">{dayNum}</span>
+                <span className={`leading-none ${past ? 'line-through' : ''}`}>{dayNum}</span>
                 {hasEvent && (
                   <>
                     <span

@@ -54,6 +54,9 @@ import {
 } from '@/lib/themes';
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
+import { CollaboratorInvite, type CollaboratorDraft } from '@/components/events/CollaboratorInvite';
+import { DateTimeField } from '@/components/DateTimeField';
+import { isPastDay } from '@/lib/dateTimeValue';
 import { suggestColorFromText } from '@/lib/autoColor';
 import { ImageCropperModal } from '@/components/ImageCropperModal';
 import {
@@ -129,43 +132,37 @@ function FitBox({
   children: React.ReactNode;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const naturalRef = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState({ scale: 1, height: 0 });
 
   useLayoutEffect(() => {
     const frame = frameRef.current;
-    const content = contentRef.current;
-    if (!frame || !content) return;
+    const natural = naturalRef.current;
+    if (!frame || !natural) return;
     const measure = () => {
       const available = frame.clientHeight;
-      const natural = content.scrollHeight;
-      if (!available || !natural) return;
-      const scale = Math.min(1, (available / natural) * 0.98);
-      const height = Math.ceil(natural * scale);
+      const height = natural.offsetHeight;
+      if (!available || !height) return;
+      const scale = Math.min(1, (available / height) * 0.98);
+      const nextHeight = Math.ceil(height * scale);
       setFit((current) =>
-        Math.abs(current.scale - scale) < 0.01 && Math.abs(current.height - height) < 2
+        Math.abs(current.scale - scale) < 0.01 && Math.abs(current.height - nextHeight) < 2
           ? current
-          : { scale, height },
+          : { scale, height: nextHeight },
       );
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(frame);
-    observer.observe(content);
+    observer.observe(natural);
     return () => observer.disconnect();
   }, [watch]);
 
   return (
     <div ref={frameRef} className="min-h-0 flex-1 overflow-hidden">
-      <div className="mx-auto w-full" style={{ height: fit.height || undefined }}>
-        <div
-          ref={contentRef}
-          style={{
-            transform: `scale(${fit.scale})`,
-            transformOrigin: 'top center',
-          }}
-        >
-          {children}
+      <div className="w-full" style={{ height: fit.height || undefined }}>
+        <div style={{ transform: `scale(${fit.scale})`, transformOrigin: 'top center' }}>
+          <div ref={naturalRef}>{children}</div>
         </div>
       </div>
     </div>
@@ -252,6 +249,7 @@ export default function NewEventPage() {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [collaborators, setCollaborators] = useState<CollaboratorDraft[]>([]);
 
   const isOnline = formatChoice === 'online';
 
@@ -587,6 +585,13 @@ export default function NewEventPage() {
         pointToMissedField('onlineUrl', 'essentials', 'Missing step (Essentials): Add or generate a Google Meet link.');
         return;
       }
+      if (startAt) {
+        const when = new Date(startAt);
+        if (!Number.isNaN(when.getTime()) && isPastDay(when.getFullYear(), when.getMonth() + 1, when.getDate())) {
+          pointToMissedField('startAt', 'essentials', 'Missing step (Essentials): Choose a day that has not already passed.');
+          return;
+        }
+      }
       if (mode === 'full' && !coverComplete(values)) {
         const coverMessage = Object.values(coverErrors(values))[0] || 'Choose a cover and style.';
         pointToMissedField(
@@ -723,6 +728,21 @@ export default function NewEventPage() {
         throw new Error(data?.error || (res.status === 401 ? 'Please sign in first to publish.' : 'Failed to create event'));
       }
       removeEventDraft(draftIdRef.current);
+      if (collaborators.length > 0 && data.event.id) {
+        await Promise.all(
+          collaborators.map((person) =>
+            authFetch(`/api/events/${data.event!.id}/members`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                displayName: person.name,
+                phoneNumber: person.phone || '',
+                email: person.email || '',
+              }),
+            }).catch(() => null),
+          ),
+        );
+      }
       if (googleWarning) {
         try {
           sessionStorage.setItem('inviteo-google-note', googleWarning);
@@ -837,16 +857,15 @@ export default function NewEventPage() {
         />
       </label>
       <div data-field-key="startAt" className={missedRing('startAt')}>
-        <Input
+        <DateTimeField
           label={dict.event.startAtLabel}
-          type="datetime-local"
+          disablePast
           value={startAt}
-          onChange={(e) => {
-            setStartAt(e.target.value);
+          onChange={(next) => {
+            setStartAt(next);
             if (missedField === 'startAt') setMissedField(null);
           }}
           error={showErrors ? errors.startAt : undefined}
-          aria-invalid={showErrors && Boolean(errors.startAt)}
         />
       </div>
       <fieldset data-field-key="format" className={missedRing('format')}>
@@ -1642,6 +1661,7 @@ export default function NewEventPage() {
                       {section.id === 'review' && (
                         <div className="space-y-4">
                           <p className="text-sm text-[#777777]">Essentials and Cover &amp; style are required. Every other section can stay blank. The 3D invite and the full invite stay on screen while you fill this in.</p>
+                          <CollaboratorInvite people={collaborators} onChange={setCollaborators} />
                           {!ready && (
                             <button type="button" className="text-sm text-[#FF3D9A] font-semibold" onClick={() => { setShowErrors(true); setOpenSection('essentials'); }}>
                               Essentials are missing. Fix them.

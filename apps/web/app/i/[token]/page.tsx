@@ -313,13 +313,6 @@ export default function PublicInvitationPage() {
     setExpanded(false);
   };
 
-  const handleSlotKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      expandCard();
-    }
-  };
-
   useLayoutEffect(() => {
     const el = slotRef.current;
     const first = flipStart.current;
@@ -692,7 +685,7 @@ export default function PublicInvitationPage() {
             {invitation.hostAvatarEmoji || '🎉'}
           </span>
           <span>
-            <strong>{invitation.hostName || 'Your host'}</strong> {dict.invite.invitedYou}!
+            <strong>{invitation.hostName || 'Your host'}</strong> sent you an invite
           </span>
         </p>
         <div className="w-full max-w-[300px] mx-auto flex justify-center">
@@ -700,7 +693,7 @@ export default function PublicInvitationPage() {
             title={invitation.title}
             startAt={invitation.startAt}
             href={`/login?next=${next}`}
-            actionLabel="Sign in to Open"
+            actionLabel="Open"
             accentColor={accent}
             hostName={invitation.hostName}
             metaText={gateMeta}
@@ -883,7 +876,7 @@ export default function PublicInvitationPage() {
                 {invitation.hostAvatarEmoji || '🎉'}
               </span>
               <span>
-                <strong>{invitation.hostName || 'Your host'}</strong> {dict.invite.invitedYou}!
+                <strong>{invitation.hostName || 'Your host'}</strong> sent you an invite
               </span>
             </p>
           )}
@@ -893,14 +886,27 @@ export default function PublicInvitationPage() {
               <div
                 ref={slotRef}
                 className={`${styles.cardSlot} ${expanded ? styles.cardSlotOpen : styles.cardSlotHero}`}
-                role={expanded ? undefined : 'button'}
-                tabIndex={expanded ? undefined : 0}
                 aria-expanded={expanded}
-                aria-label={expanded ? undefined : `${dict.invite.openHintLabel}: ${invitation.title}`}
-                onClick={expanded ? undefined : expandCard}
-                onKeyDown={expanded ? undefined : handleSlotKeyDown}
               >
-                <InviteCardRenderer data={cardData} />
+                {expanded ? (
+                  <InviteCardRenderer data={cardData} />
+                ) : (
+                  <div className="w-full max-w-[280px] mx-auto">
+                    <EventPreview3D
+                      title={invitation.title}
+                      description={invitation.description}
+                      startAt={invitation.startAt}
+                      href="#rsvp-panel"
+                      actionLabel="Open"
+                      accentColor={accent}
+                      hostName={invitation.hostName}
+                      metaText={invitation.location?.name || ''}
+                      coverImage={invitation.coverPath || undefined}
+                      emojis={invitation.emojiDecorations}
+                      onSelect={expandCard}
+                    />
+                  </div>
+                )}
               </div>
 
               {expanded && (

@@ -14,23 +14,13 @@
 
 .previewCard {
   position: relative;
-  padding-top: 32px;
-  border: 3px solid #ffffff;
+  border: 0;
   border-radius: 16px;
-  transform-style: preserve-3d;
-  background:
-    linear-gradient(135deg, #0000 18.75%, #f3f3f3 0 31.25%, #0000 0),
-    repeating-linear-gradient(45deg, #f3f3f3 -6.25% 6.25%, #ffffff 0 18.75%);
-  background-size: 60px 60px;
-  background-position:
-    0 0,
-    0 0;
-  background-color: #ffffff;
-  box-shadow: 0 22px 25px -10px rgba(142, 142, 142, 0.38);
-  transform: rotateY(-9deg) rotateX(5deg);
-  transition:
-    transform 0.5s ease-in-out,
-    background-position 0.5s ease-in-out;
+  background-color: var(--event-card-bg, #c9d4f8);
+  box-shadow: 0 18px 22px -14px rgba(40, 40, 50, 0.45);
+  transform: rotateY(-8deg) rotateX(4deg);
+  transition: transform 0.5s ease-in-out;
+  overflow: hidden;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -62,9 +52,19 @@
   display: block;
 }
 
+.topBar {
+  height: 32px;
+  flex: none;
+  background-color: rgba(255, 255, 255, 0.28);
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.45) 0 5px,
+    rgba(21, 21, 21, 0.06) 5px 10px
+  );
+}
+
 .previewCard[data-has-cover='true'] {
-  padding-top: 0;
-  background: #f5f2ea;
+  background-color: var(--event-card-bg, #c9d4f8);
 }
 
 .previewCard[data-has-cover='true'] .previewDate {
@@ -79,11 +79,12 @@
 }
 
 .previewContent {
-  padding: 26px 12px 14px;
-  border-radius: 0 0 13px 13px;
-  background: var(--event-card-bg, #04c1fa);
-  color: var(--event-card-fg, #ffffff);
-  transform-style: preserve-3d;
+  position: relative;
+  z-index: 1;
+  padding: 16px 12px 14px;
+  border-radius: 0 0 16px 16px;
+  background-color: var(--event-card-bg, #c9d4f8);
+  color: var(--event-card-fg, #151515);
 }
 
 .previewTitle {
@@ -94,7 +95,6 @@
   font-size: 16px;
   font-weight: 900;
   line-height: 1.2;
-  transform: translateZ(25px);
 }
 
 .previewDescription {
@@ -106,7 +106,6 @@
   font-size: 11px;
   line-height: 1.35;
   opacity: 0.92;
-  transform: translateZ(15px);
 }
 
 .previewMeta {
@@ -114,7 +113,6 @@
   font-size: 10px;
   font-weight: 600;
   opacity: 0.85;
-  transform: translateZ(15px);
 }
 
 .previewAction {
@@ -126,13 +124,12 @@
   min-height: 44px;
   min-width: 44px;
   border-radius: 8px;
-  background: #ffffff;
-  color: #183445;
+  background: rgba(255, 255, 255, 0.72);
+  color: #151515;
   font-size: 11px;
   font-weight: 800;
   text-decoration: none;
-  transform: translateZ(10px);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
 }
 
 .previewAction:focus-visible {
@@ -142,19 +139,19 @@
 
 .previewDate {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
   width: 44px;
   height: 44px;
   border-radius: 10px;
   display: grid;
   place-content: center;
   text-align: center;
-  background: #ffffff;
-  color: var(--event-card-badge, var(--event-card-bg, #176582));
-  border: 1px solid var(--event-card-badge-border, var(--event-card-bg, #151515));
-  transform: translateZ(40px);
-  box-shadow: 0 12px 10px -7px rgba(100, 100, 111, 0.35);
+  background-color: rgba(255, 255, 255, 0.82);
+  color: #151515;
+  border: 0;
+  box-shadow: none;
 }
 
 .month {
