@@ -9,6 +9,7 @@
 
 | Document | What it is for |
 |---|---|
+| [CURSOR_MASTER_PROMPT.md](../CURSOR_MASTER_PROMPT.md) | **Copy-paste prompt for Cursor/agents** — runs, verifies and shows the whole app end-to-end. |
 | [INVITEO_MASTER.md](../INVITEO_MASTER.md) | **Canonical master spec** — wins in any conflict. §6 defines the next-phase execution protocol. |
 | [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) | **The living ledger** — every phase, what shipped, verification evidence, what's deployed. Read before any change. |
 | [PRD.md](./PRD.md) | Product requirements — §0 = current shipped state, §4 = roadmap to build on. |
