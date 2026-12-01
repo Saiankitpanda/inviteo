@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   addedSectionCount,
+  coverComplete,
   draftSavedLabel,
   emptyCreateValues,
   essentialsComplete,
@@ -31,6 +32,30 @@ describe('create event form', () => {
     const values = emptyCreateValues();
     expect(sectionStatus('guide', values)).toBe('not-started');
     expect(addedSectionCount({ ...values, dressCode: 'Come as you are' })).toBe(1);
+  });
+
+  it('requires a cover choice and still allows every other section to stay blank', () => {
+    const blank = emptyCreateValues();
+    expect(coverComplete(blank)).toBe(false);
+    expect(sectionStatus('cover', blank)).toBe('not-started');
+    expect(sectionStatus('cover', { ...blank, styleMode: 'predefined' })).toBe('in-progress');
+    const ready = {
+      ...blank,
+      title: 'House party',
+      startAt: '2026-12-09T16:00',
+      formatChoice: 'in-person' as const,
+      locationName: 'Home',
+      address: '12 Lake Road',
+      styleMode: 'predefined' as const,
+      themeId: 'dinner',
+    };
+    expect(essentialsComplete(ready)).toBe(true);
+    expect(coverComplete(ready)).toBe(true);
+    expect(coverComplete({ ...blank, styleMode: 'custom', accentColor: '#E4D4F7' })).toBe(true);
+    expect(sectionStatus('guide', ready)).toBe('not-started');
+    expect(sectionStatus('music', ready)).toBe('not-started');
+    expect(sectionStatus('questions', ready)).toBe('not-started');
+    expect(addedSectionCount(ready)).toBe(0);
   });
 
   it('labels a fresh save as just now', () => {

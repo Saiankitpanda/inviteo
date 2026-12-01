@@ -4,7 +4,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import type { InviteThemeConfig } from '@/lib/themes';
 import { placeOnOrbit } from '@/lib/orbit';
-import { ThemeInviteArt } from './ThemeInviteArt';
+import { ThemePreviewCard } from './ThemePreviewCard';
 import styles from './ThemeOrbit.module.css';
 
 interface ThemeOrbitProps {
@@ -231,7 +231,7 @@ export function ThemeOrbit({
           const useTo = themeUseHref?.(theme);
           const face = (
             <>
-              <ThemeInviteArt theme={theme} />
+              <ThemePreviewCard theme={theme} />
             </>
           );
           return (

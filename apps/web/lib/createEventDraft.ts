@@ -78,6 +78,26 @@ export function essentialsComplete(values: CreateFormValues): boolean {
   return Object.keys(essentialsErrors(values)).length === 0;
 }
 
+const ACCENT_HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** Cover & style is required in Full setup: a predefined theme, or a custom accent. */
+export function coverComplete(
+  values: Pick<CreateFormValues, 'styleMode' | 'themeId' | 'accentColor'>,
+): boolean {
+  if (values.styleMode === 'predefined') return Boolean(values.themeId.trim());
+  if (values.styleMode === 'custom') return ACCENT_HEX.test(values.accentColor.trim());
+  return false;
+}
+
+export function coverErrors(
+  values: Pick<CreateFormValues, 'styleMode' | 'themeId' | 'accentColor'>,
+): Record<string, string> {
+  if (coverComplete(values)) return {};
+  if (values.styleMode === 'predefined') return { theme: 'Choose a theme.' };
+  if (values.styleMode === 'custom') return { accent: 'Choose an accent colour.' };
+  return { style: 'Choose Custom or Predefined.' };
+}
+
 function filled(...parts: Array<string | number | boolean | undefined>): boolean {
   return parts.some((part) => {
     if (typeof part === 'boolean') return part;
@@ -98,7 +118,14 @@ export function sectionStatus(id: string, values: CreateFormValues): SectionStat
     return 'not-started';
   }
   if (id === 'cover') {
-    return filled(values.themeId, values.fontId, values.effectId) ? 'done' : 'not-started';
+    if (coverComplete(values)) return 'done';
+    if (
+      values.styleMode ||
+      filled(values.themeId, values.fontId, values.effectId, values.accentColor)
+    ) {
+      return 'in-progress';
+    }
+    return 'not-started';
   }
   if (id === 'guide') {
     const any = filled(values.dressCode, values.foodInfo, values.parkingInfo, values.accommodationInfo);
@@ -137,7 +164,7 @@ export function sectionStatus(id: string, values: CreateFormValues): SectionStat
   return 'not-started';
 }
 
-export const OPTIONAL_SECTION_IDS = ['cover', 'guide', 'music', 'cost', 'decor', 'rsvp', 'questions'] as const;
+export const OPTIONAL_SECTION_IDS = ['guide', 'music', 'cost', 'decor', 'rsvp', 'questions'] as const;
 
 export function addedSectionCount(values: CreateFormValues): number {
   return OPTIONAL_SECTION_IDS.filter((id) => sectionStatus(id, values) === 'done').length;

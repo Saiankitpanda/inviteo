@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
@@ -62,6 +62,8 @@ import {
   VisibilityChoice,
   YesNo,
   addedSectionCount,
+  coverComplete,
+  coverErrors,
   draftSavedLabel,
   emptyCreateValues,
   essentialsComplete,
@@ -73,9 +75,9 @@ import {
   upsertEventDraft,
 } from '@/lib/createEventDraft';
 
-const SECTIONS: Array<{ id: string; name: string; hint: string }> = [
-  { id: 'essentials', name: 'Essentials', hint: 'Title, time, format and place. Required.' },
-  { id: 'cover', name: 'Cover & style', hint: 'Theme, font and a moving effect. Optional.' },
+const SECTIONS: Array<{ id: string; name: string; hint: string; required?: boolean }> = [
+  { id: 'essentials', name: 'Essentials', hint: 'Title, time, format and place. Required.', required: true },
+  { id: 'cover', name: 'Cover & style', hint: 'Theme, colour, font and effect. Required.', required: true },
   { id: 'guide', name: 'Guest guide', hint: 'Dress, food, parking and stay. Optional.' },
   { id: 'music', name: 'Music & activities', hint: 'A playlist and who is performing. Optional.' },
   { id: 'cost', name: 'Cost & payment', hint: 'Cost per person and a payment ID. Optional.' },
@@ -104,6 +106,70 @@ const PASTEL_ACCENTS = [
 
 function hexColour(value: string): string {
   return /^#[0-9a-fA-F]{6}$/.test(value) ? value : PASTEL_ACCENTS[0];
+}
+
+/** Blank 3D card colour on Create, before a title or a theme sets the mood. */
+const DEFAULT_PREVIEW_ACCENT = '#2446C8';
+
+function inkForAccent(hex: string): string {
+  const raw = hex.replace('#', '');
+  if (raw.length !== 6) return '#ffffff';
+  const r = Number.parseInt(raw.slice(0, 2), 16);
+  const g = Number.parseInt(raw.slice(2, 4), 16);
+  const b = Number.parseInt(raw.slice(4, 6), 16);
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return luminance > 0.62 ? '#151515' : '#ffffff';
+}
+
+function FitBox({
+  watch,
+  children,
+}: {
+  watch: string;
+  children: React.ReactNode;
+}) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState({ scale: 1, height: 0 });
+
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    const content = contentRef.current;
+    if (!frame || !content) return;
+    const measure = () => {
+      const available = frame.clientHeight;
+      const natural = content.scrollHeight;
+      if (!available || !natural) return;
+      const scale = Math.min(1, (available / natural) * 0.98);
+      const height = Math.ceil(natural * scale);
+      setFit((current) =>
+        Math.abs(current.scale - scale) < 0.01 && Math.abs(current.height - height) < 2
+          ? current
+          : { scale, height },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [watch]);
+
+  return (
+    <div ref={frameRef} className="min-h-0 flex-1 overflow-hidden">
+      <div className="mx-auto w-full" style={{ height: fit.height || undefined }}>
+        <div
+          ref={contentRef}
+          style={{
+            transform: `scale(${fit.scale})`,
+            transformOrigin: 'top center',
+          }}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 const fieldClass =
@@ -247,6 +313,13 @@ export default function NewEventPage() {
 
   const errors = essentialsErrors(values);
   const ready = essentialsComplete(values);
+
+  useEffect(() => {
+    if (!coverComplete(values)) return;
+    setError((current) =>
+      current && (current.startsWith('Choose ') || current.includes('(Cover & style)')) ? null : current,
+    );
+  }, [values]);
   const added = addedSectionCount(values);
   const valuesRef = useRef(values);
   valuesRef.current = values;
@@ -514,6 +587,15 @@ export default function NewEventPage() {
         pointToMissedField('onlineUrl', 'essentials', 'Missing step (Essentials): Add or generate a Google Meet link.');
         return;
       }
+      if (mode === 'full' && !coverComplete(values)) {
+        const coverMessage = Object.values(coverErrors(values))[0] || 'Choose a cover and style.';
+        pointToMissedField(
+          'coverStyle',
+          'cover',
+          `Missing step (Cover & style): ${coverMessage}`,
+        );
+        return;
+      }
       if (musicUrl.trim() && !isValidSpotifyUrl(musicUrl)) {
         pointToMissedField('musicUrl', 'music', 'Invalid link (Music): Enter a valid Spotify playlist URL or pick one from Top on the Week.');
         return;
@@ -676,6 +758,10 @@ export default function NewEventPage() {
   const goNext = () => {
     const index = SECTIONS.findIndex((section) => section.id === openSection);
     if (openSection === 'essentials' && !ready) {
+      setShowErrors(true);
+      return;
+    }
+    if (openSection === 'cover' && !coverComplete(values)) {
       setShowErrors(true);
       return;
     }
@@ -1077,12 +1163,83 @@ export default function NewEventPage() {
       ? hexColour(accentColor)
       : styleMode === 'predefined' && themeId
         ? previewTheme.colors.primary
-        : autoMoodColor;
+        : title.trim() || description.trim()
+          ? autoMoodColor
+          : DEFAULT_PREVIEW_ACCENT;
+  const previewInk =
+    styleMode === 'predefined' && themeId ? previewTheme.colors.onPrimary : inkForAccent(previewAccent);
+  const coverReady = coverComplete(values);
+  const publishReady = mode === 'full' ? ready && coverReady : ready;
   const previewLocation = isOnline ? (onlineUrl ? 'Google Meet' : 'Online event') : (locationName || address || 'Location TBD');
 
+  const previewWatch = [
+    title,
+    description,
+    startAt,
+    previewLocation,
+    previewAccent,
+    previewThemeId,
+    previewFont,
+    previewEffect,
+    dressCode,
+    foodInfo,
+    parkingInfo,
+    accommodationInfo,
+    String(costPerPerson),
+    emojiDecorations.join(''),
+    stickerId,
+    customCoverUrl,
+    styleMode || '',
+    coverMode,
+  ].join('|');
+
+  const fullInvite = (
+    <InviteCardRenderer
+      data={{
+        title: title || 'Your Event Title',
+        description: description || 'Event description will appear here to welcome your guests.',
+        themeId: previewThemeId,
+        fontId: previewFont,
+        effectId: previewEffect,
+        accentColor: previewAccent,
+        backgroundMode: styleMode === 'custom' ? coverMode : 'gradient',
+        coverPath: styleMode === 'custom' ? customCoverUrl || undefined : undefined,
+        startAt,
+        locationName: locationName || 'Venue location',
+        address: isOnline ? '' : address,
+        isOnline,
+        dressCode,
+        foodSituation: foodInfo,
+        parkingInfo,
+        accommodationInfo,
+        costPerPerson: costPerPerson === '' ? 0 : Number(costPerPerson),
+        emojiDecorations,
+        stickerId,
+      }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-3 text-xs">
+        {isOnline && onlineUrl && (
+          <a href={onlineUrl} target="_blank" rel="noreferrer" className="font-semibold underline">
+            Join Google Meet
+          </a>
+        )}
+        {!isOnline && (mapsUrlOverride || address || locationName) && (
+          <a href={mapsUrlOverride || buildGoogleMapsSearchUrl(address || locationName)} target="_blank" rel="noreferrer" className="font-semibold underline">
+            Open in Google Maps
+          </a>
+        )}
+        {driveAlbumUrl && (
+          <a href={driveAlbumUrl} target="_blank" rel="noreferrer" className="font-semibold underline">
+            Google Drive Album
+          </a>
+        )}
+      </div>
+    </InviteCardRenderer>
+  );
+
   const livePreview = (
-    <div className="rounded-3xl border border-[#3a3a3a] bg-[#151515] p-4 flex flex-col items-center">
-      <div className="w-full flex items-center justify-between mb-4">
+    <div className="h-full min-h-0 rounded-3xl border border-[#3a3a3a] bg-[#151515] p-3 flex flex-col">
+      <div className="w-full flex items-center justify-between mb-2 shrink-0">
         <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] flex items-center gap-1.5">
           <Eye className="w-3.5 h-3.5 text-[#D7FF00]" /> Live preview
         </p>
@@ -1091,27 +1248,36 @@ export default function NewEventPage() {
           onClick={() => setPreviewModalOpen(true)}
           className="text-xs font-semibold text-[#D7FF00] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00]"
         >
-          Click to open
+          Larger full invite
         </button>
       </div>
-      <div className="w-full max-w-[300px]">
-        <EventPreview3D
-          title={title || 'Your Event Title'}
-          description={description || 'Tap to preview the full invitation & links.'}
-          startAt={startAt}
-          href="#preview"
-          actionLabel="Open Preview"
-          accentColor={previewAccent}
-          metaText={previewLocation}
-          coverImage={styleMode === 'custom' ? customCoverUrl || undefined : undefined}
-          emojis={emojiDecorations}
-          onSelect={() => setPreviewModalOpen(true)}
-          timeZone={clientTimeZone()}
-        />
+      <div className="min-h-0 flex-1 grid grid-cols-2 gap-2">
+        <div className="min-h-0 min-w-0 flex flex-col">
+          <p className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-[#777777] mb-1">3D invite</p>
+          <FitBox watch={previewWatch}>
+            <EventPreview3D
+              title={title || 'Your Event Title'}
+              description={description || 'Your invitation, as guests first see it.'}
+              startAt={startAt}
+              href="#preview"
+              actionLabel="Open Preview"
+              accentColor={previewAccent}
+              textColor={previewInk}
+              metaText={previewLocation}
+              coverImage={styleMode === 'custom' ? customCoverUrl || undefined : undefined}
+              emojis={emojiDecorations}
+              onSelect={() => setPreviewModalOpen(true)}
+              timeZone={clientTimeZone()}
+            />
+          </FitBox>
+        </div>
+        <div className="min-h-0 min-w-0 flex flex-col">
+          <p className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-[#777777] mb-1">Full invite</p>
+          <FitBox watch={previewWatch}>
+            {fullInvite}
+          </FitBox>
+        </div>
       </div>
-      <p className="mt-3 text-[11px] text-[#777777] text-center">
-        Tap the card above to inspect the full invitation, Google Maps, Meet &amp; Drive links.
-      </p>
     </div>
   );
 
@@ -1126,8 +1292,8 @@ export default function NewEventPage() {
     ['Custom questions', sectionStatus('questions', values), questionnaires.length ? `${questionnaires.length} questions` : 'Left blank'],
   ] as const;
 
-  return (
-    <div className="max-w-7xl mx-auto pt-2 pb-28 text-[#f5f2ea]">
+  const pageIntro = (
+    <>
       <div className="mb-6">
         <h1 className="text-3xl font-serif font-bold tracking-tight text-foreground">{dict.event.createTitle}</h1>
         <p className="text-sm text-[#777777] mt-1">Start fast, or open every section. Nothing is filled in for you.</p>
@@ -1153,7 +1319,7 @@ export default function NewEventPage() {
           className={`rounded-2xl border-2 p-4 text-left min-h-[96px] bg-[#151515] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${mode === 'full' ? 'border-[#D7FF00] text-[#f5f2ea]' : 'border-[#3a3a3a] text-[#f5f2ea]'}`}
         >
           <span className={`block font-bold ${mode === 'full' ? 'text-[#D7FF00]' : ''}`}>Full setup</span>
-          <span className="block text-sm mt-1 opacity-80">Every optional section, one at a time.</span>
+          <span className="block text-sm mt-1 opacity-80">Essentials and cover are required. Everything else can stay blank.</span>
         </button>
       </div>
 
@@ -1163,13 +1329,15 @@ export default function NewEventPage() {
       {error && (
         <div className="mb-4 p-3 rounded-xl border border-[#FF3D9A] text-sm text-[#FF3D9A]" role="alert">{error}</div>
       )}
+    </>
+  );
 
-      {mode && (
+  return (
+    <div className="max-w-7xl mx-auto pt-2 pb-28 text-[#f5f2ea]">
+      {mode ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="order-2 lg:order-2 lg:col-span-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-8.5rem)] lg:overflow-y-auto">
-            {livePreview}
-          </div>
-          <div className="order-1 lg:order-1 lg:col-span-7 space-y-4">
+          <div className="order-2 lg:order-1 lg:col-span-6 space-y-4">
+            {pageIntro}
       {mode === 'quick' && (
         <div className="rounded-3xl bg-[#151515] border border-[#3a3a3a] p-4 sm:p-6 space-y-5">
           {essentialsFields}
@@ -1184,16 +1352,16 @@ export default function NewEventPage() {
         <div className="rounded-3xl bg-[#151515] border border-[#3a3a3a] p-3 sm:p-4">
           <div className="px-2 pt-2 pb-4">
             <div className="flex items-center justify-between text-xs text-[#777777] mb-2">
-              <span>{ready ? 'Essentials done' : 'Essentials not finished'}</span>
-              <span>{added} of 7 sections added</span>
+              <span>{ready && coverReady ? 'Required steps done' : `${(ready ? 1 : 0) + (coverReady ? 1 : 0)} of 2 required`}</span>
+              <span>{added} of 6 optional sections added</span>
             </div>
             <div className="h-2 rounded-full bg-[#221f1c] overflow-hidden" aria-hidden="true">
-              <div className="h-full bg-[#D7FF00] motion-reduce:transition-none transition-[width] duration-300" style={{ width: `${((ready ? 1 : 0) + added) / 8 * 100}%` }} />
+              <div className="h-full bg-[#D7FF00] motion-reduce:transition-none transition-[width] duration-300" style={{ width: `${((ready ? 1 : 0) + (coverReady ? 1 : 0) + added) / 8 * 100}%` }} />
             </div>
           </div>
           <div className="space-y-2">
             {SECTIONS.map((section) => {
-              const status = section.id === 'review' ? (ready ? 'done' : 'not-started') : sectionStatus(section.id, values);
+              const status = section.id === 'review' ? (publishReady ? 'done' : 'not-started') : sectionStatus(section.id, values);
               const open = openSection === section.id;
               return (
                 <section key={section.id} className="rounded-2xl border border-[#3a3a3a] bg-[#1c1c1c] overflow-hidden">
@@ -1207,7 +1375,12 @@ export default function NewEventPage() {
                       className={`w-full flex items-center gap-3 px-4 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${open ? 'border-l-4 border-[#D7FF00]' : ''}`}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block font-semibold">{section.name}</span>
+                        <span className="block font-semibold">
+                          {section.name}
+                          {section.required && (
+                            <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wider text-[#FF3D9A]">Required</span>
+                          )}
+                        </span>
                         <span className="block text-xs text-[#777777]">{section.hint}</span>
                       </span>
                       <span className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold ${status === 'done' ? 'bg-[#D7FF00] text-[#151515]' : status === 'in-progress' ? 'text-[#D7FF00]' : 'text-[#777777]'}`}>
@@ -1219,7 +1392,16 @@ export default function NewEventPage() {
                   {open && (
                     <div id={`${section.id}-panel`} role="region" aria-labelledby={`${section.id}-tab`} className="px-4 pb-4 motion-reduce:transition-none">
                       {section.id === 'essentials' && essentialsFields}
-                      {section.id === 'cover' && themePicker}
+                      {section.id === 'cover' && (
+                        <div data-field-key="coverStyle" className={missedRing('coverStyle')}>
+                          {themePicker}
+                          {showErrors && !coverReady && (
+                            <p className="mt-3 text-sm text-[#FF3D9A]" role="alert">
+                              {Object.values(coverErrors(values)).join(' ')}
+                            </p>
+                          )}
+                        </div>
+                      )}
                       {section.id === 'guide' && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <Input label="Dress code" placeholder="e.g. Smart casual" value={dressCode} onChange={(e) => setDressCode(e.target.value)} />
@@ -1459,10 +1641,15 @@ export default function NewEventPage() {
                       )}
                       {section.id === 'review' && (
                         <div className="space-y-4">
-                          <p className="text-sm text-[#777777]">The live preview updates beside this form. Publish stays off until Essentials is complete.</p>
+                          <p className="text-sm text-[#777777]">Essentials and Cover &amp; style are required. Every other section can stay blank. The 3D invite and the full invite stay on screen while you fill this in.</p>
                           {!ready && (
                             <button type="button" className="text-sm text-[#FF3D9A] font-semibold" onClick={() => { setShowErrors(true); setOpenSection('essentials'); }}>
                               Essentials are missing. Fix them.
+                            </button>
+                          )}
+                          {ready && !coverReady && (
+                            <button type="button" className="text-sm text-[#FF3D9A] font-semibold" onClick={() => { setShowErrors(true); setOpenSection('cover'); }}>
+                              Cover &amp; style is missing. Choose a look.
                             </button>
                           )}
                           <ul className="space-y-2">
@@ -1497,9 +1684,12 @@ export default function NewEventPage() {
               </div>
             ) : <span />}
             <div className="flex flex-col items-stretch sm:items-end gap-2">
-              {!ready && (mode === 'quick' || openSection === 'review') && (
+              {!publishReady && (mode === 'quick' || openSection === 'review') && (
                 <p className="text-xs text-[#FF3D9A] sm:text-right" role="status">
-                  {Object.values(errors).join(' ')}
+                  {[
+                    ...Object.values(errors),
+                    ...(mode === 'full' ? Object.values(coverErrors(values)) : []),
+                  ].join(' ')}
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
@@ -1517,7 +1707,12 @@ export default function NewEventPage() {
           </div>
         </div>
           </div>
+          <div className="order-1 lg:order-2 lg:col-span-6 sticky top-16 z-30 h-[min(42dvh,320px)] lg:h-[calc(100dvh-10.75rem)]">
+            {livePreview}
+          </div>
         </div>
+      ) : (
+        pageIntro
       )}
 
       {previewModalOpen && (
@@ -1534,47 +1729,7 @@ export default function NewEventPage() {
                 Close Preview
               </Button>
             </div>
-            <InviteCardRenderer
-              data={{
-                title: title || 'Your Event Title',
-                description: description || 'Event description will appear here to welcome your guests.',
-                themeId: previewThemeId,
-                fontId: previewFont,
-                effectId: previewEffect,
-                accentColor: previewAccent,
-                backgroundMode: styleMode === 'custom' ? coverMode : 'gradient',
-                coverPath: styleMode === 'custom' ? customCoverUrl || undefined : undefined,
-                startAt,
-                locationName: locationName || 'Venue location',
-                address: isOnline ? '' : address,
-                isOnline,
-                dressCode,
-                foodSituation: foodInfo,
-                parkingInfo,
-                accommodationInfo,
-                costPerPerson: costPerPerson === '' ? 0 : Number(costPerPerson),
-                emojiDecorations,
-                stickerId,
-              }}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-3 text-xs">
-                {isOnline && onlineUrl && (
-                  <a href={onlineUrl} target="_blank" rel="noreferrer" className="font-semibold underline">
-                    Join Google Meet
-                  </a>
-                )}
-                {!isOnline && (mapsUrlOverride || address || locationName) && (
-                  <a href={mapsUrlOverride || buildGoogleMapsSearchUrl(address || locationName)} target="_blank" rel="noreferrer" className="font-semibold underline">
-                    Open in Google Maps
-                  </a>
-                )}
-                {driveAlbumUrl && (
-                  <a href={driveAlbumUrl} target="_blank" rel="noreferrer" className="font-semibold underline">
-                    Google Drive Album
-                  </a>
-                )}
-              </div>
-            </InviteCardRenderer>
+            {fullInvite}
           </div>
         </div>
       )}
