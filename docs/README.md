@@ -12,6 +12,7 @@
 | [INVITEO_MASTER.md](../INVITEO_MASTER.md) | **Canonical master spec** — wins in any conflict. §6 defines the next-phase execution protocol. |
 | [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) | **The living ledger** — every phase, what shipped, verification evidence, what's deployed. Read before any change. |
 | [PRD.md](./PRD.md) | Product requirements — §0 = current shipped state, §4 = roadmap to build on. |
+| [BRAND_GUIDE.md](./BRAND_GUIDE.md) | **Complete visual identity**: colors (every token + usage), logo system, typography, shapes/motion, full asset inventory, component design map, build-a-screen checklist. |
 | [ROADMAP.md](./ROADMAP.md) | Prioritised next increments (R1–R9) with acceptance criteria and gates. |
 | [DEVELOPMENT.md](./DEVELOPMENT.md) | Developer quickstart: run, build, verify, deploy; component and route map. |
 

@@ -4,6 +4,15 @@
 
 ---
 
+## Phone-wide mobile polish & brand guide — 2026-12-01
+- **Full-phone audit** (`scripts/audit-mobile.mjs`): automated 320px/390px checks across 11 routes for horizontal overflow, clipped elements, small touch targets and fixed-element collisions. Before: 22 issues — the navbar overflowed +5px on **every** 320px page; after: **zero horizontal overflow on every route at both widths** (remaining flags are intentional scrollable/absolute content: the pricing comparison table, theme filter pills, orbit cards, decorative orbs).
+- **Navbar fit**: below 360px the navbar shows the icon-only brand with tighter gutters, so Home/My Events/Sign In all fit 320px screens.
+- **44px touch targets**: `EventPreview3D` Preview actions, sample-page emoji wallpaper + details buttons, settings avatar emoji grid, footer language/mode controls and footer legal links (min 32px text-link hit areas) all upgraded.
+- **Verification**: `tsc` 0 · `lint` 0 · Vitest 88/88 · build clean · QA 31/31 · timezone matrix clean · production QA 24/24 after deploy.
+- **Brand guide**: new `docs/BRAND_GUIDE.md` — complete visual identity: brand rules, logo system, every color token with hex + usage + contrast notes, typography (15 loaded families, UI roles, 11 invitation fonts), shape/motion rules, full asset inventory mapped to components, 24-theme engine summary, and a build-a-screen checklist.
+
+---
+
 ## Phase 10 — Trust pages, mobile notification & dock fixes — 2026-12-01
 - **Mobile notification overlap (fixed)**: the bell dropdown was anchored `right-0` to the bell inside the navbar, so on 320–390px viewports it overflowed the left edge by 50–65px (measured pre-change). It is now a full-width panel pinned under the header on phones (`fixed inset-x-3 top-[4.25rem]`, `sm:` back to anchored `w-80`), with Escape-to-close, focus return, `aria-controls`/`aria-expanded`, a close button, and phone-style rows (app icon, text, event title, relative time, unread dot). Time parsing handles both ISO strings and Firestore `{_seconds}` objects.
 - **Phone notification preview (new)**: the homepage demo phone now shows a realistic iOS-style push banner — inviteo icon, "Myra replied Going 🎉", event line — that slides in at the 7s mark of the showcase timeline and dismisses; reduced motion renders it statically and instantly. Timeline end extended 7800→10800ms (`lib/socialShowcase.ts`).
