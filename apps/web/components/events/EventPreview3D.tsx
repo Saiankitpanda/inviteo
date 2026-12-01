@@ -5,6 +5,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { EmojiWallpaper } from '@/components/EmojiWallpaper';
+import { badgeMonth, badgeDay } from '@/lib/dates';
 import styles from './EventPreview3D.module.css';
 
 interface EventPreview3DProps {
@@ -29,6 +30,8 @@ interface EventPreview3DProps {
   selected?: boolean;
   /** Optional scattered emojis for Apple-style 3D card background. */
   emojis?: string[];
+  /** Explicit IANA zone for the corner date badge (defaults to UTC). */
+  timeZone?: string;
 }
 
 export function EventPreview3D({
@@ -48,19 +51,15 @@ export function EventPreview3D({
   onSelect,
   selected,
   emojis,
+  /** Explicit IANA zone for the corner date badge (defaults to UTC). */
+  timeZone,
 }: EventPreview3DProps) {
   const [imgFailed, setImgFailed] = React.useState(false);
   const effectiveCover = coverImage && !imgFailed ? coverImage : undefined;
   const isFeature = featureStep !== undefined;
   const inkText = textColor.replace(/\s/g, '').toLowerCase() === '#151515';
-  const parsed = startAt ? new Date(startAt) : null;
-  const month =
-    parsed && !isNaN(parsed.getTime())
-      ? parsed.toLocaleString(undefined, { month: 'short' })
-      : 'TBA';
-  const day = parsed && !isNaN(parsed.getTime()) ? String(parsed.getDate()) : '--';
-  const cornerTop = badgeTop ?? (isFeature ? 'STEP' : month);
-  const cornerBottom = badgeBottom ?? (isFeature ? String(featureStep).padStart(2, '0') : day);
+  const month = badgeTop ?? (isFeature ? 'STEP' : badgeMonth(startAt, timeZone) ?? 'TBA');
+  const day = badgeBottom ?? (isFeature ? String(featureStep).padStart(2, '0') : badgeDay(startAt, timeZone) ?? '--');
 
   return (
     <div
@@ -110,8 +109,8 @@ export function EventPreview3D({
         )}
         {emojis && emojis.length > 0 && <EmojiWallpaper emojis={emojis} variant="card3d" />}
         <div className={styles.previewDate} aria-hidden="true">
-          <span className={styles.month}>{cornerTop}</span>
-          <span className={styles.day}>{cornerBottom}</span>
+          <span className={styles.month}>{month}</span>
+          <span className={styles.day}>{day}</span>
         </div>
         <div className={styles.previewContent}>
           {isFeature ? (

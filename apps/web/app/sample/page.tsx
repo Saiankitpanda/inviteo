@@ -233,6 +233,7 @@ export default function SampleInvitationPage() {
                 title={p.title}
                 description={`${p.locationName}`}
                 startAt="2026-12-12T19:30:00.000Z"
+                timeZone="Asia/Kolkata"
                 accentColor={presetTheme.colors.primary}
                 textColor={presetTheme.colors.onPrimary}
                 hostName={p.hostName}

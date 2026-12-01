@@ -706,6 +706,7 @@ export default function PublicInvitationPage() {
             metaText={gateMeta}
             coverImage={invitation.coverPath || undefined}
             emojis={invitation.emojiDecorations}
+            timeZone={invitation.timeZone}
           />
         </div>
         <p className={styles.stateText} style={{ fontSize: '0.78rem', textAlign: 'center' }}>

@@ -177,12 +177,15 @@ export function InviteCardRenderer({
   const sticker = STICKERS.find((s) => s.id === data.stickerId);
 
   const parsedStart = data.startAt ? new Date(data.startAt) : null;
+  const cardTimeZone = data.timeZone || 'UTC';
   const badgeMonth =
     parsedStart && !isNaN(parsedStart.getTime())
-      ? parsedStart.toLocaleString(undefined, { month: 'short' }).toUpperCase()
+      ? parsedStart.toLocaleString('en', { month: 'short', timeZone: cardTimeZone }).toUpperCase()
       : null;
   const badgeDay =
-    parsedStart && !isNaN(parsedStart.getTime()) ? String(parsedStart.getDate()) : null;
+    parsedStart && !isNaN(parsedStart.getTime())
+      ? new Intl.DateTimeFormat('en', { day: 'numeric', timeZone: cardTimeZone }).format(parsedStart)
+      : null;
 
   const radiusClass =
     theme.buttonStyle === 'pill'
@@ -194,12 +197,13 @@ export function InviteCardRenderer({
   const formattedDate = data.startAt
     ? (() => {
         try {
-          return new Date(data.startAt).toLocaleString(undefined, {
+          return new Date(data.startAt).toLocaleString('en', {
             weekday: 'short',
             month: 'short',
             day: 'numeric',
             hour: 'numeric',
             minute: '2-digit',
+            timeZone: cardTimeZone,
           });
         } catch {
           return data.startAt;

@@ -23,6 +23,7 @@ import {
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
+import { clientTimeZone } from '@/lib/dates';
 import {
   createGoogleMeetLink,
   createGoogleMeetLinkWithToken,
@@ -1105,6 +1106,7 @@ export default function NewEventPage() {
           coverImage={styleMode === 'custom' ? customCoverUrl || undefined : undefined}
           emojis={emojiDecorations}
           onSelect={() => setPreviewModalOpen(true)}
+          timeZone={clientTimeZone()}
         />
       </div>
       <p className="mt-3 text-[11px] text-[#777777] text-center">
