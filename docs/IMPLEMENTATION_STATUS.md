@@ -4,6 +4,24 @@
 
 ---
 
+## Phase 10 — Trust pages, mobile notification & dock fixes — 2026-12-01
+- **Mobile notification overlap (fixed)**: the bell dropdown was anchored `right-0` to the bell inside the navbar, so on 320–390px viewports it overflowed the left edge by 50–65px (measured pre-change). It is now a full-width panel pinned under the header on phones (`fixed inset-x-3 top-[4.25rem]`, `sm:` back to anchored `w-80`), with Escape-to-close, focus return, `aria-controls`/`aria-expanded`, a close button, and phone-style rows (app icon, text, event title, relative time, unread dot). Time parsing handles both ISO strings and Firestore `{_seconds}` objects.
+- **Phone notification preview (new)**: the homepage demo phone now shows a realistic iOS-style push banner — inviteo icon, "Myra replied Going 🎉", event line — that slides in at the 7s mark of the showcase timeline and dismisses; reduced motion renders it statically and instantly. Timeline end extended 7800→10800ms (`lib/socialShowcase.ts`).
+- **Homepage note overlap (fixed)**: the floating demo notes (lime/pink stickers) were absolutely stacked at fixed tops under 520px containers and could overlap each other and the phone. They now live in a `.notes` wrapper — absolute floats beside the phone on desktop (`display: contents`), a natural stacked column above the phone on narrow screens. Zero-overlap verified at 320/390.
+- **Dock neon highlight (fixed)**: on production, tapping any dock item while signed out dropped users onto `/login` where the dock vanished entirely — the lime highlight appeared to "reset to Home". The dock now also renders on `/login` (with the Sign-in item highlighted), active matching is extracted into pure, unit-tested `lib/dockNav.ts` (normalises trailing slashes/query/hash, 12 new tests), and hydration can no longer flash a wrong active item (`mounted` gate). Kept hidden on `/i/*`, `/sample` and other pages.
+- **Trust pages rebuilt** on a shared `LegalShell` + `LegalSection` system (paper/ink/lime design tokens, mobile jump-rail, sticky desktop table of contents, related-pages footer, support CTA, brand-only identity — no personal names anywhere):
+  - `/help` — live FAQ search across 4 categories, working accordions (expand/collapse all), quick-action cards, 18 product-accurate FAQs, metadata via `layout.tsx`.
+  - `/report` — reason chips, link validation, truthful-report confirmation, per-field errors, reference-ID success state, "what we do" and emergency rails.
+  - `/support` — category cards, per-field validation, reference-ID success state, "what happens next" rail.
+  - `/legal/privacy`, `/legal/terms`, `/legal/cookies`, `/legal/guidelines` — full industry-standard content (13/18/7/10 sections), a real cookie table matching the app's actual storage keys, India-first jurisdiction via configurable `LEGAL_CONFIG.jurisdiction`, honest "pending legal review" placeholders for entity details.
+- **Pricing page (new)** `/pricing` — honest "Free today, fair tomorrow": Free plan (available now, ₹0), Pro & Teams cards clearly marked Coming soon with planned features, Free-vs-Pro comparison table, FAQ accordions, working CTAs. No invented prices. Linked from the top navbar (desktop) and the footer; the homepage itself stays free of pricing claims per the master spec.
+- **i18n**: `nav.pricing` added to English and Hindi dictionaries.
+- **Verification**: `tsc --noEmit` 0 errors; `npm run lint` 0 errors (pre-existing warnings only); Vitest **79/79 across 17 files** (12 new `dockNav` tests); `npm run build` clean (34 routes, incl. `/pricing`). Browser QA via `scripts/qa-verify.mjs`: **31/31 checks** — notification panel fits 320/390 with Escape close; dock highlight follows Home→Events→Home and survives the /login redirect; banner appears at 7s and under reduced motion; notes never overlap the phone; zero horizontal overflow on all 8 new/rebuilt pages at 390px and 1440px; help search + accordions and pricing accordions work. Screenshots in `apps/web/scripts/shots/after/` (gitignored).
+- **Known limitation**: the signed-out `/login` dock state cannot be exercised in a local browser (developer environments auto-sign-in by design, `login/page.tsx` L146–148); that path is covered by unit tests and was the measured production failure mode.
+- **Not deployed** — owner review requested before production.
+
+---
+
 ## Phase 9 — Premium 3D invitation experience redesign — 2026-11-29
 - **What**: Redesigned the *experience around* the existing 3D invitation on `/i/[token]` — the card itself is untouched (same shared `InviteCardRenderer`, same Uiverse components, same theme engine).
 - **Journey**: open link → original 3D card centred on a minimal hero (Inviteo logo + share only) → tap/click → the *same* card expands in place via a FLIP transition (380ms, `lib/flip.ts`) → naturally scrollable event page → RSVP → confirmation. No modal, no route change, no duplicate card.
@@ -23,6 +41,7 @@
 | Phase | Name | Status | Summary |
 |---|---|---|---|
 | **Phase 1** | Repository audit and documentation | ✅ **COMPLETED** | Audited existing Next.js 15 + Firebase codebase; created/updated all 9 `docs/*.md` files and root `AGENTS.md`. |
+| **Phase 10** | Trust pages, mobile notification & dock fixes | ✅ **COMPLETED** | Fixed mobile notification overflow + phone-style notif preview on the homepage phone; dock neon highlight now persists (visible on `/login`, pure tested `dockNav`); rebuilt Help/Report/Support/Privacy/Terms/Cookies/Guidelines on a shared legal shell; new honest `/pricing` page. |
 | **Phase 2** | Design system and core event builder | ✅ **COMPLETED** | 20-theme engine (`themes.ts`), 6 fonts, 6 background effects, random theme generator, `ImageCropperModal`, shared `InviteCardRenderer`, and looping reduced-motion-safe `HomeDemoAnimation`. |
 | **Phase 3** | Database, authentication and event APIs | ✅ **COMPLETED** | Scrypt password hashing & HMAC unlock cookies (`password.ts`), `/api/invitations/[token]/unlock`, `rateLimit.ts`, custom questionnaires, and registry links. |
 | **Phase 4** | Invitations and guest RSVP flow | ✅ **COMPLETED** | Password unlock gate, shared Theme Engine hero, emoji RSVP mood reactions, custom questionnaire inputs, `.ics` + Google Calendar quick-add. |

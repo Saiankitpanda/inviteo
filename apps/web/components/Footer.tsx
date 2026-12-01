@@ -26,6 +26,7 @@ export const Footer: React.FC = () => {
 
   const legalLinks = [
     { href: '/help', label: 'Help' },
+    { href: '/pricing', label: 'Pricing' },
     { href: '/support', label: 'Support' },
     { href: '/report', label: 'Report' },
     { href: '/legal/privacy', label: 'Privacy' },

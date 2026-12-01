@@ -16,7 +16,7 @@ export type SocialStep =
 
 export const SOCIAL_GROUP_NAME = 'the weekend crew';
 export const SOCIAL_HOST_ID = 'ishaan';
-export const SOCIAL_TIMELINE_END_MS = 7800;
+export const SOCIAL_TIMELINE_END_MS = 10800;
 
 export const SOCIAL_PEOPLE: SocialPerson[] = [
   { id: 'kiara', name: 'Kiara', avatar: '/images/social/kiara.webp', position: 'upper-left', role: 'friend' },

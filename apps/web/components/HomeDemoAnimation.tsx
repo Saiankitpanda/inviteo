@@ -21,6 +21,11 @@ import styles from './HomeDemoAnimation.module.css';
 
 const DESIGN_WIDTH = 320;
 
+/** Phone push-notification preview: slides onto the demo phone right after
+ *  Myra's RSVP message, then dismisses. Reduced motion shows it statically. */
+const NOTIF_AT_MS = 7000;
+const NOTIF_END_MS = 10400;
+
 const NOTES: Array<{
   after: number;
   text: string;
@@ -306,18 +311,21 @@ export function HomeDemoAnimation() {
   const close = () => setOpen(false);
 
   const captions = notesFor(bubbleCount(steps));
+  const showBanner = reduced || (elapsed >= NOTIF_AT_MS && elapsed < NOTIF_END_MS);
 
   return (
     <section ref={sectionRef} className={styles.section} aria-label="Illustrative Inviteo group chat, the weekend crew">
       <div className={styles.stage}>
-        {captions.map((note) => (
-          <p key={note.text} className={`${styles.note} ${styles[note.tone]}`} data-place={note.place}>
-            <span>
-              <NoteArrow />
-              {note.text}
-            </span>
-          </p>
-        ))}
+        <div className={styles.notes}>
+          {captions.map((note) => (
+            <p key={note.text} className={`${styles.note} ${styles[note.tone]}`} data-place={note.place}>
+              <span>
+                <NoteArrow />
+                {note.text}
+              </span>
+            </p>
+          ))}
+        </div>
         <div className={styles.rig}>
         <div className={styles.phone}>
           <div className={styles.faceBack} aria-hidden="true" />
@@ -330,6 +338,18 @@ export function HomeDemoAnimation() {
             <div className={styles.chrome} aria-hidden="true">
               <span className={styles.island} />
             </div>
+            {showBanner && (
+              <div className={styles.notifBanner} aria-hidden="true">
+                <img src="/assets/brand/icon.svg" alt="" className={styles.notifIcon} />
+                <div className={styles.notifBody}>
+                  <p className={styles.notifMeta}>
+                    <strong>inviteo</strong> · now
+                  </p>
+                  <p className={styles.notifTitle}>Myra replied Going 🎉</p>
+                  <p className={styles.notifText}>Rooftop Supper · Sat 7:30 PM</p>
+                </div>
+              </div>
+            )}
             <header className={styles.header}>
               <div className={styles.stack} aria-hidden="true">
                 {groupStack().map((person) => (

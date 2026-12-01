@@ -2,12 +2,13 @@
    MIT License, Copyright (c) mymiamo (Eray Durupınar) */
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Home, CalendarDays, PlusCircle, LayoutGrid, Palette, User } from 'lucide-react';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
+import { activeDockItem, dockVisibleOn, type DockItemId } from '@/lib/dockNav';
 import styles from './GlassDock.module.css';
 
 export function GlassDock() {
@@ -16,9 +17,17 @@ export function GlassDock() {
   const { user, signInWithGoogle } = useAuth();
   const { dict } = useAppTheme();
   const [signingIn, setSigningIn] = useState(false);
+  // Avoid a hydration flash: only trust the router pathname after mount.
+  const [mounted, setMounted] = useState(false);
 
-  // Never overlay public guest RSVP controls or auth screens
-  if (pathname !== '/' && !pathname.startsWith('/app')) {
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Keep the dock on the homepage, the host workspace and the sign-in screen so
+  // the active item always keeps its highlight — including "Sign in" on /login.
+  // Never overlay public guest RSVP pages or auth-critical flows.
+  if (!dockVisibleOn(pathname)) {
     return null;
   }
 
@@ -35,25 +44,28 @@ export function GlassDock() {
   };
 
   const dockItems: Array<{
+    id: DockItemId;
     href?: string;
     onClick?: () => void;
     label: string;
     icon: typeof Home;
     title?: string;
   }> = [
-    { href: '/', label: dict.nav.home, icon: Home },
-    { href: '/app', label: dict.nav.dockEvents, icon: LayoutGrid },
-    { href: '/app/templates', label: dict.nav.themes, icon: Palette },
-    { href: '/app/events/new', label: dict.nav.dockCreate, icon: PlusCircle },
-    { href: '/app/calendar', label: dict.nav.calendar, icon: CalendarDays },
+    { id: 'home', href: '/', label: dict.nav.home, icon: Home, title: 'Home' },
+    { id: 'events', href: '/app', label: dict.nav.dockEvents, icon: LayoutGrid, title: 'Events' },
+    { id: 'themes', href: '/app/templates', label: dict.nav.themes, icon: Palette, title: 'Themes' },
+    { id: 'create', href: '/app/events/new', label: dict.nav.dockCreate, icon: PlusCircle, title: 'Create' },
+    { id: 'calendar', href: '/app/calendar', label: dict.nav.calendar, icon: CalendarDays, title: 'Calendar' },
     user
       ? {
+          id: 'account',
           href: '/app/settings',
           label: dict.nav.profile,
           icon: User,
           title: 'Profile & preferences',
         }
       : {
+          id: 'account',
           onClick: () => void startGoogle(),
           label: signingIn ? '…' : dict.nav.signIn,
           icon: User,
@@ -61,24 +73,23 @@ export function GlassDock() {
         },
   ];
 
+  const activeId = mounted ? activeDockItem(pathname, Boolean(user)) : null;
+
   return (
     <nav aria-label="Primary application dock" className={styles.dockWrap}>
       <div className={styles.dock}>
         {dockItems.map((item) => {
           const Icon = item.icon;
-          const isActive = item.href
-            ? item.href === '/app'
-              ? pathname === '/app' || (pathname.startsWith('/app/events/') && pathname !== '/app/events/new')
-              : pathname === item.href
-            : pathname.startsWith('/login');
+          const isActive = activeId === item.id;
 
           if (item.onClick) {
             return (
               <button
-                key={item.label}
+                key={`account-${item.label}`}
                 type="button"
                 title={item.title || item.label}
                 aria-label={item.title || item.label}
+                aria-current={isActive ? 'page' : undefined}
                 disabled={signingIn}
                 onClick={item.onClick}
                 className={`${styles.item} ${isActive ? styles.itemActive : ''}`}
@@ -91,7 +102,7 @@ export function GlassDock() {
 
           return (
             <Link
-              key={`${item.label}-${item.href}`}
+              key={`${item.id}`}
               href={item.href!}
               title={item.title || item.label}
               aria-label={item.title || item.label}
