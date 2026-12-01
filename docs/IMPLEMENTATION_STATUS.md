@@ -4,6 +4,17 @@
 
 ---
 
+## Pricing removed — inviteo is always free — 2026-12-01
+- **Owner decision**: remove all pricing from the website. inviteo is free for hosts and guests — always. No paid plans, no paid-plan roadmap.
+- **Removed**: `/pricing` page (`app/pricing/page.tsx` + `layout.tsx`), the navbar Pricing link (and its `Tag` icon import), the footer Pricing link, the Help Centre related-page link to `/pricing`, and `nav.pricing` from the English/Hindi dictionaries.
+- **Messaging**: footer now reads "inviteo — Bring people together. Always free."; the Help Centre gains an "Is inviteo really free?" FAQ at the top of the hosts category.
+- **QA scripts updated** to drop `/pricing` routes, screenshots and accordion checks: `audit-mobile.mjs`, `qa-verify.mjs`, `showcase-prod.mjs`, `screen-cycle.mjs`, `final-shots.mjs`, `which-page-418.mjs`.
+- **Docs updated**: `INVITEO_MASTER.md` §5 (always-free rule), `PRD.md` (live-area table + R7 no longer a monetisation surface), `ROADMAP.md` R7, `ARCHITECTURE.md` §4.4, `DEVELOPMENT.md` §5.
+- **Verification**: `tsc --noEmit` 0 errors (stale `.next/types/app/pricing` artifacts cleared); `npm run lint` 0 errors (pre-existing warnings only); Vitest **91/91 across 19 files**; `npm run build` clean — **33 routes**, `/pricing` gone from the route map.
+- **Deployed to production (owner-requested)** — 2026-12-01.
+
+---
+
 ## Phone-wide mobile polish & brand guide — 2026-12-01
 - **Full-phone audit** (`scripts/audit-mobile.mjs`): automated 320px/390px checks across 11 routes for horizontal overflow, clipped elements, small touch targets and fixed-element collisions. Before: 22 issues — the navbar overflowed +5px on **every** 320px page; after: **zero horizontal overflow on every route at both widths** (remaining flags are intentional scrollable/absolute content: the pricing comparison table, theme filter pills, orbit cards, decorative orbs).
 - **Navbar fit**: below 360px the navbar shows the icon-only brand with tighter gutters, so Home/My Events/Sign In all fit 320px screens.

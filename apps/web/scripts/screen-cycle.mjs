@@ -68,13 +68,10 @@ await runScreen(mobile, { n: 11, name: 'support', route: '/support', width: 390 
 await runScreen(mobile, { n: 12, name: 'report', route: '/report', width: 390, action: async (p) => {
   await p.locator('button[aria-pressed="false"]').first().click(); // reason chip
 } });
-await runScreen(mobile, { n: 13, name: 'pricing', route: '/pricing', width: 390, action: async (p) => {
-  await p.locator('button[aria-expanded="false"]').first().click(); // FAQ
-} });
-await runScreen(mobile, { n: 14, name: 'privacy', route: '/legal/privacy', width: 390 });
-await runScreen(mobile, { n: 15, name: 'terms', route: '/legal/terms', width: 390 });
-await runScreen(mobile, { n: 16, name: 'cookies', route: '/legal/cookies', width: 390 });
-await runScreen(mobile, { n: 17, name: 'guidelines', route: '/legal/guidelines', width: 390 });
+await runScreen(mobile, { n: 13, name: 'privacy', route: '/legal/privacy', width: 390 });
+await runScreen(mobile, { n: 14, name: 'terms', route: '/legal/terms', width: 390 });
+await runScreen(mobile, { n: 15, name: 'cookies', route: '/legal/cookies', width: 390 });
+await runScreen(mobile, { n: 16, name: 'guidelines', route: '/legal/guidelines', width: 390 });
 await mobile.close();
 
 // Desktop cycle (1440px) — key screens
@@ -84,9 +81,8 @@ for (const [n, name, route] of [
   [18, 'landing', '/'],
   [19, 'templates', '/app/templates'],
   [20, 'builder', '/app/events/new'],
-  [21, 'pricing', '/pricing'],
-  [22, 'help', '/help'],
-  [23, 'privacy', '/legal/privacy'],
+  [21, 'help', '/help'],
+  [22, 'privacy', '/legal/privacy'],
 ]) {
   await runScreen(desktop, { n, name, route, width: 1440, wait: name === 'landing' ? 8500 : 1400 });
 }

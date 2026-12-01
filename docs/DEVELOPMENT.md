@@ -64,7 +64,7 @@ All live in `apps/web/scripts/`, screenshots go to `apps/web/scripts/shots/` (gi
 apps/web/
   app/                      # Active App Router (src/ is excluded — never edit it)
     page.tsx                # Landing: hero, phone chat demo, gallery, journey
-    pricing/  help/  report/  support/   # Trust & marketing pages
+    help/  report/  support/   # Trust & marketing pages
     legal/{privacy,terms,cookies,guidelines}/  # Full policy pages (LegalShell)
     login/                  # Google + phone OTP
     app/                    # Host workspace (RequireAuth-gated)

@@ -82,8 +82,8 @@ flowchart TD
   hid the dock entirely.
 
 ### 4.4 Trust pages (`components/legal/`)
-- `LegalShell` + `LegalSection` render Help, Report, Support, Pricing and all
-  legal pages from one editorial system: mobile jump-rail, sticky desktop ToC,
+- `LegalShell` + `LegalSection` render Help, Report, Support and all legal
+  pages from one editorial system: mobile jump-rail, sticky desktop ToC,
   related-pages footer, brand-only identity. Client pages ship metadata via
   `layout.tsx`.
 

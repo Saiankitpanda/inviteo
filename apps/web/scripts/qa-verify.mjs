@@ -115,7 +115,6 @@ await hp.close();
 // ---------- 4. New pages render without overflow; accordions + search work ----------
 const pages = [
   { path: '/help', name: 'help' },
-  { path: '/pricing', name: 'pricing' },
   { path: '/support', name: 'support' },
   { path: '/report', name: 'report' },
   { path: '/legal/privacy', name: 'legal-privacy' },
@@ -154,17 +153,6 @@ await hpage2.waitForTimeout(300);
 const expanded = (await hpage2.locator('button[aria-expanded="true"]').count()) > 0;
 expanded ? pass('help accordion opens') : fail('help accordion');
 await hctx.close();
-
-// Pricing FAQ accordion
-const pctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-const ppage = await pctx.newPage();
-await ppage.goto(`${BASE}/pricing`, { waitUntil: 'load', timeout: 60000 });
-await ppage.waitForTimeout(800);
-await ppage.locator('button[aria-expanded="false"]').first().click();
-await ppage.waitForTimeout(300);
-const pExpanded = (await ppage.locator('button[aria-expanded="true"]').count()) > 0;
-pExpanded ? pass('pricing FAQ accordion opens') : fail('pricing FAQ accordion');
-await pctx.close();
 
 await browser.close();
 console.log(failures.length ? `\n${failures.length} FAILURE(S)` : '\nALL CHECKS PASSED');

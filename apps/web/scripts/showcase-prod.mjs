@@ -57,7 +57,6 @@ await page.screenshot({ path: path.join(OUT, '02-homepage-390-banner.png'), full
 
 // ---------- 3. All new pages: 200 + no overflow at 390 and 1440 ----------
 const pages = [
-  { path: '/pricing', name: 'pricing' },
   { path: '/help', name: 'help' },
   { path: '/report', name: 'report' },
   { path: '/support', name: 'support' },
@@ -78,7 +77,7 @@ for (const width of [390, 1440]) {
 }
 await page.setViewportSize({ width: 390, height: 844 });
 
-// ---------- 4. Interactive checks: help search, help accordion, pricing accordion ----------
+// ---------- 4. Interactive checks: help search, help accordion ----------
 await page.goto(`${BASE}/help`, { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(1000);
 await page.fill('#faq-search', 'co-host');
@@ -92,23 +91,14 @@ await page.locator('button[aria-expanded="false"]').first().click();
 await page.waitForTimeout(400);
 (await page.locator('button[aria-expanded="true"]').count()) > 0 ? pass('help accordion live') : fail('help accordion');
 
-await page.goto(`${BASE}/pricing`, { waitUntil: 'load', timeout: 60000 });
-await page.waitForTimeout(1000);
-await page.locator('button[aria-expanded="false"]').first().click();
-await page.waitForTimeout(400);
-(await page.locator('button[aria-expanded="true"]').count()) > 0 ? pass('pricing accordion live') : fail('pricing accordion');
-
 // ---------- 5. Desktop showcase screenshots ----------
 await page.setViewportSize({ width: 1440, height: 900 });
-await page.goto(`${BASE}/pricing`, { waitUntil: 'load', timeout: 60000 });
-await page.waitForTimeout(1200);
-await page.screenshot({ path: path.join(OUT, '12-pricing-1440.png'), fullPage: true });
 await page.goto(`${BASE}/legal/privacy`, { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(1200);
-await page.screenshot({ path: path.join(OUT, '13-privacy-1440.png'), fullPage: true });
+await page.screenshot({ path: path.join(OUT, '12-privacy-1440.png'), fullPage: true });
 await page.goto(`${BASE}/help`, { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(1200);
-await page.screenshot({ path: path.join(OUT, '14-help-1440.png'), fullPage: true });
+await page.screenshot({ path: path.join(OUT, '13-help-1440.png'), fullPage: true });
 
 await mobile.close();
 await browser.close();

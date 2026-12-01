@@ -25,6 +25,10 @@ const CATEGORIES: FaqCategory[] = [
     blurb: 'Creating, styling and managing invitations.',
     faqs: [
       {
+        q: 'Is inviteo really free?',
+        a: 'Yes — inviteo is free for hosts and guests, always. No paid plans, no trials, no credit cards. Invitations, RSVPs, event rooms, reminders and photo albums are all included.',
+      },
+      {
         q: 'How do I create an invitation?',
         a: 'Sign in, open the Create tab (or tap Create an Invitation), pick a theme as your starting point, add your event details, style the card, then publish. The whole flow takes about 30 seconds — no design skills needed.',
       },
@@ -180,7 +184,6 @@ export default function HelpCentrePage() {
         { href: '/account/delete', label: 'Delete account', hint: 'Remove your account and data.' },
         { href: '/legal/privacy', label: 'Privacy Policy', hint: 'How your data is handled.' },
         { href: '/legal/terms', label: 'Terms & Conditions', hint: 'The rules of using inviteo.' },
-        { href: '/pricing', label: 'Pricing', hint: 'What is free, today and on the roadmap.' },
       ]}
     >
       {/* Quick actions */}

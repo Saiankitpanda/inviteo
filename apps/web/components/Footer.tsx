@@ -26,7 +26,6 @@ export const Footer: React.FC = () => {
 
   const legalLinks = [
     { href: '/help', label: 'Help' },
-    { href: '/pricing', label: 'Pricing' },
     { href: '/support', label: 'Support' },
     { href: '/report', label: 'Report' },
     { href: '/legal/privacy', label: 'Privacy' },
@@ -43,7 +42,7 @@ export const Footer: React.FC = () => {
             <span className="font-serif font-bold text-sm text-foreground leading-none">
               inviteo
             </span>
-            <span className="leading-none">— Bring people together.</span>
+            <span className="leading-none">— Bring people together. Always free.</span>
           </div>
 
           <nav

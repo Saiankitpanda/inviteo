@@ -19,11 +19,11 @@
 | **Invitations** | `/i/[token]` — 3D card that expands in place (FLIP), password unlock, hidden-venue reveal, RSVP with +1s and questionnaires, QR entry pass, ICS + Google Calendar, WhatsApp/native share, playlist suggestions, photo album, comments, event room, confetti. |
 | **Host workspace** | `/app` + `/app/events/[id]` — dashboards, guests with filters/search, co-hosts, reminders (email/web/push), polls, announcements, shared links, random pickers, adult-only mutual Crush & Roses. |
 | **Trust & legal** | `/help` (live FAQ search + accordions), `/support` and `/report` (persisted tickets with reference IDs), `/legal/privacy`, `/legal/terms`, `/legal/cookies`, `/legal/guidelines` on a shared `LegalShell`, `/account/delete`, `/admin`. Brand-only identity — no personal names on any public page. |
-| **Pricing** | `/pricing` — honest Free-now + Coming-soon roadmap, comparison table, FAQ. No fake pricing. |
+| **Always free** | No pricing page, no paid plans. inviteo is free for hosts and guests — always (owner decision 2026-12-01; the former `/pricing` page was removed). |
 | **Chrome & UX** | Glass dock with persistent neon active state (incl. `/login`), phone-friendly notification panel, English/Hindi, system/light/dark, reduced-motion support, timezone-deterministic date rendering (`lib/dates.ts`) so prerendered pages never hydrate-crash. |
 | **Backend** | Firebase Auth + Firestore + Storage with emulator support, `verifyCaller`/`requireEventRole` on privileged routes, scrypt password hashing + HMAC unlock cookies, rate limiting, notification feed, AI suggestions/poster queue, reminder jobs. |
 
-**Verified**: `tsc` 0 errors · `lint` 0 errors · Vitest **88/88 across 18 files** · `next build` 34 routes clean · Playwright QA scripts (`apps/web/scripts/qa-verify.mjs`, `showcase-prod.mjs`) pass locally and against production.
+**Verified**: `tsc` 0 errors · `lint` 0 errors · Vitest **91/91 across 19 files** · `next build` 33 routes clean · Playwright QA scripts (`apps/web/scripts/qa-verify.mjs`, `showcase-prod.mjs`) pass locally and against production.
 
 ---
 
@@ -90,7 +90,7 @@ Prioritised increments the owner can commission next. Each is independently ship
 | R4 | **Memories: first-class photo albums** (upload flow polish, consent, moderation) | Post-event retention | existing album API + Storage rules |
 | R5 | **Collaboration v2** — polls v2, announcements pinning, guest messaging with moderation | Keeps groups inside inviteo | existing room APIs |
 | R6 | **Ads & analytics** — consent-aware, labelled placements only on marketing surfaces (never on invites/RSVP) | Revenue after pilot validation | P14 spec + privacy review |
-| R7 | **Host pro features** — vanity invite links, RSVP analytics, priority support (aligns with `/pricing` Pro card) | First monetisation surface | pricing page already labels them "Coming soon" |
+| R7 | **Host pro features** — vanity invite links, RSVP analytics, priority support | Power-user features for heavy hosts — free, like everything else | none (no monetisation) |
 | R8 | **React Native app** (Android/iOS) | App-store presence | web approval first (per master spec) |
 | R9 | **Ops hardening** — CI (lint/typecheck/unit/build/E2E), Firebase emulator test suite in CI, load testing, error tracking | Confidence to scale past pilot | `TEST_PLAN.md` |
 

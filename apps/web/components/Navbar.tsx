@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/context/AuthContext';
 import { authFetch } from '@/lib/authFetch';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Button } from '@/components/ui/Button';
-import { Settings, LogIn, LogOut, Bell, CalendarDays, Tag, X } from 'lucide-react';
+import { Settings, LogIn, LogOut, Bell, CalendarDays, X } from 'lucide-react';
 
 const NOTIF_CACHE_KEY = 'inviteo_notifications_cache';
 
@@ -163,14 +163,6 @@ export const Navbar: React.FC = () => {
         </Link>
 
         <div className="flex items-center gap-1 min-[360px]:gap-1.5 sm:gap-3">
-          <Link
-            href="/pricing"
-            aria-label="Pricing"
-            className="hidden md:inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-full text-xs font-semibold text-muted hover:text-foreground transition-colors"
-          >
-            <Tag className="w-3.5 h-3.5" />
-            {dict.nav.pricing}
-          </Link>
           <Link
             href="/app"
             aria-label="My Events"

@@ -80,16 +80,18 @@ display only, never payments (excluded by master spec).
 - Cost telemetry per master spec (reads/writes, storage/egress, OTP, function
   latency, queue age); budget alerts, not hard caps.
 
-## R7 — Host pro features (aligns with the /pricing "Pro" card)
+## R7 — Host pro features (free, like everything else)
 
-**Why**: first monetisation surface; the pricing page already labels these
-"Coming soon" — this increment makes them real.
+**Why**: power-user features for heavy hosts. inviteo is free for hosts and
+guests — always (owner decision 2026-12-01: the `/pricing` page was removed
+and there are no paid plans).
 
 - Vanity invite links (owned HTTPS URLs, reserved namespace, moderation).
 - RSVP analytics dashboard (opens, responses over time, funnel).
 - Priority support queue flag.
-- Decision: pricing and billing provider require explicit owner approval;
-  nothing ships with invented prices.
+- Decision: no monetisation, no billing provider. If paid plans are ever
+  reconsidered they require explicit owner approval and a re-added pricing
+  page — nothing ships with invented prices.
 
 ## R8 — React Native app (after web approval)
 

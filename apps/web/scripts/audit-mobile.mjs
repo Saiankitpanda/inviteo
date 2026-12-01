@@ -10,7 +10,6 @@ const ROUTES = [
   { path: '/', name: 'home' },
   { path: '/login', name: 'login' },
   { path: '/sample', name: 'sample' },
-  { path: '/pricing', name: 'pricing' },
   { path: '/help', name: 'help' },
   { path: '/app/templates', name: 'templates' },
   { path: '/app', name: 'dashboard' },
