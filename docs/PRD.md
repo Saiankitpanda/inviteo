@@ -1,6 +1,29 @@
 # Inviteo 2.0 — Product Requirements Document (PRD)
 
 > **Canonical Reference**: [INVITEO_MASTER.md](../INVITEO_MASTER.md) remains the foundational specification. This PRD extends it for **Inviteo 2.0**, upgrading the existing Inviteo Next.js + Firebase application into a production-oriented, mobile-first social event invitation platform.
+>
+> **Status line**: All "Inviteo 2.0" gaps listed in §2.2 are now **shipped and live** (see §0 below). The live record of every phase is [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md).
+
+---
+
+## 0. Current State — shipped and live today (Phases 1–10)
+
+**Production**: https://www.inviteo.me · deploy via `git push` to `master` (Vercel auto-deploys) · owner approval required before each production push.
+
+| Area | What is live |
+|---|---|
+| **Landing** | Editorial glassmorphism homepage, iMessage-style group-chat demo on a 3D phone with a phone-style push-notification preview, 4 curated 3D invite cards, create→share→celebrate journey. |
+| **Auth** | Google (primary) + phone OTP, local demo hosts/guests on emulator/preview, sign-out dialog, session persistence across reloads and Safari/Firefox/iPhone. |
+| **Event builder** | `/app/events/new` — Quick/Full setup, 20-theme engine + 6 fonts + animated background effects, custom covers with cropping, emoji/sticker packs, Google Places autofill, Meet/Drive/Calendar generation, date & time picker, live 3D preview, publish idempotency. |
+| **Themes** | `/app/templates` — pausing 3D orbit of 10 studio themes with filters, Preview and Use actions. |
+| **Invitations** | `/i/[token]` — 3D card that expands in place (FLIP), password unlock, hidden-venue reveal, RSVP with +1s and questionnaires, QR entry pass, ICS + Google Calendar, WhatsApp/native share, playlist suggestions, photo album, comments, event room, confetti. |
+| **Host workspace** | `/app` + `/app/events/[id]` — dashboards, guests with filters/search, co-hosts, reminders (email/web/push), polls, announcements, shared links, random pickers, adult-only mutual Crush & Roses. |
+| **Trust & legal** | `/help` (live FAQ search + accordions), `/support` and `/report` (persisted tickets with reference IDs), `/legal/privacy`, `/legal/terms`, `/legal/cookies`, `/legal/guidelines` on a shared `LegalShell`, `/account/delete`, `/admin`. Brand-only identity — no personal names on any public page. |
+| **Pricing** | `/pricing` — honest Free-now + Coming-soon roadmap, comparison table, FAQ. No fake pricing. |
+| **Chrome & UX** | Glass dock with persistent neon active state (incl. `/login`), phone-friendly notification panel, English/Hindi, system/light/dark, reduced-motion support, timezone-deterministic date rendering (`lib/dates.ts`) so prerendered pages never hydrate-crash. |
+| **Backend** | Firebase Auth + Firestore + Storage with emulator support, `verifyCaller`/`requireEventRole` on privileged routes, scrypt password hashing + HMAC unlock cookies, rate limiting, notification feed, AI suggestions/poster queue, reminder jobs. |
+
+**Verified**: `tsc` 0 errors · `lint` 0 errors · Vitest **88/88 across 18 files** · `next build` 34 routes clean · Playwright QA scripts (`apps/web/scripts/qa-verify.mjs`, `showcase-prod.mjs`) pass locally and against production.
 
 ---
 
@@ -52,3 +75,23 @@
 ### 3.3 Support, Legal & Moderation
 - Users can submit persisted support tickets and abuse reports.
 - Legal pages keep unverified company registration details configurable via environment/config constants.
+
+---
+
+## 4. Roadmap — build on top of the current app
+
+Prioritised increments the owner can commission next. Each is independently shippable; gates follow the execution protocol in `INVITEO_MASTER.md`. Full acceptance detail lives in [ROADMAP.md](./ROADMAP.md).
+
+| # | Increment | Value | Depends on |
+|---|---|---|---|
+| R1 | **Legal & launch hygiene** — real entity name/registration/grievance officer via env vars, Google OAuth consent published to Production as inviteo, custom auth domain | Removes "pending legal review" placeholders; professional OAuth consent screen | none (manual Google Cloud steps) |
+| R2 | **Waitlist, capacity & guest approval** | Bigger events, oversubscribed parties | FR06 transactions (already speced) |
+| R3 | **Registries, gift links & costs display** (no payments/settlements) | Weddings & occasions monetise invites themselves | event model already carries cost/UPI fields |
+| R4 | **Memories: first-class photo albums** (upload flow polish, consent, moderation) | Post-event retention | existing album API + Storage rules |
+| R5 | **Collaboration v2** — polls v2, announcements pinning, guest messaging with moderation | Keeps groups inside inviteo | existing room APIs |
+| R6 | **Ads & analytics** — consent-aware, labelled placements only on marketing surfaces (never on invites/RSVP) | Revenue after pilot validation | P14 spec + privacy review |
+| R7 | **Host pro features** — vanity invite links, RSVP analytics, priority support (aligns with `/pricing` Pro card) | First monetisation surface | pricing page already labels them "Coming soon" |
+| R8 | **React Native app** (Android/iOS) | App-store presence | web approval first (per master spec) |
+| R9 | **Ops hardening** — CI (lint/typecheck/unit/build/E2E), Firebase emulator test suite in CI, load testing, error tracking | Confidence to scale past pilot | `TEST_PLAN.md` |
+
+**Current engineering north stars** (from `INVITEO_MASTER.md` §Build): 10k accounts / 1k DAU, warm public reads p95 ≤ 200 ms, 99.9% availability objective, ₹5,000/month infra planning ceiling, no billable services without owner approval.

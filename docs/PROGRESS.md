@@ -1,5 +1,12 @@
 # Execution Progress & Milestone Ledger
 
+> **Frozen historical ledger.** This document records the original M1–M6
+> execution (Stages 1–7 below). Current work lives in
+> [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) (Phases 1–10, shipped
+> and deployed). For what to build next, see
+> [ROADMAP.md](./ROADMAP.md), [PRD.md](./PRD.md) §0/§4 and
+> [INVITEO_MASTER.md](../INVITEO_MASTER.md) §6.
+
 ## Status Overview
 All stages (Foundation, Authentication, Event Creation, Invitations & RSVP, Event Dashboard, Event Space & Collaboration, Reminders & Notifications) are implemented, backed by genuine live Firebase Emulators (Firestore, Auth, Storage) and verified with automated test suites and browser screenshots.
 

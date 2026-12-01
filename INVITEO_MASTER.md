@@ -466,6 +466,21 @@ All actual binaries and vectors ship alongside this Markdown in the ZIP. Relativ
 
 > Read `INVITEO_MASTER.md` in full and follow it as the canonical specification. Inspect `docs/PROGRESS.md`, existing source and all assets before changes. Preserve the asset manifest and original reference files. Implement M1 only, using the defined routes, local mock adapters, responsive glassmorphism, actual English/Hindi translations and accessibility rules. Verify with real commands, document results and show desktop/mobile screenshots. Stop for my approval. Do not provision cloud resources, deploy, add expense splitting or begin native development. Teach me the architecture and data flow of every slice.
 
-## 5. Current state
+## 5. Current state (2026-12-01)
 
-Documentation and assets exist. No application implementation, live Firebase integration, load test, or deployment is claimed. The owner must approve M1 before M2. The name is fixed for development, not verified for commercial clearance.
+The application is fully implemented, tested and deployed. Phases 1–10 are complete (see `docs/IMPLEMENTATION_STATUS.md`, the living ledger) and production runs at **https://www.inviteo.me** (Vercel auto-deploys from `master`; every production push requires explicit owner approval).
+
+Shipped beyond the original M1 gate: Firebase Auth (Google + phone OTP) with local demo sessions, 20-theme invitation engine, `/app` host workspace, `/i/[token]` 3D invitation + RSVP, reminders/co-hosts/polls/rooms/albums, AI studio, greeting cards, trust & legal pages, `/pricing`, and the glass-dock navigation with persistent active states. Verified: `tsc` 0 errors, `lint` 0 errors, Vitest 88/88, `next build` 34 routes, Playwright QA green locally and in production (320/390/768/1024/1440, Hindi, reduced motion, keyboard focus, timezone matrix).
+
+The brand name remains **inviteo** (lowercase); commercial name clearance and the legal entity details are still launch gates. No payments, expense splitting, public event discovery, ads inside invites/RSVP, or native app code exists. Firebase paid services are not provisioned.
+
+## 6. Building on top of this spec (next-phase protocol)
+
+1. **Read first**: `docs/IMPLEMENTATION_STATUS.md` (what is live), `docs/PRD.md` §0 and §4 (current state + roadmap), `docs/ROADMAP.md` (acceptance criteria per increment), `docs/DEVELOPMENT.md` (how to run and verify), then this file for constraints that never change (security, privacy, assets, scope exclusions).
+2. **Plan in `docs/PROGRESS.md`**: proposed changes, affected paths, test plan, risks — before coding.
+3. **Build in vertical slices** using the shared components (`LegalShell`, `InviteCardRenderer`, `EventPreview3D`, `GlassDock`, ui primitives), the i18n dictionaries (English + Hindi parity), and the design tokens in `packages/tokens/theme.css`. Keep `apps/web/src/` untouched; it is excluded from the TypeScript project.
+4. **Preserve assets**: never delete, rename, overwrite or regenerate anything under `public/assets/` or `apps/web/public/assets/`. Reference them as `/assets/...`.
+5. **Enforce the boundaries**: `verifyCaller`/`requireEventRole` on every privileged route; no `firebase-admin` in client bundles; no credentials in git; no fake pricing/testimonials; brand-only identity on all public pages.
+6. **Render dates deterministically**: any date shown in server-rendered markup must use `lib/dates.ts` helpers with an explicit IANA zone — implicit local-timezone math causes hydration crashes for Indian visitors (fixed in Phase 10, do not regress).
+7. **Verify before closing a phase**: `npx tsc --noEmit --project apps/web/tsconfig.json`, `npm run lint`, `npx vitest run --config apps/web/vitest.config.ts`, `npm run build`, then the Playwright QA scripts. Record exit codes and screenshots; update `docs/IMPLEMENTATION_STATUS.md` and commit.
+8. **Stop at the gate**: no production deployment, billable resource, or milestone advance without explicit owner approval.

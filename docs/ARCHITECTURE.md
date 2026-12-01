@@ -55,3 +55,46 @@ flowchart TD
 ### 3.4 Provider-Independent AI Service (Phase 6)
 - Abstract `AIProvider` interface in `apps/web/lib/ai/` accepts natural-language prompts and returns Zod-validated structured JSON (`title`, `description`, `themeId`, `questionnaire`, `activities`, `reminders`).
 - Poster generation runs asynchronously via a job queue with per-user rate limits, generation budgets, and deterministic non-AI fallbacks.
+
+---
+
+## 4. Phase 9–10 Additions (current)
+
+### 4.1 Shared 3D invitation system
+- `InviteCardRenderer` (`components/InviteCardRenderer.tsx`) is the single 3D
+  card behind `/i/[token]`, `/sample`, `/app/cards` and the builder preview:
+  1000px perspective, layered `translateZ` depth, `rotate3d` hover flip,
+  reduced-motion fallback. The invite page expands the same card in place via a
+  FLIP transition (`lib/flip.ts`) — no duplicate render, no route change.
+
+### 4.2 Deterministic dates (`lib/dates.ts`)
+- All server-rendered dates format in an explicit IANA zone
+  (`badgeMonth`/`badgeDay`/`formatEventWhen`/`clientTimeZone`). Components
+  accept a `timeZone` prop (`EventPreview3D`) or read `data.timeZone`
+  (`InviteCardRenderer`). Rationale: implicit local-timezone math makes Vercel's
+  UTC prerender disagree with Indian browsers and crashes hydration (fixed in
+  Phase 10; unit-tested).
+
+### 4.3 Navigation state (`lib/dockNav.ts`)
+- Pure, unit-tested functions (`normalizePath`, `activeDockItem`,
+  `dockVisibleOn`) drive the glass dock's persistent neon active state across
+  `/`, `/app/**` and `/login` — including the signed-out case that previously
+  hid the dock entirely.
+
+### 4.4 Trust pages (`components/legal/`)
+- `LegalShell` + `LegalSection` render Help, Report, Support, Pricing and all
+  legal pages from one editorial system: mobile jump-rail, sticky desktop ToC,
+  related-pages footer, brand-only identity. Client pages ship metadata via
+  `layout.tsx`.
+
+### 4.5 Notification UX
+- The navbar notification panel is a full-width fixed sheet on phones and an
+  anchored `w-80` dropdown on desktop; rows are phone-style (icon, text, event,
+  relative time). The homepage phone demo renders a realistic push-notification
+  banner inside the device mockup (`HomeDemoAnimation`), timeline-driven and
+  reduced-motion safe.
+
+### 4.6 QA harness (`apps/web/scripts/`)
+- `qa-verify.mjs` (local), `showcase-prod.mjs` (production) and `verify-tz.mjs`
+  (timezone matrix) encode the acceptance checks as executable Playwright
+  scripts; screenshots land in `scripts/shots/` (gitignored).
