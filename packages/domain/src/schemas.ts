@@ -196,7 +196,39 @@ export const votePollSchema = z.object({
 });
 export type VotePollInput = z.infer<typeof votePollSchema>;
 
-export const updateEventSchema = createEventSchema.partial().extend({
+/**
+ * Partial update: nothing here may carry a default. Zod 4 keeps applying
+ * `.default()` inside `.partial()`, which silently reset timeZone, category,
+ * template, cover, visibility and rsvpSettings on every edit.
+ */
+export const updateEventSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(120).optional(),
+  description: z.string().max(2000).optional(),
+  category: z.string().optional(),
+  templateId: z.string().optional(),
+  coverPath: z.string().optional(),
+  startAt: z.string().min(1).optional(),
+  endAt: z.string().nullable().optional(),
+  timeZone: z.string().min(1).optional(),
+  location: z
+    .object({
+      name: z.string().min(1, 'Location name is required'),
+      address: z.string().optional(),
+      isOnline: z.boolean().optional(),
+      onlineUrl: z.string().optional(),
+      hideUntilRsvp: z.boolean().optional(),
+    })
+    .optional(),
+  visibility: z.enum(['public', 'unlisted', 'private', 'restricted']).optional(),
+  rsvpSettings: z
+    .object({
+      allowPlusOnes: z.boolean().optional(),
+      maxPlusOnesPerGuest: z.number().int().min(0).max(10).optional(),
+      capacity: z.number().int().positive().nullable().optional(),
+      rsvpDeadline: z.string().nullable().optional(),
+      requireApproval: z.boolean().optional(),
+    })
+    .optional(),
   status: z.enum(['draft', 'published', 'archived', 'cancelled']).optional(),
 });
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;

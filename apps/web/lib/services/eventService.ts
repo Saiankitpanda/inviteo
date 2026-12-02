@@ -1,5 +1,6 @@
 import { adminDb } from '@/lib/firebase/admin';
 import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } from '@inviteo/domain';
+import { mergeEventUpdate } from '@/lib/server/mergeEventUpdate';
 import crypto from 'crypto';
 import {
   isLocalStoreEnabled,
@@ -219,8 +220,7 @@ export class EventService {
 
       const current = snap.data();
       const updated = {
-        ...current,
-        ...updates,
+        ...mergeEventUpdate(current, updates),
         version: (current?.version || 1) + 1,
         updatedAt: new Date().toISOString(),
       };

@@ -24,6 +24,7 @@ import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
 import { clientTimeZone } from '@/lib/dates';
+import { isEmojiToken } from '@/lib/emojiToken';
 import {
   createGoogleMeetLink,
   createGoogleMeetLinkWithToken,
@@ -353,6 +354,7 @@ export default function NewEventPage() {
   const [customCoverUrl, setCustomCoverUrl] = useState('');
   const [cropperOpen, setCropperOpen] = useState(false);
   const [emojiDecorations, setEmojiDecorations] = useState<string[]>([]);
+  const [emojiHint, setEmojiHint] = useState(false);
   const [stickerId, setStickerId] = useState('');
   const [accentColor, setAccentColor] = useState('');
   const [coverMode, setCoverMode] = useState<'gradient' | 'solid'>('gradient');
@@ -1367,6 +1369,7 @@ export default function NewEventPage() {
         backgroundMode: styleMode === 'custom' ? coverMode : 'gradient',
         coverPath: styleMode === 'custom' ? customCoverUrl || undefined : undefined,
         startAt,
+        timeZone: clientTimeZone(),
         locationName: locationName || tr('Venue location', 'इवेंट की जगह'),
         address: isOnline ? '' : address,
         isOnline,
@@ -1672,7 +1675,7 @@ export default function NewEventPage() {
                               <button key={emoji} type="button" aria-pressed={emojiDecorations.includes(emoji)} onClick={() => toggleEmoji(emoji)} className={`text-xl w-10 h-10 rounded-lg ${emojiDecorations.includes(emoji) ? 'bg-[#D7FF00] text-[#151515]' : 'bg-[#221f1c]'}`}>{emoji}</button>
                             ))}
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <input
                               type="text"
                               placeholder={tr('Type or paste any custom emoji (e.g. 🎧)', 'कोई भी अपनी पसंद का इमोजी टाइप या पेस्ट करें (उदा. 🎧)')}
@@ -1681,9 +1684,12 @@ export default function NewEventPage() {
                                 if (e.key === 'Enter') {
                                   e.preventDefault();
                                   const val = e.currentTarget.value.trim();
-                                  if (val) {
+                                  if (val && isEmojiToken(val)) {
                                     toggleEmoji(val);
                                     e.currentTarget.value = '';
+                                    setEmojiHint(false);
+                                  } else if (val) {
+                                    setEmojiHint(true);
                                   }
                                 }
                               }}
@@ -1692,6 +1698,11 @@ export default function NewEventPage() {
                             <span className="text-[11px] text-[#777777] shrink-0">
                               {emojiDecorations.length}/{MAX_EMOJI_DECORATIONS} · {tr('Press Enter', 'Enter दबाएं')}
                             </span>
+                            {emojiHint && (
+                              <span role="alert" className="basis-full text-[11px] text-[#ff7a7a]">
+                                {tr('Only emoji can be added here, not text.', 'यहां सिर्फ़ इमोजी जोड़े जा सकते हैं, टेक्स्ट नहीं।')}
+                              </span>
+                            )}
                           </div>
                           <div className="flex flex-wrap gap-2">
                             {STICKERS.map((sticker) => (
@@ -1885,13 +1896,13 @@ export default function NewEventPage() {
 
       {previewModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto"
+          className="fixed inset-0 z-[110] flex justify-center bg-black/70 backdrop-blur-sm px-4 pb-4 pt-20 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-label={tr('Full invitation preview', 'पूरे निमंत्रण का पूर्वावलोकन')}
           onClick={() => setPreviewModalOpen(false)}
         >
-          <div className="relative w-full max-w-2xl my-8 space-y-3" onClick={(e) => e.stopPropagation()}>
+          <div className="relative w-full max-w-2xl my-auto space-y-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-end">
               <Button type="button" variant="secondary" size="sm" onClick={() => setPreviewModalOpen(false)}>
                 {tr('Close Preview', 'पूर्वावलोकन बंद करें')}

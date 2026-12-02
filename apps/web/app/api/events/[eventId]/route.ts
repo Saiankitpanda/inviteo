@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { EventService } from '@/lib/services/eventService';
 import { adminDb } from '@/lib/firebase/admin';
 import { updateEventSchema } from '@inviteo/domain';
+import { onlyEmojiTokens } from '@/lib/emojiToken';
 import { normalizeExternalUrl } from '@/lib/url';
 import { requireEventRole } from '@/lib/server/auth';
 import { isLocalStoreEnabled, localGetEvent, localUpdateEvent } from '@/lib/server/localEventStore';
@@ -49,7 +50,7 @@ export async function PATCH(
     if (typeof body.mapsUrlOverride === 'string') extras.mapsUrlOverride = normalizeExternalUrl(body.mapsUrlOverride).slice(0, 500);
     if (typeof body.accentColor === 'string') extras.accentColor = body.accentColor.slice(0, 9);
     if (typeof body.stickerId === 'string') extras.stickerId = body.stickerId.slice(0, 32);
-    if (Array.isArray(body.emojiDecorations)) extras.emojiDecorations = body.emojiDecorations.slice(0, 6);
+    if (Array.isArray(body.emojiDecorations)) extras.emojiDecorations = onlyEmojiTokens(body.emojiDecorations, 6);
     if (typeof body.showPlaylist === 'boolean') extras.showPlaylist = body.showPlaylist;
     if (typeof body.showPhotos === 'boolean') extras.showPhotos = body.showPhotos;
     if (typeof body.dressCode === 'string') extras.dressCode = body.dressCode.trim().slice(0, 300);

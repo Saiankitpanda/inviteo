@@ -44,6 +44,7 @@ import {
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { EMOJI_SET } from '@/lib/emoji';
+import { clientTimeZone } from '@/lib/dates';
 import { launchConfetti } from '@/lib/confetti';
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
@@ -82,6 +83,15 @@ function inviteCategoryLabel(
   }
   if (invitation.category && invitation.category !== 'birthday') return invitation.category;
   return fallback;
+}
+
+/**
+ * Events saved with the schema default "UTC" carry no real zone, so show them in
+ * the viewer's own zone instead of printing 12:30 PM UTC for a 6:00 PM IST event.
+ */
+function eventTimeZone(stored?: string): string {
+  if (stored && stored !== 'UTC') return stored;
+  return clientTimeZone();
 }
 
 function formatEventDate(startAt: string, timeZone?: string, locale?: string): string {
@@ -136,6 +146,10 @@ export default function PublicInvitationPage() {
   const [links, setLinks] = useState<any[]>([]);
   const [photos, setPhotos] = useState<any[]>([]);
   const [comments, setComments] = useState<any[]>([]);
+  const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [polls, setPolls] = useState<any[]>([]);
+  const [myVotes, setMyVotes] = useState<Record<string, string[]>>({});
+  const [votingPollId, setVotingPollId] = useState<string | null>(null);
 
   // RSVP Form State (initial response must be null per RSVP Controller V3 spec)
   const [status, setStatus] = useState<RsvpChoice | null>(null);
@@ -200,6 +214,44 @@ export default function PublicInvitationPage() {
     }
   };
 
+  const loadUpdates = async () => {
+    try {
+      const res = await authFetch(`/api/invitations/${token}/updates`);
+      const data = await res.json();
+      if (data.success) {
+        setAnnouncements(data.announcements || []);
+        setPolls(data.polls || []);
+        setMyVotes(data.myVotes || {});
+      }
+    } catch {
+      // best-effort
+    }
+  };
+
+  const handleVote = async (pollId: string, optionId: string) => {
+    if (!guestSignedIn) {
+      showToast(tr('Sign in to vote in this poll.', 'इस पोल में वोट देने के लिए साइन इन करें।'), 'error');
+      return;
+    }
+    setVotingPollId(pollId);
+    try {
+      const res = await authFetch(`/api/invitations/${token}/updates`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pollId, optionIds: [optionId] }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.poll) {
+        showToast(data.error || tr('Could not record that vote.', 'आपका वोट दर्ज नहीं हो सका।'), 'error');
+        return;
+      }
+      setPolls((prev) => prev.map((p) => (p.id === pollId ? data.poll : p)));
+      setMyVotes((prev) => ({ ...prev, [pollId]: [optionId] }));
+    } finally {
+      setVotingPollId(null);
+    }
+  };
+
   const loadInvite = async () => {
     setLoading(true);
     setError(null);
@@ -218,8 +270,9 @@ export default function PublicInvitationPage() {
       }
       setLocked(false);
 
-      // Fetch comments
+      // Fetch comments, host announcements and polls
       loadComments();
+      loadUpdates();
 
       // Best-effort: fetch event space extras (playlist + public photos)
       const eventId = data.invitation.id;
@@ -675,7 +728,7 @@ export default function PublicInvitationPage() {
     const next = encodeURIComponent(`/i/${token}`);
     const gateMeta = [
       invitation.startAt
-        ? `${formatEventDate(invitation.startAt, invitation.timeZone, displayLocale)} · ${formatEventTime(invitation.startAt, invitation.timeZone, displayLocale)}`
+        ? `${formatEventDate(invitation.startAt, eventTimeZone(invitation.timeZone), displayLocale)} · ${formatEventTime(invitation.startAt, eventTimeZone(invitation.timeZone), displayLocale)}`
         : '',
       invitation.location?.name || '',
     ]
@@ -703,7 +756,7 @@ export default function PublicInvitationPage() {
             metaText={gateMeta}
             coverImage={invitation.coverPath || undefined}
             emojis={invitation.emojiDecorations}
-            timeZone={invitation.timeZone}
+            timeZone={eventTimeZone(invitation.timeZone)}
           />
         </div>
         <p className={styles.stateText} style={{ fontSize: '0.78rem', textAlign: 'center' }}>
@@ -815,7 +868,7 @@ export default function PublicInvitationPage() {
     backgroundMode: (invitation.themeConfig?.coverStyle === 'solid' ? 'solid' : 'gradient') as 'solid' | 'gradient',
     coverPath: invitation.coverPath,
     startAt: invitation.startAt,
-    timeZone: invitation.timeZone,
+    timeZone: eventTimeZone(invitation.timeZone),
     locationName: invitation.location?.name,
     address: invitation.location?.address,
     isOnline,
@@ -945,6 +998,105 @@ export default function PublicInvitationPage() {
                   </section>
                 )}
 
+                {/* Host announcements */}
+                {announcements.length > 0 && (
+                  <section className={styles.section} aria-labelledby="invite-announcements-title">
+                    <p id="invite-announcements-title" className={styles.sectionTitle}>
+                      {tr('Announcements', 'घोषणाएं')}
+                    </p>
+                    <div className="space-y-3">
+                      {announcements.map((a) => (
+                        <article
+                          key={a.id}
+                          className={styles.hostCard}
+                          style={a.isPinned ? { borderColor: 'var(--invite-accent)' } : undefined}
+                        >
+                          <div>
+                            <p className={styles.hostCardName}>
+                              {a.isPinned ? '📌 ' : ''}
+                              {a.title}
+                            </p>
+                            <p className={styles.hostCardBio} style={{ whiteSpace: 'pre-wrap' }}>{a.content}</p>
+                            {a.createdAt && (
+                              <p className="mt-1 text-xs opacity-70">
+                                {new Date(a.createdAt).toLocaleDateString(locale === 'hi' ? dateLocale : undefined, { month: 'short', day: 'numeric' })}
+                              </p>
+                            )}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* Host polls */}
+                {polls.length > 0 && (
+                  <section className={styles.section} aria-labelledby="invite-polls-title">
+                    <p id="invite-polls-title" className={styles.sectionTitle}>
+                      {tr('Polls', 'पोल')}
+                    </p>
+                    <div className="space-y-4">
+                      {polls.map((poll) => {
+                        const mine = myVotes[poll.id];
+                        const voted = Boolean(mine && mine.length > 0);
+                        const total = poll.options.reduce((sum: number, o: any) => sum + (o.voteCount || 0), 0);
+                        return (
+                          <div key={poll.id} className="space-y-2">
+                            <p className="text-sm font-semibold" style={{ color: 'var(--invite-text)' }}>
+                              {poll.question}
+                            </p>
+                            {poll.options.map((opt: any) => {
+                              const pct = total > 0 ? Math.round(((opt.voteCount || 0) / total) * 100) : 0;
+                              const chosen = voted && mine.includes(opt.id);
+                              const locked = voted || poll.closed;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  disabled={locked || votingPollId === poll.id}
+                                  aria-pressed={chosen}
+                                  onClick={() => handleVote(poll.id, opt.id)}
+                                  className="relative w-full min-h-[44px] overflow-hidden rounded-xl border px-3 py-2 text-left text-sm"
+                                  style={{
+                                    borderColor: chosen ? 'var(--invite-accent)' : 'var(--invite-border-soft)',
+                                    color: 'var(--invite-text)',
+                                    background: 'color-mix(in srgb, var(--invite-surface) 60%, transparent)',
+                                  }}
+                                >
+                                  {locked && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute inset-y-0 left-0"
+                                      style={{
+                                        width: `${pct}%`,
+                                        background: 'color-mix(in srgb, var(--invite-accent) 22%, transparent)',
+                                      }}
+                                    />
+                                  )}
+                                  <span className="relative flex items-center justify-between gap-3">
+                                    <span className="font-medium">
+                                      {chosen ? '✓ ' : ''}
+                                      {opt.text}
+                                    </span>
+                                    {locked && (
+                                      <span className="text-xs opacity-80">
+                                        {opt.voteCount || 0} {(opt.voteCount || 0) === 1 ? tr('vote', 'वोट') : tr('votes', 'वोट')} · {pct}%
+                                      </span>
+                                    )}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                            {poll.closed && (
+                              <p className="text-xs opacity-70">{tr('This poll is closed.', 'यह पोल बंद हो चुका है।')}</p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+
                 {/* Section A — Event information */}
                 <section className={styles.section} aria-labelledby="invite-event-details-title">
                   <p className={styles.sectionTitle}>{dict.invite.eventDetails}</p>
@@ -963,11 +1115,11 @@ export default function PublicInvitationPage() {
                       <div>
                         <span className={styles.infoLabel}>{dict.invite.startsAt}</span>
                         <span className={styles.infoValue}>
-                          {formatEventDate(invitation.startAt, invitation.timeZone, displayLocale)}
+                          {formatEventDate(invitation.startAt, eventTimeZone(invitation.timeZone), displayLocale)}
                         </span>{' · '}
                         <span className={styles.infoSub}>
-                          {formatEventTime(invitation.startAt, invitation.timeZone, displayLocale)}
-                          {invitation.timeZone ? ` · ${invitation.timeZone}` : ''}
+                          {formatEventTime(invitation.startAt, eventTimeZone(invitation.timeZone), displayLocale)}
+                          {eventTimeZone(invitation.timeZone) ? ` · ${eventTimeZone(invitation.timeZone)}` : ''}
                         </span>
                       </div>
                     </li>
@@ -979,7 +1131,7 @@ export default function PublicInvitationPage() {
                         <div>
                           <span className={styles.infoLabel}>{dict.invite.endsAt}</span>
                           <span className={styles.infoValue}>
-                            {formatEventTime(invitation.endAt, invitation.timeZone, displayLocale)}
+                            {formatEventTime(invitation.endAt, eventTimeZone(invitation.timeZone), displayLocale)}
                           </span>
                         </div>
                       </li>

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { onlyEmojiTokens } from '@/lib/emojiToken';
 
 interface EmojiWallpaperProps {
   emojis: string[];
@@ -26,8 +27,9 @@ const SLOTS: Array<{ top: string; left: string; size: number; rotate: number; op
   { top: '88%', left: '58%', size: 34, rotate: -12, opacity: 0.9 },
 ];
 
-export function EmojiWallpaper({ emojis, variant = 'cover' }: EmojiWallpaperProps) {
-  if (!emojis || emojis.length === 0) return null;
+export function EmojiWallpaper({ emojis: rawEmojis, variant = 'cover' }: EmojiWallpaperProps) {
+  const emojis = onlyEmojiTokens(rawEmojis, 12);
+  if (emojis.length === 0) return null;
 
   const scaleFactor = variant === 'card3d' ? 0.72 : 1;
   const baseOpacity = variant === 'backdrop' ? 0.24 : variant === 'card3d' ? 0.42 : 0.92;

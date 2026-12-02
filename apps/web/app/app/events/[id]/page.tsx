@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/Badge';
 import { DateTimeField } from '@/components/DateTimeField';
 import { MeetLinkField } from '@/components/MeetLinkField';
 import { toLocalInputValue } from '@/lib/dateTimeValue';
+import { clientTimeZone } from '@/lib/dates';
 import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } from '@inviteo/domain';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl, buildGoogleCalendarUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
@@ -792,6 +793,7 @@ export default function ManageEventPage() {
         title: editForm.title.trim() || event?.title,
         description: editForm.description,
         startAt: editForm.startAt ? new Date(editForm.startAt).toISOString() : undefined,
+        ...(editForm.startAt ? { timeZone: clientTimeZone() } : {}),
         location: {
           name: editForm.locationName.trim() || event?.location?.name || 'TBA',
           address: editForm.address,

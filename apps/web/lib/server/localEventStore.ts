@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import os from 'os';
+import { mergeEventUpdate } from '@/lib/server/mergeEventUpdate';
 
 type StoreShape = {
   events: Record<string, any>;
@@ -199,7 +200,7 @@ export function localUpdateEvent(eventId: string, patch: Record<string, unknown>
   const store = readStore();
   const existing = store.events[eventId];
   if (!existing) return null;
-  const next = { ...existing, ...patch, updatedAt: new Date().toISOString() };
+  const next = { ...mergeEventUpdate(existing, patch), updatedAt: new Date().toISOString() };
   store.events[eventId] = next;
   writeStore(store);
   return next;

@@ -3,6 +3,7 @@ import { EventService } from '@/lib/services/eventService';
 import { createEventSchema } from '@inviteo/domain';
 import { adminDb } from '@/lib/firebase/admin';
 import { normalizeExternalUrl } from '@/lib/url';
+import { onlyEmojiTokens } from '@/lib/emojiToken';
 import { developerSessionAllowed, verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
 import { hashEventPassword } from '@/lib/server/password';
 import { isLocalStoreEnabled, localListEvents } from '@/lib/server/localEventStore';
@@ -160,9 +161,7 @@ export async function POST(req: NextRequest) {
     const publishNow = Boolean(body.publish);
 
     const extras = {
-      emojiDecorations: Array.isArray(rawEvent.emojiDecorations)
-        ? rawEvent.emojiDecorations.filter((e: unknown) => typeof e === 'string' && e.length <= 8).slice(0, 6)
-        : [],
+      emojiDecorations: onlyEmojiTokens(rawEvent.emojiDecorations, 6),
       stickerId: typeof rawEvent.stickerId === 'string' ? rawEvent.stickerId.slice(0, 32) : '',
       accentColor:
         typeof rawEvent.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(rawEvent.accentColor)

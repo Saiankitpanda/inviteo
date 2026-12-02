@@ -259,3 +259,11 @@
 ## Google Search Console verification token — 2026-11-28
 - Production HTML now always emits the full Search Console token `ZNm_nHBZSkquCi20E9iP8qFZELDGvSKCDo1cdd7oLJU`.
 - A truncated Vercel env value can no longer override it. DNS TXT for a Domain property is the same string with the `google-site-verification=` prefix.
+
+## Event time zone, preview modal, announcements and polls on the invite — 2026-12-02
+- Editing an event no longer resets its time zone, theme, category, capacity, plus-ones or visibility. `updateEventSchema` is an explicit all-optional object with no defaults (Zod 4 applied `.default()` values through `.partial()`), and `mergeEventUpdate` deep-merges `location` and `rsvpSettings`.
+- The create preview and the host edit form send the browser's IANA time zone. The invite page uses the stored zone; events saved earlier as `UTC` are shown in the viewer's zone because the original zone cannot be recovered.
+- The full-invite preview modal clears the sticky header, so Close Preview is no longer clipped.
+- Custom decoration input accepts emoji only (`lib/emojiToken.ts`), on create, on PATCH, and when rendering saved events, so text such as "abc" no longer repeats over the cover.
+- Host announcements and polls now show on `/i/[token]` (new `GET`/`POST /api/invitations/[token]/updates`; honours the password unlock). Signed-in guests vote once per option set; results appear after voting or when a poll is closed.
+- Event announcement and poll routes now require a co-host or owner for GET, create and delete, and take the author or voter from the verified caller.
