@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/Button';
 import { Settings, LogIn, LogOut, Bell, CalendarDays, X } from 'lucide-react';
 
 const NOTIF_CACHE_KEY = 'inviteo_notifications_cache';
+const NOTIF_SEEN_KEY = 'inviteo_notifications_seen';
+const NOTIF_SEEN_LIMIT = 100;
 
 type NotificationItem = {
   id: string;
@@ -39,6 +41,20 @@ function formatWhen(at: NotificationItem['at']): string {
   return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
+/** Identity of one notification state: a new RSVP or an updated one gets a new key. */
+function notifKey(n: NotificationItem): string {
+  const at = typeof n.at === 'string' ? n.at : JSON.stringify(n.at ?? '');
+  return `${n.id}@${at}`;
+}
+
+function persistSeen(uid: string, keys: string[]) {
+  try {
+    localStorage.setItem(`${NOTIF_SEEN_KEY}_${uid}`, JSON.stringify(keys));
+  } catch {
+    // ignore quota
+  }
+}
+
 const KIND_EMOJI: Record<string, string> = {
   rsvp: '🎉',
   photo: '📸',
@@ -51,6 +67,7 @@ export const Navbar: React.FC = () => {
   const { dict } = useAppTheme();
   const router = useRouter();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [seenKeys, setSeenKeys] = useState<string[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -70,6 +87,30 @@ export const Navbar: React.FC = () => {
       setSigningIn(false);
     }
   };
+
+  useEffect(() => {
+    if (!user) {
+      setSeenKeys([]);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(`${NOTIF_SEEN_KEY}_${user.uid}`);
+      const parsed = raw ? JSON.parse(raw) : [];
+      setSeenKeys(Array.isArray(parsed) ? parsed.filter((k) => typeof k === 'string') : []);
+    } catch {
+      setSeenKeys([]);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!notifOpen || !user) return;
+    setSeenKeys((prev) => {
+      const next = [...new Set([...prev, ...notifications.map(notifKey)])].slice(-NOTIF_SEEN_LIMIT);
+      if (next.length === prev.length && next.every((key, index) => key === prev[index])) return prev;
+      persistSeen(user.uid, next);
+      return next;
+    });
+  }, [notifOpen, notifications, user]);
 
   useEffect(() => {
     if (!user) return;
@@ -186,7 +227,7 @@ export const Navbar: React.FC = () => {
                   aria-label={dict.nav.notifications}
                 >
                   <Bell className="w-4 h-4" />
-                  {notifications.length > 0 && (
+                  {notifications.some((n) => !seenKeys.includes(notifKey(n))) && (
                     <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-pink" />
                   )}
                 </button>
