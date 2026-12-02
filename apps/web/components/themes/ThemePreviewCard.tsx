@@ -1,5 +1,9 @@
+'use client';
+
 import React from 'react';
 import type { InviteThemeConfig } from '@/lib/themes';
+import { useAppTheme } from '@/lib/context/ThemeContext';
+import { themeCategoryLabel, themeName } from '@/lib/themesHi';
 import { inkOnPastel, toPastel } from '@/lib/pastel';
 import styles from './ThemePreviewCard.module.css';
 
@@ -19,8 +23,35 @@ const SAMPLE: Record<string, { month: string; day: string; line: string }> = {
   'christmas-party': { month: 'Dec', day: '25', line: 'Lights on' },
 };
 
+const MONTHS_HI: Record<string, string> = { Dec: 'दिस॰', Jan: 'जन॰' };
+
+const LINES_HI: Record<string, string> = {
+  dinner: 'आठ लोगों की टेबल',
+  birthday: 'रात यहीं रुकना',
+  'house-party': 'प्लेलिस्ट चालू है',
+  festival: 'शाम ढलते ही नाच-गाना',
+  wedding: 'साढ़े छह बजे',
+  'garden-brunch': 'भूखे आना',
+  'beach-bonfire': 'सूरज ढलने के बाद',
+  meetup: 'वही पुरानी जगह',
+  graduation: 'कोई गेम लेते आना',
+  'studio-loft': 'छह बजे से एंट्री',
+  'birthday-party': 'चार बजे केक',
+  'welcome-home': 'दरवाज़ा खुला है',
+  'christmas-party': 'लाइटें जला दो',
+};
+
 export function ThemePreviewCard({ theme }: { theme: InviteThemeConfig }) {
-  const sample = SAMPLE[theme.id] ?? { month: 'Dec', day: '6', line: theme.category };
+  const { locale } = useAppTheme();
+  const base = SAMPLE[theme.id] ?? { month: 'Dec', day: '6', line: theme.category };
+  const sample =
+    locale === 'hi'
+      ? {
+          ...base,
+          month: MONTHS_HI[base.month] ?? base.month,
+          line: LINES_HI[theme.id] ?? themeCategoryLabel(theme.category, locale),
+        }
+      : base;
   const fill = toPastel(theme.colors.primary);
   const ink = inkOnPastel(fill);
 
@@ -35,8 +66,8 @@ export function ThemePreviewCard({ theme }: { theme: InviteThemeConfig }) {
           <b>{sample.day}</b>
         </p>
         <div className={styles.body}>
-          <p className={styles.kicker}>{theme.category}</p>
-          <p className={styles.title}>{theme.name}</p>
+          <p className={styles.kicker}>{themeCategoryLabel(theme.category, locale)}</p>
+          <p className={styles.title}>{themeName(theme, locale)}</p>
           <p className={styles.line}>{sample.line}</p>
         </div>
       </article>

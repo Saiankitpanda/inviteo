@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { authFetch } from '@/lib/authFetch';
+import { useAppTheme } from '@/lib/context/ThemeContext';
 import { ShieldAlert, CheckCircle2, Info } from 'lucide-react';
 
 const REASONS = [
@@ -16,7 +17,17 @@ const REASONS = [
   { value: 'other', label: 'Something else', emoji: '❓' },
 ] as const;
 
+const REASON_LABELS_HI: Record<(typeof REASONS)[number]['value'], string> = {
+  spam: 'स्पैम',
+  harassment: 'उत्पीड़न',
+  impersonation: 'नकल (किसी और का रूप धरना)',
+  inappropriate: 'अनुचित सामग्री',
+  privacy: 'प्राइवेसी का उल्लंघन',
+  other: 'कुछ और',
+};
+
 export default function ReportAbusePage() {
+  const { tr } = useAppTheme();
   const [targetUrl, setTargetUrl] = useState('');
   const [reason, setReason] = useState<string>('');
   const [subject, setSubject] = useState('');
@@ -29,16 +40,16 @@ export default function ReportAbusePage() {
 
   const validate = () => {
     const next: Record<string, string> = {};
-    if (!reason) next.reason = 'Choose the reason that best fits.';
+    if (!reason) next.reason = tr('Choose the reason that best fits.', 'सबसे सही कारण चुनें।');
     if (!message.trim() || message.trim().length < 10) {
-      next.message = 'Please describe what happened (at least 10 characters).';
+      next.message = tr('Please describe what happened (at least 10 characters).', 'कृपया बताएं कि क्या हुआ (कम से कम 10 अक्षर)।');
     }
-    if (!confirm) next.confirm = 'Please confirm the report is truthful.';
+    if (!confirm) next.confirm = tr('Please confirm the report is truthful.', 'कृपया पुष्टि करें कि यह रिपोर्ट सच्ची है।');
     if (
       targetUrl.trim() &&
       !/^(https?:\/\/)?[\w.-]+\.[a-z]{2,}(\/\S*)?$/i.test(targetUrl.trim())
     ) {
-      next.targetUrl = 'That doesn\u2019t look like a valid link.';
+      next.targetUrl = tr('That doesn\u2019t look like a valid link.', 'यह सही लिंक नहीं लग रहा।');
     }
     setFieldErrors(next);
     return Object.keys(next).length === 0;
@@ -61,7 +72,7 @@ export default function ReportAbusePage() {
         }),
       });
       const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Could not submit report');
+      if (!data.success) throw new Error(data.error || tr('Could not submit report', 'रिपोर्ट जमा नहीं हो सकी'));
       setTicketId(data.ticket.id);
       setTargetUrl('');
       setReason('');
@@ -79,18 +90,20 @@ export default function ReportAbusePage() {
     <div className="max-w-5xl mx-auto py-8 sm:py-12">
       <header className="max-w-2xl">
         <p className="inline-flex items-center gap-2 rounded-full bg-pink px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
-          ✶ Report abuse
+          ✶ {tr('Report abuse', 'दुरुपयोग की रिपोर्ट करें')}
         </p>
         <h1 className="mt-4 text-3xl sm:text-4xl md:text-5xl font-serif font-bold tracking-tight text-foreground leading-[1.08]">
-          Something&apos;s not right?
+          {tr('Something\'s not right?', 'कुछ ठीक नहीं लग रहा?')}
         </h1>
         <p className="mt-4 text-base sm:text-lg text-muted leading-relaxed">
-          Report spam, harassment, impersonation or unsafe content. Every report goes straight to
-          our moderation queue with a reference ID, and our{' '}
+          {tr(
+            'Report spam, harassment, impersonation or unsafe content. Every report goes straight to our moderation queue with a reference ID, and our',
+            'स्पैम, उत्पीड़न, नकल या असुरक्षित कंटेंट की रिपोर्ट करें। हर रिपोर्ट रेफ़रेंस ID के साथ सीधे हमारी मॉडरेशन कतार में जाती है, और हमारे',
+          )}{' '}
           <a className="underline underline-offset-2 hover:text-foreground" href="/legal/guidelines">
-            Community Guidelines
+            {tr('Community Guidelines', 'कम्युनिटी गाइडलाइंस')}
           </a>{' '}
-          explain what we remove and why.
+          {tr('explain what we remove and why.', 'बताते हैं कि हम क्या हटाते हैं और क्यों।')}
         </p>
       </header>
 
@@ -102,23 +115,23 @@ export default function ReportAbusePage() {
                 <CheckCircle2 className="w-7 h-7" />
               </div>
               <div>
-                <h2 className="text-xl font-serif font-bold text-foreground">Report recorded</h2>
+                <h2 className="text-xl font-serif font-bold text-foreground">{tr('Report recorded', 'रिपोर्ट दर्ज हो गई')}</h2>
                 <p className="mt-1 text-sm text-muted">
-                  Our moderation team will review it. We only reach out if we need more context.
+                  {tr('Our moderation team will review it. We only reach out if we need more context.', 'हमारी मॉडरेशन टीम इसकी जांच करेगी। ज़्यादा जानकारी चाहिए होगी तभी हम आपसे संपर्क करेंगे।')}
                 </p>
               </div>
               <p className="text-xs text-muted">
-                Reference ID:{' '}
+                {tr('Reference ID:', 'रेफ़रेंस ID:')}{' '}
                 <code className="font-mono text-foreground bg-canvas px-2 py-1 rounded-lg select-all">
                   {ticketId}
                 </code>
               </p>
               <div className="flex flex-col sm:flex-row justify-center gap-2">
                 <Button variant="secondary" onClick={() => setTicketId(null)}>
-                  Submit another report
+                  {tr('Submit another report', 'एक और रिपोर्ट जमा करें')}
                 </Button>
                 <Button variant="primary" onClick={() => window.history.back()}>
-                  Back to safety
+                  {tr('Back to safety', 'सुरक्षित पेज पर लौटें')}
                 </Button>
               </div>
             </div>
@@ -135,7 +148,7 @@ export default function ReportAbusePage() {
 
               <fieldset className="space-y-2">
                 <legend className="text-xs font-semibold text-muted uppercase tracking-wider">
-                  What are you reporting?
+                  {tr('What are you reporting?', 'आप किस बारे में रिपोर्ट कर रहे हैं?')}
                 </legend>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {REASONS.map((item) => (
@@ -154,7 +167,7 @@ export default function ReportAbusePage() {
                         {item.emoji}
                       </span>
                       <span className="mt-1 block text-xs font-bold text-foreground">
-                        {item.label}
+                        {tr(item.label, REASON_LABELS_HI[item.value])}
                       </span>
                     </button>
                   ))}
@@ -165,17 +178,17 @@ export default function ReportAbusePage() {
               </fieldset>
 
               <Input
-                label="Invitation or content link (optional)"
+                label={tr('Invitation or content link (optional)', 'निमंत्रण या कंटेंट का लिंक (वैकल्पिक)')}
                 placeholder="https://www.inviteo.me/i/…"
                 value={targetUrl}
                 onChange={(e) => setTargetUrl(e.target.value)}
                 error={fieldErrors.targetUrl}
-                helperText="Paste the exact link so our team can look at the same thing you saw."
+                helperText={tr('Paste the exact link so our team can look at the same thing you saw.', 'सटीक लिंक पेस्ट करें ताकि हमारी टीम वही देख सके जो आपने देखा।')}
               />
 
               <Input
-                label="Summary (optional)"
-                placeholder="e.g., Harassing messages in the event room"
+                label={tr('Summary (optional)', 'सारांश (वैकल्पिक)')}
+                placeholder={tr('e.g., Harassing messages in the event room', 'जैसे, इवेंट रूम में परेशान करने वाले मैसेज')}
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
               />
@@ -185,14 +198,14 @@ export default function ReportAbusePage() {
                   htmlFor="report-message"
                   className="text-xs font-semibold text-muted uppercase tracking-wider"
                 >
-                  Details
+                  {tr('Details', 'विवरण')}
                 </label>
                 <textarea
                   id="report-message"
                   rows={5}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="What happened? Include names, messages and anything that helps us review fairly."
+                  placeholder={tr('What happened? Include names, messages and anything that helps us review fairly.', 'क्या हुआ? नाम, मैसेज और वह सब कुछ लिखें जिससे हम निष्पक्ष जांच कर सकें।')}
                   className={`w-full px-4 py-2.5 rounded-xl border bg-surface/50 text-foreground text-sm placeholder:text-muted/60 transition-colors focus:outline-none focus:ring-2 focus:ring-focus/40 ${
                     fieldErrors.message ? 'border-declined' : 'border-border'
                   }`}
@@ -210,8 +223,10 @@ export default function ReportAbusePage() {
                   className="mt-0.5 h-4 w-4 accent-[var(--lime)]"
                 />
                 <span className="text-xs text-muted leading-relaxed">
-                  I confirm this report is truthful and made in good faith. False or abusive
-                  reports can result in account restrictions.
+                  {tr(
+                    'I confirm this report is truthful and made in good faith. False or abusive reports can result in account restrictions.',
+                    'मैं पुष्टि करता/करती हूं कि यह रिपोर्ट सच्ची है और नेक नीयत से की गई है। झूठी या गलत इरादे वाली रिपोर्ट पर अकाउंट पर पाबंदी लग सकती है।',
+                  )}
                 </span>
               </label>
               {fieldErrors.confirm && (
@@ -224,7 +239,7 @@ export default function ReportAbusePage() {
                 isLoading={submitting}
                 className="w-full min-h-[44px]"
               >
-                Submit Abuse Report
+                {tr('Submit Abuse Report', 'दुरुपयोग की रिपोर्ट जमा करें')}
               </Button>
             </form>
           )}
@@ -233,20 +248,22 @@ export default function ReportAbusePage() {
         <aside className="space-y-4">
           <div className="glass p-5 space-y-3">
             <ShieldAlert className="w-5 h-5 text-pink" aria-hidden="true" />
-            <p className="text-sm font-bold text-foreground">What we do with reports</p>
+            <p className="text-sm font-bold text-foreground">{tr('What we do with reports', 'हम रिपोर्ट का क्या करते हैं')}</p>
             <ul className="list-disc pl-4 text-xs text-muted space-y-1.5 leading-relaxed">
-              <li>Every report is reviewed by a human moderator.</li>
-              <li>We remove content that breaks the guidelines.</li>
-              <li>Repeat or serious violations can suspend an account.</li>
-              <li>You&apos;ll get a reference ID to follow up with.</li>
+              <li>{tr('Every report is reviewed by a human moderator.', 'हर रिपोर्ट की जांच कोई इंसान (मॉडरेटर) करता है।')}</li>
+              <li>{tr('We remove content that breaks the guidelines.', 'जो कंटेंट नियमों के खिलाफ़ होता है, हम उसे हटा देते हैं।')}</li>
+              <li>{tr('Repeat or serious violations can suspend an account.', 'बार-बार या गंभीर उल्लंघन पर अकाउंट सस्पेंड हो सकता है।')}</li>
+              <li>{tr('You\'ll get a reference ID to follow up with.', 'फ़ॉलो-अप के लिए आपको एक रेफ़रेंस ID मिलेगी।')}</li>
             </ul>
           </div>
           <div className="glass p-5 space-y-3">
             <Info className="w-5 h-5 text-foreground" aria-hidden="true" />
-            <p className="text-sm font-bold text-foreground">Immediate danger?</p>
+            <p className="text-sm font-bold text-foreground">{tr('Immediate danger?', 'तुरंत खतरा है?')}</p>
             <p className="text-xs text-muted leading-relaxed">
-              If someone is in immediate danger, contact your local emergency services first —
-              then report here so we can act on the account.
+              {tr(
+                'If someone is in immediate danger, contact your local emergency services first — then report here so we can act on the account.',
+                'अगर किसी की जान को तुरंत खतरा है, तो पहले अपनी स्थानीय इमरजेंसी सेवाओं से संपर्क करें — फिर यहां रिपोर्ट करें ताकि हम उस अकाउंट पर कार्रवाई कर सकें।',
+              )}
             </p>
           </div>
         </aside>

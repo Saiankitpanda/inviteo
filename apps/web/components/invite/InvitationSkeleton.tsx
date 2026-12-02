@@ -2,6 +2,7 @@
 
 import React from 'react';
 import styles from './inviteExperience.module.css';
+import { useInviteLocale } from './useInviteLocale';
 
 /**
  * Invitation-shaped loading skeleton.
@@ -11,8 +12,9 @@ import styles from './inviteExperience.module.css';
  * a visible layout shift.
  */
 export function InvitationSkeleton() {
+  const { tr } = useInviteLocale();
   return (
-    <div className={styles.skeletonPage} role="status" aria-label="Loading your invitation">
+    <div className={styles.skeletonPage} role="status" aria-label={tr('Loading your invitation', 'आपका निमंत्रण लोड हो रहा है')}>
       <div className={styles.skeletonTop}>
         <span className={`${styles.shimmer}`} style={{ width: 110, height: 28, borderRadius: 12 }} />
         <span className={`${styles.shimmer}`} style={{ width: 44, height: 44, borderRadius: 999 }} />
@@ -29,7 +31,7 @@ export function InvitationSkeleton() {
       <div className={styles.skeletonBody} style={{ width: 'min(88vw, 420px)', margin: '20px auto 0', alignItems: 'center' }}>
         <span className={styles.shimmer} style={{ width: 180, height: 36, borderRadius: 999 }} />
       </div>
-      <p className="sr-only">Loading your personal invitation…</p>
+      <p className="sr-only">{tr('Loading your personal invitation…', 'आपका निजी निमंत्रण लोड हो रहा है…')}</p>
     </div>
   );
 }

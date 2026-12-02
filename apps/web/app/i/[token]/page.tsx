@@ -68,22 +68,25 @@ function themeFromColor(color?: string): 'amethyst' | 'emerald' | 'sapphire' | '
   }
 }
 
-function inviteCategoryLabel(invitation: {
-  category?: string;
-  themeConfig?: { themeId?: string } | null;
-}): string {
+function inviteCategoryLabel(
+  invitation: {
+    category?: string;
+    themeConfig?: { themeId?: string } | null;
+  },
+  fallback = 'Gathering'
+): string {
   const themeId = invitation.themeConfig?.themeId;
   if (themeId && themeId !== 'plain' && themeId !== 'gathering') {
     const theme = getThemeById(themeId);
     if (theme.id === themeId) return theme.name;
   }
   if (invitation.category && invitation.category !== 'birthday') return invitation.category;
-  return 'Gathering';
+  return fallback;
 }
 
-function formatEventDate(startAt: string, timeZone?: string): string {
+function formatEventDate(startAt: string, timeZone?: string, locale?: string): string {
   try {
-    return new Date(startAt).toLocaleDateString(undefined, {
+    return new Date(startAt).toLocaleDateString(locale, {
       ...(timeZone ? { timeZone } : {}),
       weekday: 'long',
       month: 'long',
@@ -91,7 +94,7 @@ function formatEventDate(startAt: string, timeZone?: string): string {
       year: 'numeric',
     });
   } catch {
-    return new Date(startAt).toLocaleDateString(undefined, {
+    return new Date(startAt).toLocaleDateString(locale, {
       weekday: 'long',
       month: 'long',
       day: 'numeric',
@@ -100,21 +103,22 @@ function formatEventDate(startAt: string, timeZone?: string): string {
   }
 }
 
-function formatEventTime(iso: string, timeZone?: string): string {
+function formatEventTime(iso: string, timeZone?: string, locale?: string): string {
   try {
-    return new Date(iso).toLocaleTimeString(undefined, {
+    return new Date(iso).toLocaleTimeString(locale, {
       ...(timeZone ? { timeZone } : {}),
       hour: 'numeric',
       minute: '2-digit',
     });
   } catch {
-    return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    return new Date(iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
   }
 }
 
 export default function PublicInvitationPage() {
   const { token } = useParams<{ token: string }>();
-  const { dict } = useAppTheme();
+  const { dict, tr, locale, dateLocale } = useAppTheme();
+  const displayLocale = locale === 'hi' ? dateLocale : undefined;
   const { user, profile, loading: authLoading, signInAsDemoUser } = useAuth();
   const emulator = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true';
   const developer = isDeveloperEnvironment();
@@ -204,7 +208,7 @@ export default function PublicInvitationPage() {
       const res = await authFetch(`/api/invitations/${token}`);
       const data = await res.json();
       if (!data.success) {
-        throw new Error(data.error || 'Invitation not found');
+        throw new Error(data.error || tr('Invitation not found', 'निमंत्रण नहीं मिला'));
       }
       setInvitation(data.invitation);
       setCanManage(Boolean(data.canManage));
@@ -344,11 +348,11 @@ export default function PublicInvitationPage() {
   const submitRsvp = async (overrideStatus?: RsvpChoice) => {
     const chosenStatus = overrideStatus || status;
     if (!chosenStatus) {
-      setRsvpError('Select Going, Maybe, or Not Going on the dial first.');
+      setRsvpError(tr('Select Going, Maybe, or Not Going on the dial first.', 'पहले डायल पर "आ रहे हैं", "शायद" या "नहीं आ पाएंगे" चुनें।'));
       return;
     }
     if (!guestName.trim()) {
-      setRsvpError('Please enter your name before confirming.');
+      setRsvpError(tr('Please enter your name before confirming.', 'पुष्टि करने से पहले कृपया अपना नाम लिखें।'));
       return;
     }
 
@@ -383,7 +387,7 @@ export default function PublicInvitationPage() {
 
       const data = await res.json();
       if (!data.success) {
-        throw new Error(data.error || 'Failed to submit RSVP');
+        throw new Error(data.error || tr('Failed to submit RSVP', 'RSVP भेजा नहीं जा सका'));
       }
 
       setConfirmedGuest(data.guest);
@@ -425,7 +429,7 @@ export default function PublicInvitationPage() {
       // Trigger 3D full-screen celebration confetti matching theme
       launchConfetti(themeFromColor(invitation.accentColor));
     } catch (err: any) {
-      setRsvpError(err.message || 'Error updating RSVP');
+      setRsvpError(err.message || tr('Error updating RSVP', 'RSVP अपडेट करने में दिक्कत हुई'));
     } finally {
       setSubmitting(false);
     }
@@ -437,7 +441,7 @@ export default function PublicInvitationPage() {
   };
 
   const handleCancelRsvp = async () => {
-    if (!confirm('Are you sure you want to cancel your RSVP?')) return;
+    if (!confirm(tr('Are you sure you want to cancel your RSVP?', 'क्या आप सच में अपना RSVP रद्द करना चाहते हैं?'))) return;
     try {
       const res = await authFetch(`/api/invitations/${token}/rsvp`, {
         method: 'POST',
@@ -450,7 +454,7 @@ export default function PublicInvitationPage() {
         }),
       });
       const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Could not cancel RSVP');
+      if (!data.success) throw new Error(data.error || tr('Could not cancel RSVP', 'RSVP रद्द नहीं हो सका'));
       setConfirmedGuest(null);
       setCancelled(true);
       setRevealedAddress(null);
@@ -478,7 +482,7 @@ export default function PublicInvitationPage() {
         setComments([data.comment, ...comments]);
         setCommentText('');
       } else {
-        alert(data.error || 'Failed to post comment');
+        alert(data.error || tr('Failed to post comment', 'कमेंट पोस्ट नहीं हो सका'));
       }
     } catch (err: any) {
       alert(err.message);
@@ -506,7 +510,7 @@ export default function PublicInvitationPage() {
         const input = document.getElementById('guest-photo-input') as HTMLInputElement | null;
         if (input) input.value = '';
       } else {
-        alert(data.error || 'Upload failed');
+        alert(data.error || tr('Upload failed', 'अपलोड नहीं हो सका'));
       }
     } catch (err: any) {
       alert(err.message);
@@ -561,12 +565,12 @@ export default function PublicInvitationPage() {
       });
       const data = await res.json();
       if (!data.success) {
-        setUnlockError(data.error || 'Incorrect password');
+        setUnlockError(data.error || tr('Incorrect password', 'पासवर्ड गलत है'));
         return;
       }
       window.location.reload();
     } catch (err: any) {
-      setUnlockError(err.message || 'Could not unlock');
+      setUnlockError(err.message || tr('Could not unlock', 'निमंत्रण खुल नहीं सका'));
     }
   };
 
@@ -671,7 +675,7 @@ export default function PublicInvitationPage() {
     const next = encodeURIComponent(`/i/${token}`);
     const gateMeta = [
       invitation.startAt
-        ? `${formatEventDate(invitation.startAt, invitation.timeZone)} · ${formatEventTime(invitation.startAt, invitation.timeZone)}`
+        ? `${formatEventDate(invitation.startAt, invitation.timeZone, displayLocale)} · ${formatEventTime(invitation.startAt, invitation.timeZone, displayLocale)}`
         : '',
       invitation.location?.name || '',
     ]
@@ -685,7 +689,7 @@ export default function PublicInvitationPage() {
             {invitation.hostAvatarEmoji || '🎉'}
           </span>
           <span>
-            <strong>{invitation.hostName || 'Your host'}</strong> sent you an invite
+            <strong>{invitation.hostName || tr('Your host', 'आपके मेज़बान')}</strong>{tr(' sent you an invite', ' ने आपको निमंत्रण भेजा है')}
           </span>
         </p>
         <div className="w-full max-w-[300px] mx-auto flex justify-center">
@@ -693,7 +697,7 @@ export default function PublicInvitationPage() {
             title={invitation.title}
             startAt={invitation.startAt}
             href={`/login?next=${next}`}
-            actionLabel="Open"
+            actionLabel={dict.invite.open}
             accentColor={accent}
             hostName={invitation.hostName}
             metaText={gateMeta}
@@ -703,7 +707,7 @@ export default function PublicInvitationPage() {
           />
         </div>
         <p className={styles.stateText} style={{ fontSize: '0.78rem', textAlign: 'center' }}>
-          Sign in with Google or email to open the full invite &amp; RSVP.
+          {tr('Sign in with Google or email to open the full invite & RSVP.', 'पूरा निमंत्रण खोलने और RSVP करने के लिए Google या ईमेल से साइन इन करें।')}
         </p>
       </div>
     );
@@ -712,11 +716,13 @@ export default function PublicInvitationPage() {
   if (locked && invitation) {
     return renderStatePage(
       <div className={styles.stateCard}>
-        <AnimatedFace label="Password protected invitation" />
+        <AnimatedFace label={tr('Password protected invitation', 'पासवर्ड से सुरक्षित निमंत्रण')} />
         <h1 className={styles.stateTitle}>{invitation.title}</h1>
         <p className={styles.stateText}>
-          This invitation is password-protected. Enter the event password from your host to view
-          details and RSVP.
+          {tr(
+            'This invitation is password-protected. Enter the event password from your host to view details and RSVP.',
+            'यह निमंत्रण पासवर्ड से सुरक्षित है। जानकारी देखने और RSVP करने के लिए अपने मेज़बान से मिला पासवर्ड डालें।'
+          )}
         </p>
         {unlockError && (
           <p role="alert" className={styles.stateText} style={{ color: 'var(--invite-declined)' }}>
@@ -725,16 +731,16 @@ export default function PublicInvitationPage() {
         )}
         <form onSubmit={handleUnlock} className={styles.unlockForm}>
           <Input
-            label="Event Password"
+            label={tr('Event Password', 'कार्यक्रम का पासवर्ड')}
             type="password"
             value={unlockPassword}
             onChange={(e) => setUnlockPassword(e.target.value)}
-            placeholder="Enter password..."
+            placeholder={tr('Enter password...', 'पासवर्ड डालें...')}
             required
           />
           <button type="submit" className={styles.btnPrimary}>
             <Lock aria-hidden="true" width={16} height={16} />
-            Unlock Invitation
+            {tr('Unlock Invitation', 'निमंत्रण खोलें')}
           </button>
         </form>
       </div>
@@ -744,10 +750,10 @@ export default function PublicInvitationPage() {
   if (error || !invitation) {
     return renderStatePage(
       <div className={styles.stateCard}>
-        <AnimatedFace label="Invitation unavailable" />
-        <h1 className={styles.stateTitle}>Invitation Unavailable</h1>
+        <AnimatedFace label={tr('Invitation unavailable', 'निमंत्रण उपलब्ध नहीं है')} />
+        <h1 className={styles.stateTitle}>{tr('Invitation Unavailable', 'निमंत्रण उपलब्ध नहीं है')}</h1>
         <p className={styles.stateText}>
-          {error || 'This invitation link may have expired or been revoked.'}
+          {error || tr('This invitation link may have expired or been revoked.', 'यह निमंत्रण लिंक एक्सपायर हो गया है या हटा दिया गया है।')}
         </p>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
           <button type="button" className={styles.btnPrimary} onClick={() => loadInvite()}>
@@ -849,7 +855,7 @@ export default function PublicInvitationPage() {
         <div className="flex items-center gap-2">
           {canManage && invitation.id && (
             <Link href={`/app/events/${invitation.id}?edit=1`} className={styles.managePill}>
-              Manage
+              {tr('Manage', 'प्रबंधित करें')}
             </Link>
           )}
           <button
@@ -876,7 +882,7 @@ export default function PublicInvitationPage() {
                 {invitation.hostAvatarEmoji || '🎉'}
               </span>
               <span>
-                <strong>{invitation.hostName || 'Your host'}</strong> sent you an invite
+                <strong>{invitation.hostName || tr('Your host', 'आपके मेज़बान')}</strong>{tr(' sent you an invite', ' ने आपको निमंत्रण भेजा है')}
               </span>
             </p>
           )}
@@ -897,7 +903,7 @@ export default function PublicInvitationPage() {
                       description={invitation.description}
                       startAt={invitation.startAt}
                       href="#rsvp-panel"
-                      actionLabel="Open"
+                      actionLabel={dict.invite.open}
                       accentColor={accent}
                       hostName={invitation.hostName}
                       metaText={invitation.location?.name || ''}
@@ -957,10 +963,10 @@ export default function PublicInvitationPage() {
                       <div>
                         <span className={styles.infoLabel}>{dict.invite.startsAt}</span>
                         <span className={styles.infoValue}>
-                          {formatEventDate(invitation.startAt, invitation.timeZone)}
+                          {formatEventDate(invitation.startAt, invitation.timeZone, displayLocale)}
                         </span>{' · '}
                         <span className={styles.infoSub}>
-                          {formatEventTime(invitation.startAt, invitation.timeZone)}
+                          {formatEventTime(invitation.startAt, invitation.timeZone, displayLocale)}
                           {invitation.timeZone ? ` · ${invitation.timeZone}` : ''}
                         </span>
                       </div>
@@ -973,7 +979,7 @@ export default function PublicInvitationPage() {
                         <div>
                           <span className={styles.infoLabel}>{dict.invite.endsAt}</span>
                           <span className={styles.infoValue}>
-                            {formatEventTime(invitation.endAt, invitation.timeZone)}
+                            {formatEventTime(invitation.endAt, invitation.timeZone, displayLocale)}
                           </span>
                         </div>
                       </li>
@@ -983,9 +989,9 @@ export default function PublicInvitationPage() {
                         {isOnline ? <Video /> : <MapPin />}
                       </span>
                       <div>
-                        <span className={styles.infoLabel}>{isOnline ? 'Online' : dict.invite.locationTitle}</span>
+                        <span className={styles.infoLabel}>{isOnline ? tr('Online', 'ऑनलाइन') : dict.invite.locationTitle}</span>
                         <span className={styles.infoValue}>
-                          {invitation.location?.name || (isOnline ? 'Online Gathering' : 'Venue TBA')}
+                          {invitation.location?.name || (isOnline ? tr('Online Gathering', 'ऑनलाइन आयोजन') : tr('Venue TBA', 'स्थान जल्द बताया जाएगा'))}
                         </span>
                       </div>
                     </li>
@@ -1004,11 +1010,13 @@ export default function PublicInvitationPage() {
                           <MapPin />
                         </span>
                         <div>
-                          <span className={styles.infoLabel}>{invitation.location?.name || 'Venue'}</span>
+                          <span className={styles.infoLabel}>{invitation.location?.name || tr('Venue', 'स्थान')}</span>
                           {addressLocked ? (
                             <span className={styles.infoValue}>
-                              🔒 Exact venue address and directions are revealed right after you confirm
-                              your RSVP.
+                              {tr(
+                                '🔒 Exact venue address and directions are revealed right after you confirm your RSVP.',
+                                '🔒 सही पता और रास्ता आपके RSVP की पुष्टि करते ही दिख जाएगा।'
+                              )}
                             </span>
                           ) : displayAddress ? (
                             <span className={styles.infoValue}>{displayAddress}</span>
@@ -1054,7 +1062,7 @@ export default function PublicInvitationPage() {
                       {invitation.hostAvatarEmoji || '🎉'}
                     </div>
                     <div>
-                      <p className={styles.hostCardName}>{invitation.hostName || 'Your host'}</p>
+                      <p className={styles.hostCardName}>{invitation.hostName || tr('Your host', 'आपके मेज़बान')}</p>
                       {invitation.hostBio && (
                         <p className={styles.hostCardBio}>{invitation.hostBio}</p>
                       )}
@@ -1064,7 +1072,7 @@ export default function PublicInvitationPage() {
                     </div>
                     {invitation.hostEmail && (
                       <a
-                        href={`mailto:${invitation.hostEmail}?subject=${encodeURIComponent(`Help with: ${invitation.title}`)}`}
+                        href={`mailto:${invitation.hostEmail}?subject=${encodeURIComponent(`${tr('Help with:', 'मदद चाहिए:')} ${invitation.title}`)}`}
                         className={styles.actionLink}
                         style={{ marginLeft: 'auto', flexShrink: 0 }}
                       >
@@ -1093,7 +1101,7 @@ export default function PublicInvitationPage() {
                         <li className={styles.guideRow}>
                           <Shirt aria-hidden="true" />
                           <span>
-                            <strong>Dress code:</strong> {invitation.dressCode}
+                            <strong>{tr('Dress code:', 'ड्रेस कोड:')}</strong> {invitation.dressCode}
                           </span>
                         </li>
                       )}
@@ -1101,7 +1109,7 @@ export default function PublicInvitationPage() {
                         <li className={styles.guideRow}>
                           <Utensils aria-hidden="true" />
                           <span>
-                            <strong>Food &amp; drinks:</strong> {invitation.foodInfo}
+                            <strong>{tr('Food & drinks:', 'खान-पान:')}</strong> {invitation.foodInfo}
                           </span>
                         </li>
                       )}
@@ -1109,7 +1117,7 @@ export default function PublicInvitationPage() {
                         <li className={styles.guideRow}>
                           <Car aria-hidden="true" />
                           <span>
-                            <strong>Parking:</strong> {invitation.parkingInfo}
+                            <strong>{tr('Parking:', 'पार्किंग:')}</strong> {invitation.parkingInfo}
                           </span>
                         </li>
                       )}
@@ -1117,7 +1125,7 @@ export default function PublicInvitationPage() {
                         <li className={styles.guideRow}>
                           <BedDouble aria-hidden="true" />
                           <span>
-                            <strong>Accommodation:</strong> {invitation.accommodationInfo}
+                            <strong>{tr('Accommodation:', 'ठहरने की व्यवस्था:')}</strong> {invitation.accommodationInfo}
                           </span>
                         </li>
                       )}
@@ -1125,7 +1133,7 @@ export default function PublicInvitationPage() {
                         <li className={styles.guideRow}>
                           <CreditCard aria-hidden="true" />
                           <span>
-                            <strong>{dict.invite.costLabel}:</strong> ₹{invitation.costPerPerson} / person
+                            <strong>{dict.invite.costLabel}:</strong> ₹{invitation.costPerPerson} / {tr('person', 'व्यक्ति')}
                             {invitation.paymentHandle ? ` (${invitation.paymentHandle})` : ''}
                           </span>
                         </li>
@@ -1211,7 +1219,7 @@ export default function PublicInvitationPage() {
                     {isOnline && addressLocked && (
                       <li>
                         <span className={styles.guideRow} style={{ padding: '8px 4px' }}>
-                          🔒 The online meeting link will be revealed once you confirm your RSVP.
+                          {tr('🔒 The online meeting link will be revealed once you confirm your RSVP.', '🔒 ऑनलाइन मीटिंग का लिंक आपके RSVP की पुष्टि करते ही दिख जाएगा।')}
                         </span>
                       </li>
                     )}
@@ -1253,8 +1261,8 @@ export default function PublicInvitationPage() {
                         >
                           <Music />
                           {getSpotifyEmbedUrl(invitation.musicUrl)
-                            ? 'Event Soundtrack on Spotify'
-                            : 'Featured Event Soundtrack / Playlist'}
+                            ? tr('Event Soundtrack on Spotify', 'Spotify पर कार्यक्रम का साउंडट्रैक')
+                            : tr('Featured Event Soundtrack / Playlist', 'कार्यक्रम का खास साउंडट्रैक / प्लेलिस्ट')}
                         </a>
                         {getSpotifyEmbedUrl(invitation.musicUrl) && (
                           <div className="overflow-hidden rounded-2xl border border-[var(--invite-border-soft)] shadow-sm max-w-md">
@@ -1264,7 +1272,7 @@ export default function PublicInvitationPage() {
                               height="152"
                               allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
                               loading="lazy"
-                              title="Spotify Playlist"
+                              title={tr('Spotify Playlist', 'Spotify प्लेलिस्ट')}
                               className="border-0 block"
                             />
                           </div>
@@ -1279,7 +1287,7 @@ export default function PublicInvitationPage() {
                       >
                         <p className="text-xs font-bold" style={{ color: 'var(--invite-text)' }}>
                           <Music className="inline w-3.5 h-3.5 mr-1.5" style={{ color: 'var(--invite-accent)' }} />
-                          Suggest a Spotify playlist
+                          {tr('Suggest a Spotify playlist', 'Spotify प्लेलिस्ट सुझाएं')}
                         </p>
                         <div className="flex flex-wrap gap-1.5">
                           {getSpotifyRecommendations({
@@ -1306,7 +1314,7 @@ export default function PublicInvitationPage() {
                         />
                         {playlistSuggestUrl && !isValidSpotifyUrl(playlistSuggestUrl) && (
                           <p className="text-[11px]" style={{ color: 'var(--invite-declined)' }}>
-                            Paste a valid open.spotify.com link.
+                            {tr('Paste a valid open.spotify.com link.', 'open.spotify.com का सही लिंक पेस्ट करें।')}
                           </p>
                         )}
                         <button
@@ -1327,18 +1335,18 @@ export default function PublicInvitationPage() {
                                 }),
                               });
                               const data = await res.json();
-                              if (!data.success) throw new Error(data.error || 'Could not share playlist');
+                              if (!data.success) throw new Error(data.error || tr('Could not share playlist', 'प्लेलिस्ट साझा नहीं हो सकी'));
                               setInvitation((prev: any) => (prev ? { ...prev, musicUrl: data.musicUrl } : prev));
-                              setPlaylistSuggestMsg('Thanks — your playlist was shared with the host.');
+                              setPlaylistSuggestMsg(tr('Thanks — your playlist was shared with the host.', 'शुक्रिया — आपकी प्लेलिस्ट मेज़बान को भेज दी गई है।'));
                               setPlaylistSuggestUrl('');
                             } catch (err: any) {
-                              setPlaylistSuggestMsg(err.message || 'Could not share playlist');
+                              setPlaylistSuggestMsg(err.message || tr('Could not share playlist', 'प्लेलिस्ट साझा नहीं हो सकी'));
                             } finally {
                               setSuggestingPlaylist(false);
                             }
                           }}
                         >
-                          {suggestingPlaylist ? 'Sharing…' : 'Share playlist'}
+                          {suggestingPlaylist ? tr('Sharing…', 'साझा हो रहा है…') : tr('Share playlist', 'प्लेलिस्ट साझा करें')}
                         </button>
                         {playlistSuggestMsg && (
                           <p role="status" className="text-[11px]" style={{ color: 'var(--invite-muted)' }}>
@@ -1362,7 +1370,7 @@ export default function PublicInvitationPage() {
                         color: 'var(--invite-text)',
                       }}
                     >
-                      This gathering was cancelled. RSVP is closed.
+                      {tr('This gathering was cancelled. RSVP is closed.', 'यह आयोजन रद्द हो गया है। RSVP बंद है।')}
                     </p>
                   </section>
                 ) : (
@@ -1391,13 +1399,16 @@ export default function PublicInvitationPage() {
                             {confirmedGuest.avatarEmoji || avatarEmoji}
                           </div>
                           <p className={styles.rsvpConfirmedText}>
-                            Thank you,{' '}
+                            {tr('Thank you,', 'धन्यवाद,')}{' '}
                             <strong style={{ color: 'var(--invite-text)' }}>
                               {confirmedGuest.displayName}
                             </strong>
                             !
                             {confirmedGuest.plusOnes > 0 &&
-                              ` (${confirmedGuest.plusOnes + 1} guests total)`}
+                              tr(
+                                ` (${confirmedGuest.plusOnes + 1} guests total)`,
+                                ` (कुल ${confirmedGuest.plusOnes + 1} मेहमान)`
+                              )}
                           </p>
 
                           {/* Show revealed address / link right in confirmed block */}
@@ -1410,7 +1421,9 @@ export default function PublicInvitationPage() {
                                 color: 'var(--invite-text)',
                               }}
                             >
-                              {isOnline ? '💻 Meeting Link Revealed:' : '📍 Venue Address Revealed:'}{' '}
+                              {isOnline
+                                ? tr('💻 Meeting Link Revealed:', '💻 मीटिंग का लिंक:')
+                                : tr('📍 Venue Address Revealed:', '📍 स्थान का पता:')}{' '}
                               <strong>{revealedAddress}</strong>
                             </div>
                           )}
@@ -1429,7 +1442,7 @@ export default function PublicInvitationPage() {
                               className={styles.actionLink}
                               onClick={() => setConfirmedGuest(null)}
                             >
-                              Edit Response
+                              {tr('Edit Response', 'जवाब बदलें')}
                             </button>
                             <button
                               type="button"
@@ -1446,14 +1459,14 @@ export default function PublicInvitationPage() {
                           {qrCodeDataUrl && confirmedGuest.status === 'going' && (
                             <div className="mt-4 pt-4 border-t border-[var(--invite-border-soft)] flex flex-col items-center w-full">
                               <span className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: 'var(--invite-muted)' }}>
-                                Event Entry Pass
+                                {tr('Event Entry Pass', 'कार्यक्रम का एंट्री पास')}
                               </span>
                               <div
                                 className="p-3 rounded-2xl shadow-md"
                                 style={{ background: 'var(--invite-surface)', border: '1px solid var(--invite-border-soft)' }}
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={qrCodeDataUrl} alt="Invitation QR" className="w-32 h-32" />
+                                <img src={qrCodeDataUrl} alt={tr('Invitation QR', 'निमंत्रण का QR')} className="w-32 h-32" />
                               </div>
                             </div>
                           )}
@@ -1487,7 +1500,7 @@ export default function PublicInvitationPage() {
                           <form onSubmit={handleRsvpSubmit} className="space-y-4 mt-4">
                             <Input
                               label={dict.rsvp.yourName}
-                              placeholder="e.g. Maya Sharma"
+                              placeholder={tr('e.g. Maya Sharma', 'जैसे माया शर्मा')}
                               value={guestName}
                               onChange={(e) => setGuestName(e.target.value)}
                               required
@@ -1495,15 +1508,15 @@ export default function PublicInvitationPage() {
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                               <Input
-                                label="Email (optional)"
+                                label={tr('Email (optional)', 'ईमेल (वैकल्पिक)')}
                                 type="email"
                                 placeholder="maya@example.com"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                               />
                               <Input
-                                label="Phone Number (optional)"
-                                placeholder="+1 555 123 4567"
+                                label={tr('Phone Number (optional)', 'फ़ोन नंबर (वैकल्पिक)')}
+                                placeholder={tr('+1 555 123 4567', '+91 98765 43210')}
                                 value={phoneNumber}
                                 onChange={(e) => setPhoneNumber(e.target.value)}
                               />
@@ -1541,13 +1554,13 @@ export default function PublicInvitationPage() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                               <Input
                                 label={dict.rsvp.dietary}
-                                placeholder="e.g. Vegetarian, Nut Allergy"
+                                placeholder={tr('e.g. Vegetarian, Nut Allergy', 'जैसे शाकाहारी, मेवे से एलर्जी')}
                                 value={dietary}
                                 onChange={(e) => setDietary(e.target.value)}
                               />
                               <Input
                                 label={dict.rsvp.notes}
-                                placeholder="Excited to celebrate with you!"
+                                placeholder={tr('Excited to celebrate with you!', 'आपके साथ जश्न मनाने के लिए उत्साहित हूं!')}
                                 value={notes}
                                 onChange={(e) => setNotes(e.target.value)}
                               />
@@ -1556,7 +1569,7 @@ export default function PublicInvitationPage() {
                             {/* Emoji Reaction for RSVP */}
                             <div className="space-y-1.5">
                               <label className="text-xs font-semibold text-muted uppercase tracking-wider block">
-                                RSVP Mood / Reaction
+                                {tr('RSVP Mood / Reaction', 'RSVP मूड / रिएक्शन')}
                               </label>
                               <div className="flex flex-wrap gap-2">
                                 {['🎉', '🥂', '🔥', '❤️', '🕺', '🌸', '🙌', '🥳'].map((em) => (
@@ -1605,13 +1618,13 @@ export default function PublicInvitationPage() {
                             {Array.isArray(invitation.questionnaires) && invitation.questionnaires.length > 0 && (
                               <div className="space-y-3 pt-2 border-t border-[var(--invite-border-soft)]">
                                 <p className="text-xs font-semibold text-muted uppercase tracking-wider">
-                                  Questions from your host
+                                  {tr('Questions from your host', 'आपके मेज़बान के सवाल')}
                                 </p>
                                 {invitation.questionnaires.map((q: { id: string; prompt: string }) => (
                                   <Input
                                     key={q.id}
                                     label={q.prompt}
-                                    placeholder="Your answer..."
+                                    placeholder={tr('Your answer...', 'आपका जवाब...')}
                                     value={questionnaireAnswers[q.id] || ''}
                                     onChange={(e) =>
                                       setQuestionnaireAnswers({
@@ -1625,7 +1638,7 @@ export default function PublicInvitationPage() {
                             )}
 
                             <button type="submit" className={styles.btnPrimary} style={{ width: '100%' }}>
-                              {submitting ? 'Saving…' : hasSubmittedBefore ? dict.rsvp.update : dict.rsvp.submit}
+                              {submitting ? tr('Saving…', 'सहेजा जा रहा है…') : hasSubmittedBefore ? dict.rsvp.update : dict.rsvp.submit}
                             </button>
                           </form>
                         </>
@@ -1739,7 +1752,7 @@ export default function PublicInvitationPage() {
                           disabled={!uploadFile || uploadingAlbum}
                         >
                           <Upload aria-hidden="true" width={15} height={15} />
-                          {uploadingAlbum ? 'Uploading…' : dict.invite.uploadBtn}
+                          {uploadingAlbum ? tr('Uploading…', 'अपलोड हो रहा है…') : dict.invite.uploadBtn}
                         </button>
                         {uploadOk && (
                           <p role="status" className="text-xs" style={{ color: 'var(--invite-success)' }}>
@@ -1769,19 +1782,19 @@ export default function PublicInvitationPage() {
                 {/* Guest activity & comments */}
                 <section className={styles.section} id="activity" aria-labelledby="invite-activity-title">
                   <p id="invite-activity-title" className={styles.sectionTitle}>
-                    Activity
+                    {tr('Activity', 'गतिविधि')}
                   </p>
                   <form onSubmit={handlePostComment} className="space-y-3 mb-5">
                     <div className="flex flex-col sm:flex-row gap-2">
                       <Input
-                        placeholder="Your name"
+                        placeholder={tr('Your name', 'आपका नाम')}
                         value={commentAuthor}
                         onChange={(e) => setCommentAuthor(e.target.value)}
                         className="w-full sm:min-w-[16rem] sm:w-auto"
                         required
                       />
                       <Input
-                        placeholder="Add a comment for the host…"
+                        placeholder={tr('Add a comment for the host…', 'मेज़बान के लिए कमेंट लिखें…')}
                         value={commentText}
                         onChange={(e) => setCommentText(e.target.value)}
                         className="flex-1"
@@ -1790,18 +1803,18 @@ export default function PublicInvitationPage() {
                     </div>
                     <div className="flex justify-between items-center gap-2">
                       <p className="text-[11px]" style={{ color: 'var(--invite-muted)' }}>
-                        Visible to invited guests and the host
+                        {tr('Visible to invited guests and the host', 'आमंत्रित मेहमानों और मेज़बान को दिखेगा')}
                       </p>
                       <button type="submit" className={styles.btnPrimary} disabled={postingComment}>
                         <Send aria-hidden="true" width={14} height={14} />
-                        {postingComment ? 'Posting…' : 'Post comment'}
+                        {postingComment ? tr('Posting…', 'पोस्ट हो रहा है…') : tr('Post comment', 'कमेंट पोस्ट करें')}
                       </button>
                     </div>
                   </form>
 
                   {comments.length === 0 ? (
                     <p className="text-xs text-center py-4" style={{ color: 'var(--invite-muted)' }}>
-                      No activity yet. RSVP above, then leave the first note!
+                      {tr('No activity yet. RSVP above, then leave the first note!', 'अभी कोई गतिविधि नहीं। ऊपर RSVP करें, फिर पहला संदेश छोड़ें!')}
                     </p>
                   ) : (
                     <div className="space-y-3">
@@ -1825,11 +1838,11 @@ export default function PublicInvitationPage() {
                               <p className="text-sm font-bold" style={{ color: 'var(--invite-text)' }}>
                                 {c.authorName}{' '}
                                 <span className="font-medium" style={{ color: 'var(--invite-muted)' }}>
-                                  left a note
+                                  {tr('left a note', 'ने संदेश छोड़ा')}
                                 </span>
                               </p>
                               <span className="text-[10px] shrink-0" style={{ color: 'var(--invite-muted)' }}>
-                                {new Date(c.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+                                {new Date(c.createdAt).toLocaleDateString(displayLocale ?? [], { month: 'short', day: 'numeric' })}
                               </span>
                             </div>
                             <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--invite-text)' }}>
@@ -1843,7 +1856,7 @@ export default function PublicInvitationPage() {
                 </section>
 
                 {/* Event Room: chat, reactions, picker, mutual matching */}
-                <section className={styles.section} aria-label="Event room">
+                <section className={styles.section} aria-label={tr('Event room', 'इवेंट रूम')}>
                   <EventRoomPanel eventId={invitation.id} />
                 </section>
               </div>
@@ -1861,8 +1874,16 @@ export default function PublicInvitationPage() {
 
       {/* Small brand footer line */}
       <div className={styles.pageFooter}>
-        {dict.invite.madeWith}{' '}
-        <Link href="/">inviteo</Link>
+        {locale === 'hi' ? (
+          <>
+            <Link href="/">inviteo</Link> से बना निमंत्रण
+          </>
+        ) : (
+          <>
+            {dict.invite.madeWith}{' '}
+            <Link href="/">inviteo</Link>
+          </>
+        )}
       </div>
 
       {/* Persistent mobile RSVP action area */}

@@ -29,7 +29,7 @@ function LoginInner() {
     signInWithPhone,
     signInWithVerifiedPhone,
   } = useAuth();
-  const { dict } = useAppTheme();
+  const { dict, tr } = useAppTheme();
   const router = useRouter();
   const searchParams = useSearchParams();
   const googleEntry = searchParams.get('google') === '1';
@@ -80,7 +80,7 @@ function LoginInner() {
     try {
       if (sessionStorage.getItem('inviteo_google_attempt') === '1') {
         sessionStorage.removeItem('inviteo_google_attempt');
-        setError('Your Google account did not stay signed in. Tap Continue with Google, then tap Continue on the Google card.');
+        setError(tr('Your Google account did not stay signed in. Tap Continue with Google, then tap Continue on the Google card.', "आपका Google अकाउंट साइन इन नहीं रह पाया। 'Google के साथ जारी रखें' पर टैप करें, फिर Google कार्ड पर 'जारी रखें' पर टैप करें।"));
       }
     } catch {
       // ignore
@@ -110,7 +110,10 @@ function LoginInner() {
         // ignore
       }
       setError(
-        'Your Google account did not stay signed in. Tap Continue with Google, then tap Continue on the Google card.',
+        tr(
+          'Your Google account did not stay signed in. Tap Continue with Google, then tap Continue on the Google card.',
+          "आपका Google अकाउंट साइन इन नहीं रह पाया। 'Google के साथ जारी रखें' पर टैप करें, फिर Google कार्ड पर 'जारी रखें' पर टैप करें।",
+        ),
       );
       setGoogleLoading(false);
     } catch (err: any) {
@@ -120,7 +123,7 @@ function LoginInner() {
         router.replace(resolveReturnTo());
         return;
       }
-      setError(err?.message || 'Google sign-in failed. Please try again.');
+      setError(err?.message || tr('Google sign-in failed. Please try again.', 'Google साइन-इन नहीं हो सका। कृपया दोबारा कोशिश करें।'));
       setGoogleLoading(false);
     }
   };
@@ -176,7 +179,7 @@ function LoginInner() {
     return (
       <div className="max-w-md mx-auto my-12 px-4 text-center">
         <Card>
-          <h2 className="font-serif text-lg font-bold text-foreground">Taking you into the app…</h2>
+          <h2 className="font-serif text-lg font-bold text-foreground">{tr('Taking you into the app…', 'आपको ऐप में ले जा रहे हैं…')}</h2>
         </Card>
       </div>
     );
@@ -191,13 +194,16 @@ function LoginInner() {
           </div>
           <h2 className="font-serif text-lg font-bold text-foreground">
             {googleRedirectPending || googleLoading
-              ? 'Opening Google…'
-              : 'Checking your session…'}
+              ? tr('Opening Google…', 'Google खुल रहा है…')
+              : tr('Checking your session…', 'आपका सेशन जांचा जा रहा है…')}
           </h2>
           <p className="mt-2 text-sm text-muted">
             {googleRedirectPending || googleLoading
-              ? 'Pick your Google account. We will create your inviteo profile and take you into the app.'
-              : 'Please wait.'}
+              ? tr(
+                  'Pick your Google account. We will create your inviteo profile and take you into the app.',
+                  'अपना Google अकाउंट चुनें। हम आपकी inviteo प्रोफ़ाइल बना देंगे और आपको ऐप में ले जाएंगे।',
+                )
+              : tr('Please wait.', 'कृपया प्रतीक्षा करें।')}
           </p>
         </Card>
       </div>
@@ -208,19 +214,22 @@ function LoginInner() {
     const googleProvider = user.providerData.find((p) => p.providerId === 'google.com');
     const googleEmail = googleProvider?.email || user.email || profile?.email || null;
     const googleName =
-      googleProvider?.displayName || user.displayName || profile?.displayName || 'Your account';
+      googleProvider?.displayName || user.displayName || profile?.displayName || tr('Your account', 'आपका अकाउंट');
     const photo = googleProvider?.photoURL || user.photoURL || profile?.photoURL || null;
     const profileReady = Boolean(profile?.displayName || googleName);
 
     return (
       <div className="max-w-md mx-auto my-12 px-4 text-center">
         <Card>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">Welcome</p>
-          <h2 className="mt-1 font-serif text-2xl font-bold text-foreground">You&apos;re signed in</h2>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">{tr('Welcome', 'स्वागत है')}</p>
+          <h2 className="mt-1 font-serif text-2xl font-bold text-foreground">{tr('You\'re signed in', 'आप साइन इन हो गए हैं')}</h2>
           <p className="mt-2 text-sm text-muted">
             {profileReady
-              ? 'Your account and profile are ready. Enter the app to create and manage events.'
-              : 'Finishing your inviteo profile…'}
+              ? tr(
+                  'Your account and profile are ready. Enter the app to create and manage events.',
+                  'आपका अकाउंट और प्रोफ़ाइल तैयार हैं। कार्यक्रम बनाने और संभालने के लिए ऐप में आएं।',
+                )
+              : tr('Finishing your inviteo profile…', 'आपकी inviteo प्रोफ़ाइल तैयार हो रही है…')}
           </p>
 
           <div className="mt-6 rounded-2xl border border-border bg-black/5 p-4 text-left dark:bg-white/5">
@@ -247,26 +256,26 @@ function LoginInner() {
                 {isGoogleSignedIn && (
                   <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-success">
                     <ShieldCheck className="h-3.5 w-3.5" />
-                    Google account verified
+                    {tr('Google account verified', 'Google अकाउंट सत्यापित')}
                   </p>
                 )}
               </div>
             </div>
             <dl className="mt-4 grid gap-2 border-t border-border pt-3 text-xs">
               <div className="flex justify-between gap-3">
-                <dt className="text-muted">Profile name</dt>
+                <dt className="text-muted">{tr('Profile name', 'प्रोफ़ाइल नाम')}</dt>
                 <dd className="font-medium text-foreground text-right">{profile?.displayName || googleName}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-muted">Email</dt>
+                <dt className="text-muted">{tr('Email', 'ईमेल')}</dt>
                 <dd className="font-medium text-foreground text-right break-all">{googleEmail || '—'}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-muted">Sign-in method</dt>
-                <dd className="font-medium text-foreground">{isGoogleSignedIn ? 'Google' : 'Account'}</dd>
+                <dt className="text-muted">{tr('Sign-in method', 'साइन-इन का तरीका')}</dt>
+                <dd className="font-medium text-foreground">{isGoogleSignedIn ? 'Google' : tr('Account', 'अकाउंट')}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-muted">Next</dt>
+                <dt className="text-muted">{tr('Next', 'आगे')}</dt>
                 <dd className="font-medium text-foreground text-right">{resolveReturnTo()}</dd>
               </div>
             </dl>
@@ -274,9 +283,9 @@ function LoginInner() {
 
           <div className="mt-6 flex flex-col gap-3">
             <Button variant="primary" className="min-h-[48px] w-full" onClick={goToApp}>
-              Enter inviteo
+              {tr('Enter inviteo', 'inviteo में आएं')}
             </Button>
-            <p className="text-[11px] text-muted">Taking you into the app…</p>
+            <p className="text-[11px] text-muted">{tr('Taking you into the app…', 'आपको ऐप में ले जा रहे हैं…')}</p>
           </div>
         </Card>
       </div>
@@ -286,7 +295,7 @@ function LoginInner() {
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!phone || phone.length < 8) {
-      setError('Please enter a valid phone number with country code');
+      setError(tr('Please enter a valid phone number with country code', 'कृपया देश कोड के साथ सही फ़ोन नंबर दर्ज करें'));
       return;
     }
     setError(null);
@@ -298,11 +307,11 @@ function LoginInner() {
         body: JSON.stringify({ phone }),
       });
       const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Could not send OTP');
+      if (!data.success) throw new Error(data.error || tr('Could not send OTP', 'OTP नहीं भेजा जा सका'));
       setOtpHint(typeof data.message === 'string' ? data.message : null);
       setStep('otp');
     } catch (err: any) {
-      setError(err.message || 'Could not send OTP');
+      setError(err.message || tr('Could not send OTP', 'OTP नहीं भेजा जा सका'));
     } finally {
       setLoading(false);
     }
@@ -311,7 +320,7 @@ function LoginInner() {
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!otp || otp.length < 4) {
-      setError('Please enter the verification code');
+      setError(tr('Please enter the verification code', 'कृपया सत्यापन कोड दर्ज करें'));
       return;
     }
     setError(null);
@@ -323,7 +332,7 @@ function LoginInner() {
         body: JSON.stringify({ phone, otp }),
       });
       const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Incorrect OTP');
+      if (!data.success) throw new Error(data.error || tr('Incorrect OTP', 'OTP गलत है'));
       if (typeof data.customToken === 'string' && data.customToken) {
         await signInWithVerifiedPhone(data.customToken);
       } else {
@@ -331,7 +340,7 @@ function LoginInner() {
       }
       router.push(resolveReturnTo());
     } catch (err: any) {
-      setError(err.message || 'Verification failed');
+      setError(err.message || tr('Verification failed', 'सत्यापन नहीं हो सका'));
     } finally {
       setLoading(false);
     }
@@ -340,7 +349,7 @@ function LoginInner() {
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password) {
-      setError('Please enter your email and password');
+      setError(tr('Please enter your email and password', 'कृपया अपना ईमेल और पासवर्ड दर्ज करें'));
       return;
     }
     setError(null);
@@ -355,21 +364,24 @@ function LoginInner() {
     } catch (err: any) {
       const code = err?.code || '';
       if (code === 'auth/email-already-in-use') {
-        setError('An account with this email already exists — sign in instead.');
+        setError(tr('An account with this email already exists — sign in instead.', 'इस ईमेल से अकाउंट पहले से मौजूद है — साइन इन करें।'));
       } else if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
-        setError('Incorrect email or password.');
+        setError(tr('Incorrect email or password.', 'ईमेल या पासवर्ड गलत है।'));
       } else if (code === 'auth/weak-password') {
-        setError('Password should be at least 6 characters.');
+        setError(tr('Password should be at least 6 characters.', 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।'));
       } else if (code === 'auth/invalid-email') {
-        setError('Please enter a valid email address.');
+        setError(tr('Please enter a valid email address.', 'कृपया सही ईमेल पता दर्ज करें।'));
       } else if (code === 'auth/too-many-requests') {
-        setError('Too many attempts — please wait a moment and try again.');
+        setError(tr('Too many attempts — please wait a moment and try again.', 'बहुत ज़्यादा कोशिशें हो गईं — कुछ देर रुककर दोबारा कोशिश करें।'));
       } else if (code === 'auth/operation-not-allowed') {
         setError(
-          'Email/Password sign-in is not enabled in Firebase Console yet. Open Firebase Console → Authentication → Sign-in method → enable Email/Password (and Google).'
+          tr(
+            'Email/Password sign-in is not enabled in Firebase Console yet. Open Firebase Console → Authentication → Sign-in method → enable Email/Password (and Google).',
+            'Firebase Console में ईमेल/पासवर्ड साइन-इन अभी चालू नहीं है। Firebase Console → Authentication → Sign-in method खोलकर Email/Password (और Google) चालू करें।',
+          ),
         );
       } else {
-        setError(err?.message || 'Authentication failed');
+        setError(err?.message || tr('Authentication failed', 'ऑथेंटिकेशन नहीं हो सका'));
       }
     } finally {
       setEmailLoading(false);
@@ -416,13 +428,19 @@ function LoginInner() {
                 d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
               />
             </svg>
-            {googleLoading ? 'Opening Google…' : 'Continue with Google'}
+            {googleLoading ? tr('Opening Google…', 'Google खुल रहा है…') : dict.auth.googleSignIn}
           </Button>
           <p className="text-[11px] text-muted">
-            Tap once — Google verifies you, we create your profile, then you enter the app.
+            {tr(
+              'Tap once — Google verifies you, we create your profile, then you enter the app.',
+              'बस एक बार टैप करें — Google आपको वेरिफ़ाई करता है, हम आपकी प्रोफ़ाइल बनाते हैं, और आप ऐप में पहुंच जाते हैं।',
+            )}
           </p>
           <p className="text-[11px] text-muted leading-relaxed">
-            Sign-in asks only for your Google name and email. On the published site, open{' '}
+            {tr(
+              'Sign-in asks only for your Google name and email. On the published site, open',
+              'साइन-इन में सिर्फ़ आपका Google नाम और ईमेल मांगा जाता है। पब्लिश की गई साइट पर यह खोलें:',
+            )}{' '}
             <a
               href="https://www.inviteo.me/login"
               className="text-primary underline-offset-2 hover:underline"
@@ -431,11 +449,11 @@ function LoginInner() {
             </a>
             .{' '}
             <Link href="/legal/privacy" className="text-primary underline-offset-2 hover:underline">
-              Privacy
+              {tr('Privacy', 'गोपनीयता')}
             </Link>
             {' · '}
             <Link href="/legal/terms" className="text-primary underline-offset-2 hover:underline">
-              Terms
+              {tr('Terms', 'शर्तें')}
             </Link>
             .
           </p>
@@ -444,7 +462,7 @@ function LoginInner() {
         {process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true' && (
           <div className="mt-6 flex flex-col gap-2 p-3 bg-black/5 dark:bg-white/5 rounded-xl border border-border">
             <span className="text-[11px] font-semibold text-muted uppercase tracking-wider">
-              Local Emulator Instant Login
+              {tr('Local Emulator Instant Login', 'लोकल एमुलेटर इंस्टेंट लॉगिन')}
             </span>
             <div className="grid grid-cols-2 gap-2 mt-1">
               <Button
@@ -456,7 +474,7 @@ function LoginInner() {
                 }}
               >
                 <UserCheck className="w-3.5 h-3.5" />
-                Host Demo
+                {tr('Host Demo', 'होस्ट डेमो')}
               </Button>
               <Button
                 variant="secondary"
@@ -466,7 +484,7 @@ function LoginInner() {
                   router.push(resolveReturnTo());
                 }}
               >
-                Guest Demo
+                {tr('Guest Demo', 'गेस्ट डेमो')}
               </Button>
             </div>
           </div>
@@ -477,7 +495,7 @@ function LoginInner() {
           className="mt-6 text-xs font-semibold text-primary hover:underline"
           onClick={() => setShowMore((v) => !v)}
         >
-          {showMore ? 'Hide email & phone options' : 'More ways to sign in'}
+          {showMore ? tr('Hide email & phone options', 'ईमेल और फ़ोन विकल्प छिपाएं') : tr('More ways to sign in', 'साइन इन के और तरीके')}
         </button>
 
         {showMore && (
@@ -486,17 +504,17 @@ function LoginInner() {
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-border" />
               </div>
-              <span className="relative px-3 text-xs uppercase bg-surface text-muted">email or phone</span>
+              <span className="relative px-3 text-xs uppercase bg-surface text-muted">{tr('email or phone', 'ईमेल या फ़ोन')}</span>
             </div>
 
             <form onSubmit={handleEmailAuth} className="space-y-3 text-left">
               <div className="text-center">
                 <span className="text-[11px] font-semibold text-muted uppercase tracking-wider">
-                  {authMode === 'signin' ? 'Sign in with email' : 'Create your account'}
+                  {authMode === 'signin' ? tr('Sign in with email', 'ईमेल से साइन इन करें') : tr('Create your account', 'अपना अकाउंट बनाएं')}
                 </span>
               </div>
               <Input
-                label="Email"
+                label={tr('Email', 'ईमेल')}
                 type="email"
                 autoComplete="email"
                 placeholder="you@example.com"
@@ -505,24 +523,26 @@ function LoginInner() {
                 required
               />
               <Input
-                label="Password"
+                label={tr('Password', 'पासवर्ड')}
                 type="password"
                 autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'}
-                placeholder="At least 6 characters"
+                placeholder={tr('At least 6 characters', 'कम से कम 6 अक्षर')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
               <Button variant="secondary" className="w-full" type="submit" isLoading={emailLoading}>
                 <Mail className="w-3.5 h-3.5" />
-                {authMode === 'signin' ? 'Sign in with email' : 'Create account'}
+                {authMode === 'signin' ? tr('Sign in with email', 'ईमेल से साइन इन करें') : tr('Create account', 'अकाउंट बनाएं')}
               </Button>
               <button
                 type="button"
                 onClick={() => setAuthMode(authMode === 'signin' ? 'signup' : 'signin')}
                 className="w-full text-xs text-primary hover:underline text-center"
               >
-                {authMode === 'signin' ? "Don't have an account? Create one" : 'Already have an account? Sign in'}
+                {authMode === 'signin'
+                  ? tr("Don't have an account? Create one", 'अकाउंट नहीं है? नया बनाएं')
+                  : tr('Already have an account? Sign in', 'पहले से अकाउंट है? साइन इन करें')}
               </button>
             </form>
 
@@ -535,7 +555,7 @@ function LoginInner() {
               {step === 'phone' ? (
                 <form onSubmit={handleSendOtp} className="space-y-3 text-left">
                   <Input
-                    label="Phone Number"
+                    label={tr('Phone Number', 'फ़ोन नंबर')}
                     inputMode="tel"
                     autoComplete="tel"
                     placeholder={dict.auth.phoneNumberPlaceholder}
@@ -556,7 +576,7 @@ function LoginInner() {
                     </p>
                   )}
                   <Input
-                    label="SMS Verification Code"
+                    label={tr('SMS Verification Code', 'SMS सत्यापन कोड')}
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     placeholder={dict.auth.otpPlaceholder}
@@ -572,7 +592,7 @@ function LoginInner() {
                     className="text-xs text-muted hover:underline mt-2"
                     onClick={() => setStep('phone')}
                   >
-                    Change phone number
+                    {tr('Change phone number', 'फ़ोन नंबर बदलें')}
                   </button>
                 </form>
               )}
@@ -585,8 +605,9 @@ function LoginInner() {
 }
 
 export default function LoginPage() {
+  const { tr } = useAppTheme();
   return (
-    <Suspense fallback={<div className="max-w-md mx-auto my-12 text-center text-sm text-muted">Loading sign-in…</div>}>
+    <Suspense fallback={<div className="max-w-md mx-auto my-12 text-center text-sm text-muted">{tr('Loading sign-in…', 'साइन-इन लोड हो रहा है…')}</div>}>
       <LoginInner />
     </Suspense>
   );

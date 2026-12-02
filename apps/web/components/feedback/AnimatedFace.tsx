@@ -4,14 +4,16 @@
 
 import React from 'react';
 import styles from './AnimatedFace.module.css';
+import { useAppTheme } from '@/lib/context/ThemeContext';
 
-export function AnimatedFace({ label = 'Restricted invitation' }: { label?: string }) {
+export function AnimatedFace({ label }: { label?: string }) {
+  const { tr } = useAppTheme();
   return (
     <svg
       viewBox="0 0 320 380"
       className={styles.face}
       role="img"
-      aria-label={label}
+      aria-label={label ?? tr('Restricted invitation', 'प्रतिबंधित निमंत्रण')}
     >
       {/* Left Eye Group */}
       <g className={styles.eyeGroup}>

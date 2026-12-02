@@ -16,3 +16,37 @@ export const LEGAL_CONFIG = {
   jurisdiction: process.env.NEXT_PUBLIC_LEGAL_JURISDICTION || 'the Republic of India',
   effectiveDate: '2026-11-26',
 };
+
+const HI_PLACEHOLDERS: Partial<Record<keyof typeof LEGAL_CONFIG, { en: string; hi: string }>> = {
+  legalEntityName: {
+    en: '[Legal Entity Name — Pending Legal Review]',
+    hi: '[कानूनी इकाई का नाम — कानूनी समीक्षा लंबित]',
+  },
+  registrationInfo: {
+    en: '[Registration Number & Jurisdiction — Pending Legal Review]',
+    hi: '[पंजीकरण संख्या और अधिकार-क्षेत्र — कानूनी समीक्षा लंबित]',
+  },
+  grievanceOfficer: {
+    en: '[Grievance Officer — Pending Legal Review]',
+    hi: '[शिकायत अधिकारी — कानूनी समीक्षा लंबित]',
+  },
+  jurisdiction: {
+    en: 'the Republic of India',
+    hi: 'भारत गणराज्य',
+  },
+};
+
+/**
+ * Returns LEGAL_CONFIG with the built-in placeholder/default values swapped for
+ * their Hindi equivalents when `locale` is `hi`. Values supplied through
+ * environment variables are real data and are returned unchanged.
+ */
+export function localizeLegalConfig(locale: string): typeof LEGAL_CONFIG {
+  if (locale !== 'hi') return LEGAL_CONFIG;
+  const next: Record<string, string> = { ...LEGAL_CONFIG };
+  (Object.keys(HI_PLACEHOLDERS) as Array<keyof typeof LEGAL_CONFIG>).forEach((key) => {
+    const entry = HI_PLACEHOLDERS[key];
+    if (entry && LEGAL_CONFIG[key] === entry.en) next[key] = entry.hi;
+  });
+  return next as typeof LEGAL_CONFIG;
+}

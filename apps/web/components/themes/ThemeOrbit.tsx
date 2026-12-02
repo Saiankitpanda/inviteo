@@ -4,6 +4,8 @@ import React, { useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import type { InviteThemeConfig } from '@/lib/themes';
 import { placeOnOrbit } from '@/lib/orbit';
+import { useAppTheme } from '@/lib/context/ThemeContext';
+import { themeName } from '@/lib/themesHi';
 import { ThemePreviewCard } from './ThemePreviewCard';
 import styles from './ThemeOrbit.module.css';
 
@@ -26,6 +28,7 @@ export function ThemeOrbit({
   previewHref,
   themeUseHref,
 }: ThemeOrbitProps) {
+  const { locale, tr } = useAppTheme();
   const stageRef = useRef<HTMLDivElement>(null);
   const cardsRef = useRef<Array<HTMLDivElement | null>>([]);
   const angleRef = useRef(0);
@@ -182,7 +185,7 @@ export function ThemeOrbit({
     <div
       className={styles.orbit}
       role="region"
-      aria-label="Theme orbit"
+      aria-label={tr('Theme orbit', 'थीम ऑर्बिट')}
       onKeyDown={(event) => {
         if (event.key === 'ArrowRight') {
           event.preventDefault();
@@ -228,6 +231,7 @@ export function ThemeOrbit({
       >
         {themes.map((theme, index) => {
           const previewTo = previewHref?.(theme);
+          const displayName = themeName(theme, locale);
           const useTo = themeUseHref?.(theme);
           const face = (
             <>
@@ -268,7 +272,7 @@ export function ThemeOrbit({
                 <Link
                   href={previewTo}
                   className={styles.face}
-                  aria-label={`Preview ${theme.name}`}
+                  aria-label={tr(`Preview ${theme.name}`, `${displayName} का प्रीव्यू देखें`)}
                   onClick={(event) => activatePreview(event, theme, index)}
                 >
                   {face}
@@ -277,7 +281,7 @@ export function ThemeOrbit({
                 <button
                   type="button"
                   className={styles.face}
-                  aria-label={`Preview ${theme.name}`}
+                  aria-label={tr(`Preview ${theme.name}`, `${displayName} का प्रीव्यू देखें`)}
                   onClick={(event) => activatePreview(event, theme, index)}
                 >
                   {face}
@@ -287,22 +291,22 @@ export function ThemeOrbit({
                 <Link
                   href={useTo}
                   className={styles.use}
-                  aria-label={`Use ${theme.name}`}
+                  aria-label={tr(`Use ${theme.name}`, `${displayName} इस्तेमाल करें`)}
                   onClick={(event) => event.stopPropagation()}
                 >
-                  Use →
+                  {tr('Use →', 'इस्तेमाल करें →')}
                 </Link>
               ) : (
                 <button
                   type="button"
                   className={styles.use}
-                  aria-label={`Use ${theme.name}`}
+                  aria-label={tr(`Use ${theme.name}`, `${displayName} इस्तेमाल करें`)}
                   onClick={(event) => {
                     event.stopPropagation();
                     onUse(theme);
                   }}
                 >
-                  {selectedThemeId === theme.id ? 'Selected' : 'Use →'}
+                  {selectedThemeId === theme.id ? tr('Selected', 'चुनी हुई') : tr('Use →', 'इस्तेमाल करें →')}
                 </button>
               )}
             </div>
@@ -313,7 +317,7 @@ export function ThemeOrbit({
         <button
           type="button"
           className={styles.arrow}
-          aria-label="Previous theme"
+          aria-label={tr('Previous theme', 'पिछली थीम')}
           disabled={themes.length < 2}
           onClick={() => step(-1)}
         >
@@ -322,7 +326,7 @@ export function ThemeOrbit({
         <button
           type="button"
           className={styles.arrow}
-          aria-label="Next theme"
+          aria-label={tr('Next theme', 'अगली थीम')}
           disabled={themes.length < 2}
           onClick={() => step(1)}
         >

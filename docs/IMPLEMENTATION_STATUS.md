@@ -4,6 +4,15 @@
 
 ---
 
+## Hindi across the whole app — 2026-12-02
+- **Why**: switching to Hindi only changed the nav, dock and a few dashboard strings. The homepage ("Create → Share → Celebrate"), create flow, event page, shared invite, themes, calendar, login and help pages stayed English.
+- **How**: `useAppTheme()` now also returns `tr(en, hi)` and `dateLocale` (`hi-IN` / `en-IN`). Every page and component wraps its visible text, placeholders, `aria-label`s, errors and confirm/alert text in `tr(...)`, with the English left exactly as it was. Stored and API values (categories, RSVP statuses, theme ids) stay English; only the displayed label is translated.
+- **New Hindi content**: `lib/themesHi.ts` (theme, category, font and effect names), Hindi variants in `lib/socialShowcase.ts` (homepage demo chat), Hindi FAQs on `/help`, full Hindi legal pages (`app/legal/*/…Content.tsx` client components keep the English `metadata` in each `page.tsx`), `localizeLegalConfig`, and `localizeMonthBadge` for the date badge on 3D cards.
+- **Left in English on purpose**: the host's own event content, brand and product names (inviteo, Google, WhatsApp, Spotify), RSVP, API error text, sample-event copy, and the month/day badge on the full invite card (kept English for timezone safety).
+- **Verification**: tsc 0 errors, lint 0 errors, Vitest green, build clean. A headless-Chrome scan with the locale set to Hindi on 16 routes plus the create flow, event page and shared invite found only data and brand names in Latin script.
+
+---
+
 ## Notifications, profile save, and 3D cards — 2026-12-02
 - **Bell dot**: the pink dot shows only while a notification is unseen. Opening the panel marks the current items as seen (per user, in `localStorage`, keyed by id and timestamp), so a new RSVP or update shows the dot again.
 - **Profile**: Settings edits a local draft. Nothing is written until **Save profile** is pressed. `updateProfileData` now throws when the save fails.

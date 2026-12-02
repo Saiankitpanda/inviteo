@@ -5,8 +5,9 @@
 import React from 'react';
 import Link from 'next/link';
 import { EmojiWallpaper } from '@/components/EmojiWallpaper';
-import { badgeMonth, badgeDay } from '@/lib/dates';
+import { badgeMonth, badgeDay, localizeMonthBadge } from '@/lib/dates';
 import { inkOnPastel, toPastel } from '@/lib/pastel';
+import { useAppTheme } from '@/lib/context/ThemeContext';
 import styles from './EventPreview3D.module.css';
 
 interface EventPreview3DProps {
@@ -40,7 +41,7 @@ export function EventPreview3D({
   description,
   startAt,
   href,
-  actionLabel = 'Open Event',
+  actionLabel,
   accentColor = '#151515',
   textColor = '#ffffff',
   hostName,
@@ -55,13 +56,15 @@ export function EventPreview3D({
   /** Explicit IANA zone for the corner date badge (defaults to UTC). */
   timeZone,
 }: EventPreview3DProps) {
+  const { tr, locale } = useAppTheme();
+  const resolvedActionLabel = actionLabel ?? tr('Open Event', 'इवेंट खोलें');
   const [imgFailed, setImgFailed] = React.useState(false);
   const effectiveCover = coverImage && !imgFailed ? coverImage : undefined;
   const isFeature = featureStep !== undefined;
   const fill = toPastel(accentColor);
   const ink = inkOnPastel(fill);
   const inkText = ink.replace(/\s/g, '').toLowerCase() === '#151515';
-  const month = badgeTop ?? (isFeature ? 'STEP' : badgeMonth(startAt, timeZone) ?? 'TBA');
+  const month = badgeTop ?? (isFeature ? tr('STEP', 'स्टेप') : localizeMonthBadge(badgeMonth(startAt, timeZone), locale) ?? tr('TBA', 'तय नहीं'));
   const day = badgeBottom ?? (isFeature ? String(featureStep).padStart(2, '0') : badgeDay(startAt, timeZone) ?? '--');
 
   return (
@@ -122,29 +125,29 @@ export function EventPreview3D({
               {featureStep}. {title}
             </h3>
           ) : (
-            <span className={styles.previewTitle}>{title || 'Untitled Event'}</span>
+            <span className={styles.previewTitle}>{title || tr('Untitled Event', 'बिना शीर्षक का इवेंट')}</span>
           )}
           <p className={styles.previewDescription}>
-            {description || metaText || 'Tap to view event details and RSVP.'}
+            {description || metaText || tr('Tap to view event details and RSVP.', 'इवेंट की जानकारी देखने और RSVP करने के लिए टैप करें।')}
           </p>
-          {hostName && <p className={styles.previewMeta}>By {hostName}</p>}
+          {hostName && <p className={styles.previewMeta}>{tr('By', 'होस्ट:')} {hostName}</p>}
           {onSelect ? (
             <button
               type="button"
               onClick={onSelect}
               aria-pressed={selected}
               className={styles.previewAction}
-              aria-label={`${actionLabel}: ${title}`}
+              aria-label={`${resolvedActionLabel}: ${title}`}
             >
-              {actionLabel}
+              {resolvedActionLabel}
             </button>
           ) : (
             <Link
               href={href}
               className={styles.previewAction}
-              aria-label={`${actionLabel}: ${title}`}
+              aria-label={`${resolvedActionLabel}: ${title}`}
             >
-              {actionLabel}
+              {resolvedActionLabel}
             </Link>
           )}
         </div>

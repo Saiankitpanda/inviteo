@@ -23,7 +23,11 @@ type NotificationItem = {
 };
 
 /** Firestore timestamps arrive as `{_seconds,_nanoseconds}`; plain ISO strings also work. */
-function formatWhen(at: NotificationItem['at']): string {
+function formatWhen(
+  at: NotificationItem['at'],
+  tr: (en: string, hi: string) => string,
+  dateLocale: string
+): string {
   if (!at) return '';
   let ms: number | null = null;
   if (typeof at === 'string') {
@@ -35,10 +39,10 @@ function formatWhen(at: NotificationItem['at']): string {
   }
   if (!ms) return '';
   const diff = Date.now() - ms;
-  if (diff < 60_000) return 'now';
-  if (diff < 3_600_000) return `${Math.max(1, Math.floor(diff / 60_000))}m`;
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h`;
-  return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  if (diff < 60_000) return tr('now', 'अभी');
+  if (diff < 3_600_000) return `${Math.max(1, Math.floor(diff / 60_000))}${tr('m', ' मि.')}`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}${tr('h', ' घं.')}`;
+  return new Date(ms).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' });
 }
 
 /** Identity of one notification state: a new RSVP or an updated one gets a new key. */
@@ -64,7 +68,7 @@ const KIND_EMOJI: Record<string, string> = {
 
 export const Navbar: React.FC = () => {
   const { user, signOut, signInWithGoogle } = useAuth();
-  const { dict } = useAppTheme();
+  const { dict, tr, dateLocale } = useAppTheme();
   const router = useRouter();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [seenKeys, setSeenKeys] = useState<string[]>([]);
@@ -206,7 +210,7 @@ export const Navbar: React.FC = () => {
         <div className="flex items-center gap-1 min-[360px]:gap-1.5 sm:gap-3">
           <Link
             href="/app"
-            aria-label="My Events"
+            aria-label={dict.nav.events}
             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-full border border-border text-xs font-semibold text-foreground hover:border-foreground transition-colors"
           >
             <CalendarDays className="w-3.5 h-3.5" />
@@ -245,7 +249,7 @@ export const Navbar: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setNotifOpen(false)}
-                        aria-label="Close notifications"
+                        aria-label={tr('Close notifications', 'सूचनाएं बंद करें')}
                         className="min-h-[44px] min-w-[44px] -mr-2 -mt-1 flex items-center justify-center rounded-lg text-muted hover:text-foreground transition-colors sm:hidden"
                       >
                         <X className="w-4 h-4" />
@@ -253,12 +257,15 @@ export const Navbar: React.FC = () => {
                     </div>
                     {notifications.length === 0 ? (
                       <p className="px-3 py-6 text-center text-xs text-muted">
-                        No activity yet. Guest RSVPs and event updates land here.
+                        {tr(
+                          'No activity yet. Guest RSVPs and event updates land here.',
+                          'अभी कोई गतिविधि नहीं। मेहमानों के RSVP और इवेंट अपडेट यहां दिखेंगे।'
+                        )}
                       </p>
                     ) : (
                       <ul className="space-y-1">
                         {notifications.map((n) => {
-                          const when = formatWhen(n.at);
+                          const when = formatWhen(n.at, tr, dateLocale);
                           return (
                             <li key={n.id}>
                               <Link
@@ -294,7 +301,7 @@ export const Navbar: React.FC = () => {
                   </div>
                 )}
               </div>
-              <Link href="/app/settings" title="Profile & Preferences">
+              <Link href="/app/settings" title={tr('Profile & Preferences', 'प्रोफ़ाइल और पसंद')}>
                 <Button variant="ghost" size="sm">
                   <Settings className="w-4 h-4" />
                 </Button>
@@ -310,8 +317,8 @@ export const Navbar: React.FC = () => {
               size="sm"
               isLoading={signingIn}
               onClick={() => void handleGoogleSignIn()}
-              aria-label="Sign in with Google"
-              title="Sign in with Google"
+              aria-label={tr('Sign in with Google', 'Google से साइन इन करें')}
+              title={tr('Sign in with Google', 'Google से साइन इन करें')}
             >
               <LogIn className="w-3.5 h-3.5" />
               {dict.nav.signIn}
@@ -336,10 +343,13 @@ export const Navbar: React.FC = () => {
               🚪
             </p>
             <h2 id="signout-title" className="mt-3 text-center text-lg font-serif font-bold text-foreground">
-              Sign out?
+              {tr('Sign out?', 'साइन आउट करें?')}
             </h2>
             <p className="mt-2 text-center text-sm text-muted">
-              Are you sure you want to leave this session? You can sign back in with Google anytime.
+              {tr(
+                'Are you sure you want to leave this session? You can sign back in with Google anytime.',
+                'क्या आप सच में इस सेशन से बाहर निकलना चाहते हैं? आप कभी भी Google से दोबारा साइन इन कर सकते हैं।'
+              )}
             </p>
             <div className="mt-5 flex flex-col sm:flex-row gap-2">
               <Button
@@ -349,7 +359,7 @@ export const Navbar: React.FC = () => {
                 disabled={signingOut}
                 onClick={() => setSignOutOpen(false)}
               >
-                Stay signed in
+                {tr('Stay signed in', 'साइन इन रहें')}
               </Button>
               <Button
                 variant="primary"
@@ -359,7 +369,7 @@ export const Navbar: React.FC = () => {
                 onClick={confirmSignOut}
               >
                 <LogOut className="w-3.5 h-3.5" />
-                Yes, sign out
+                {tr('Yes, sign out', 'हां, साइन आउट करें')}
               </Button>
             </div>
           </div>

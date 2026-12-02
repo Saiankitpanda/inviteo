@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, ZoomIn, ZoomOut, Check, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { useAppTheme } from '@/lib/context/ThemeContext';
 
 interface ImageCropperModalProps {
   isOpen: boolean;
@@ -11,6 +12,7 @@ interface ImageCropperModalProps {
 }
 
 export function ImageCropperModal({ isOpen, onClose, onSave }: ImageCropperModalProps) {
+  const { tr } = useAppTheme();
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offsetX, setOffsetX] = useState(0);
@@ -31,11 +33,11 @@ export function ImageCropperModal({ isOpen, onClose, onSave }: ImageCropperModal
     const file = e.target.files?.[0];
     if (!file) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setError('Please select a JPEG, PNG, or WebP image.');
+      setError(tr('Please select a JPEG, PNG, or WebP image.', 'कृपया JPEG, PNG या WebP इमेज चुनें।'));
       return;
     }
     if (file.size > 8 * 1024 * 1024) {
-      setError('Image must be 8 MB or smaller.');
+      setError(tr('Image must be 8 MB or smaller.', 'इमेज 8 MB या उससे छोटी होनी चाहिए।'));
       return;
     }
     setError(null);
@@ -81,16 +83,16 @@ export function ImageCropperModal({ isOpen, onClose, onSave }: ImageCropperModal
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Upload and crop cover image"
+      aria-label={tr('Upload and crop cover image', 'कवर इमेज अपलोड और क्रॉप करें')}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4"
     >
       <div className="w-full sm:max-w-lg bg-surface border border-border rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold text-foreground">Custom Cover Image</h3>
+          <h3 className="text-lg font-bold text-foreground">{tr('Custom Cover Image', 'अपनी कवर इमेज')}</h3>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close image cropper"
+            aria-label={tr('Close image cropper', 'इमेज क्रॉपर बंद करें')}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/10"
           >
             <X className="w-5 h-5" />
@@ -104,7 +106,7 @@ export function ImageCropperModal({ isOpen, onClose, onSave }: ImageCropperModal
         {!imageSrc ? (
           <label className="flex flex-col items-center justify-center gap-3 border-2 border-dashed border-border rounded-2xl p-8 cursor-pointer hover:border-primary transition-colors">
             <Upload className="w-8 h-8 text-primary" />
-            <span className="text-sm font-medium text-foreground">Tap to choose JPEG, PNG, or WebP (max 8 MB)</span>
+            <span className="text-sm font-medium text-foreground">{tr('Tap to choose JPEG, PNG, or WebP (max 8 MB)', 'JPEG, PNG या WebP चुनने के लिए टैप करें (अधिकतम 8 MB)')}</span>
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -118,7 +120,7 @@ export function ImageCropperModal({ isOpen, onClose, onSave }: ImageCropperModal
               <img
                 ref={imgRef}
                 src={imageSrc}
-                alt="Crop preview"
+                alt={tr('Crop preview', 'क्रॉप पूर्वावलोकन')}
                 className="w-full h-full object-cover select-none"
                 style={{
                   transform: `translate(${offsetX}px, ${offsetY}px) scale(${zoom})`,
@@ -136,7 +138,7 @@ export function ImageCropperModal({ isOpen, onClose, onSave }: ImageCropperModal
                   step={0.05}
                   value={zoom}
                   onChange={(e) => setZoom(Number(e.target.value))}
-                  aria-label="Zoom"
+                  aria-label={tr('Zoom', 'ज़ूम')}
                   className="w-full accent-primary"
                 />
                 <ZoomIn className="w-4 h-4 text-muted shrink-0" />
@@ -144,7 +146,7 @@ export function ImageCropperModal({ isOpen, onClose, onSave }: ImageCropperModal
 
               <div className="grid grid-cols-2 gap-3 text-xs text-muted">
                 <label className="space-y-1">
-                  <span>Horizontal</span>
+                  <span>{tr('Horizontal', 'क्षैतिज')}</span>
                   <input
                     type="range"
                     min={-120}
@@ -155,7 +157,7 @@ export function ImageCropperModal({ isOpen, onClose, onSave }: ImageCropperModal
                   />
                 </label>
                 <label className="space-y-1">
-                  <span>Vertical</span>
+                  <span>{tr('Vertical', 'ऊर्ध्वाधर')}</span>
                   <input
                     type="range"
                     min={-120}
@@ -170,11 +172,11 @@ export function ImageCropperModal({ isOpen, onClose, onSave }: ImageCropperModal
 
             <div className="flex items-center justify-between gap-3 pt-2">
               <Button variant="secondary" onClick={() => setImageSrc(null)} className="min-h-[44px]">
-                Choose Another
+                {tr('Choose Another', 'दूसरी चुनें')}
               </Button>
               <Button variant="primary" onClick={handleConfirmCrop} className="min-h-[44px]">
                 <Check className="w-4 h-4 mr-1.5" />
-                Apply Cover
+                {tr('Apply Cover', 'कवर लगाएं')}
               </Button>
             </div>
           </div>

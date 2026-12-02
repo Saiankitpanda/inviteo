@@ -7,13 +7,15 @@ import {
   BackgroundEffectId,
   FontOptionId,
 } from '@/lib/themes';
+import { useAppTheme } from '@/lib/context/ThemeContext';
+import { effectText, fontLabel } from '@/lib/themesHi';
 
 const EFFECT_FILTERS = [
-  { id: 'all', label: 'All' },
-  { id: 'trending', label: '🔥 Trending' },
-  { id: 'seasonal', label: '🎁 Seasonal' },
-  { id: 'classic', label: 'Classic' },
-  { id: 'fun', label: 'Fun' },
+  { id: 'all', label: 'All', labelHi: 'सभी' },
+  { id: 'trending', label: '🔥 Trending', labelHi: '🔥 ट्रेंडिंग' },
+  { id: 'seasonal', label: '🎁 Seasonal', labelHi: '🎁 मौसमी' },
+  { id: 'classic', label: 'Classic', labelHi: 'क्लासिक' },
+  { id: 'fun', label: 'Fun', labelHi: 'मज़ेदार' },
 ] as const;
 
 export function FontPicker({
@@ -25,6 +27,7 @@ export function FontPicker({
   onChange: (id: FontOptionId) => void;
   previewTitle?: string;
 }) {
+  const { locale, tr } = useAppTheme();
   return (
     <div className="space-y-3">
       <p
@@ -32,7 +35,7 @@ export function FontPicker({
         style={{ fontFamily: FONT_OPTIONS.find((f) => f.id === value)?.displayFont }}
         aria-live="polite"
       >
-        {previewTitle?.trim() || 'Pasta night at my place!'}
+        {previewTitle?.trim() || tr('Pasta night at my place!', 'मेरे घर पर पास्ता नाइट!')}
       </p>
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-thin">
         {FONT_OPTIONS.map((font) => {
@@ -43,7 +46,7 @@ export function FontPicker({
               type="button"
               onClick={() => onChange(font.id)}
               aria-pressed={selected}
-              aria-label={font.label}
+              aria-label={fontLabel(font, locale)}
               className={`shrink-0 min-h-[44px] px-3.5 rounded-full border text-lg transition-all ${
                 selected
                   ? 'bg-foreground text-background border-foreground shadow-sm'
@@ -67,6 +70,7 @@ export function EffectPicker({
   value: BackgroundEffectId;
   onChange: (id: BackgroundEffectId) => void;
 }) {
+  const { locale, tr } = useAppTheme();
   const [filter, setFilter] = useState<(typeof EFFECT_FILTERS)[number]['id']>('all');
   const visible =
     filter === 'all'
@@ -76,8 +80,13 @@ export function EffectPicker({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-foreground">Effect</h3>
-        <span className="text-[11px] text-muted">Full-screen motion · kept on save/publish</span>
+        <h3 className="text-sm font-semibold text-foreground">{tr('Effect', 'इफ़ेक्ट')}</h3>
+        <span className="text-[11px] text-muted">
+          {tr(
+            'Full-screen motion · kept on save/publish',
+            'पूरी स्क्रीन पर एनिमेशन · सेव या पब्लिश करने पर बना रहेगा',
+          )}
+        </span>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1">
         {EFFECT_FILTERS.map((item) => (
@@ -91,20 +100,21 @@ export function EffectPicker({
                 : 'border-border text-muted hover:text-foreground'
             }`}
           >
-            {item.label}
+            {locale === 'hi' ? item.labelHi : item.label}
           </button>
         ))}
       </div>
       <div className="grid grid-cols-4 sm:grid-cols-6 gap-2.5">
         {visible.map((ef) => {
           const selected = ef.id === value;
+          const text = effectText(ef, locale);
           return (
             <button
               key={ef.id}
               type="button"
               onClick={() => onChange(ef.id)}
               aria-pressed={selected}
-              title={`${ef.label} — ${ef.description}`}
+              title={`${text.label} — ${text.description}`}
               className={`aspect-square rounded-full border-2 flex flex-col items-center justify-center gap-0.5 transition-all ${
                 selected
                   ? 'border-foreground scale-105 shadow-md'
@@ -115,7 +125,7 @@ export function EffectPicker({
                 {ef.emoji}
               </span>
               <span className="text-[9px] font-semibold text-muted px-1 truncate max-w-full">
-                {ef.label}
+                {text.label}
               </span>
             </button>
           );

@@ -15,7 +15,7 @@ export function GlassDock() {
   const pathname = usePathname() || '';
   const router = useRouter();
   const { user, signInWithGoogle } = useAuth();
-  const { dict } = useAppTheme();
+  const { dict, tr } = useAppTheme();
   const [signingIn, setSigningIn] = useState(false);
   // Avoid a hydration flash: only trust the router pathname after mount.
   const [mounted, setMounted] = useState(false);
@@ -51,32 +51,32 @@ export function GlassDock() {
     icon: typeof Home;
     title?: string;
   }> = [
-    { id: 'home', href: '/', label: dict.nav.home, icon: Home, title: 'Home' },
-    { id: 'events', href: '/app', label: dict.nav.dockEvents, icon: LayoutGrid, title: 'Events' },
-    { id: 'themes', href: '/app/templates', label: dict.nav.themes, icon: Palette, title: 'Themes' },
-    { id: 'create', href: '/app/events/new', label: dict.nav.dockCreate, icon: PlusCircle, title: 'Create' },
-    { id: 'calendar', href: '/app/calendar', label: dict.nav.calendar, icon: CalendarDays, title: 'Calendar' },
+    { id: 'home', href: '/', label: dict.nav.home, icon: Home, title: dict.nav.home },
+    { id: 'events', href: '/app', label: dict.nav.dockEvents, icon: LayoutGrid, title: dict.nav.dockEvents },
+    { id: 'themes', href: '/app/templates', label: dict.nav.themes, icon: Palette, title: dict.nav.themes },
+    { id: 'create', href: '/app/events/new', label: dict.nav.dockCreate, icon: PlusCircle, title: dict.nav.dockCreate },
+    { id: 'calendar', href: '/app/calendar', label: dict.nav.calendar, icon: CalendarDays, title: dict.nav.calendar },
     user
       ? {
           id: 'account',
           href: '/app/settings',
           label: dict.nav.profile,
           icon: User,
-          title: 'Profile & preferences',
+          title: tr('Profile & preferences', 'प्रोफ़ाइल और पसंद'),
         }
       : {
           id: 'account',
           onClick: () => void startGoogle(),
           label: signingIn ? '…' : dict.nav.signIn,
           icon: User,
-          title: 'Sign in with Google',
+          title: tr('Sign in with Google', 'Google से साइन इन करें'),
         },
   ];
 
   const activeId = mounted ? activeDockItem(pathname, Boolean(user)) : null;
 
   return (
-    <nav aria-label="Primary application dock" className={styles.dockWrap}>
+    <nav aria-label={tr('Primary application dock', 'मुख्य ऐप डॉक')} className={styles.dockWrap}>
       <div className={styles.dock}>
         {dockItems.map((item) => {
           const Icon = item.icon;

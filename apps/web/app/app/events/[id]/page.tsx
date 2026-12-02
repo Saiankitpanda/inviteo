@@ -47,11 +47,20 @@ import { ACTIVITY_SUGGESTIONS, EMOJI_SET } from '@/lib/emoji';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { getThemeById } from '@/lib/themes';
 
+const activityLabels: Record<string, string> = {
+  'Order the cake': 'केक ऑर्डर करें',
+  'Book the venue': 'वेन्यू बुक करें',
+  'Create a playlist': 'प्लेलिस्ट बनाएं',
+  'Plan the decor': 'डेकोर प्लान करें',
+  'Arrange transport': 'ट्रांसपोर्ट का इंतज़ाम करें',
+  'Hire a photographer': 'फ़ोटोग्राफ़र बुक करें',
+};
+
 export default function ManageEventPage() {
   const { id } = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const { user } = useAuth();
-  const { dict } = useAppTheme();
+  const { dict, tr, dateLocale, locale } = useAppTheme();
 
   const [event, setEvent] = useState<EventModel | null>(null);
   const [guests, setGuests] = useState<GuestRecord[]>([]);
@@ -237,10 +246,13 @@ export default function ManageEventPage() {
   // Auto-draft reminder
   useEffect(() => {
     if (!event || reminderSubject || reminderMessage) return;
-    const when = new Date(event.startAt).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
-    setReminderSubject(`Reminder: ${event.title}`);
+    const when = new Date(event.startAt).toLocaleString(dateLocale, { dateStyle: 'full', timeStyle: 'short' });
+    setReminderSubject(tr(`Reminder: ${event.title}`, `रिमाइंडर: ${event.title}`));
     setReminderMessage(
-      `Just a reminder about ${event.title} on ${when}${event.location?.name ? ` at ${event.location.name}` : ''}. See you there!`
+      tr(
+        `Just a reminder about ${event.title} on ${when}${event.location?.name ? ` at ${event.location.name}` : ''}. See you there!`,
+        `${event.title} का एक छोटा सा रिमाइंडर — ${when}${event.location?.name ? `, ${event.location.name} में` : ''}। वहां मिलते हैं!`
+      )
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event]);
@@ -266,7 +278,7 @@ export default function ManageEventPage() {
         setDriveSuccess(true);
         setTimeout(() => setDriveSuccess(false), 3000);
       } else {
-        alert(data.error || 'Failed to update Drive album link');
+        alert(data.error || tr('Failed to update Drive album link', 'Drive एल्बम लिंक अपडेट नहीं हो सका'));
       }
     } catch (err: any) {
       alert(err.message);
@@ -337,12 +349,12 @@ export default function ManageEventPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success || !data.poll) {
-        alert(data.error || 'Could not record that vote.');
+        alert(data.error || tr('Could not record that vote.', 'आपका वोट दर्ज नहीं हो सका।'));
         return;
       }
       setPolls(polls.map((p) => (p.id === pollId ? data.poll : p)));
     } catch (e) {
-      alert(e instanceof Error ? e.message : 'Could not record that vote.');
+      alert(e instanceof Error ? e.message : tr('Could not record that vote.', 'आपका वोट दर्ज नहीं हो सका।'));
     }
   };
 
@@ -380,7 +392,7 @@ export default function ManageEventPage() {
     if (!reminderSubject || !reminderMessage) return;
     const channels = (['email', 'in_app', 'push'] as const).filter((c) => reminderChannels[c]);
     if (channels.length === 0) {
-      alert('Pick at least one reminder channel (email, web notification, or push).');
+      alert(tr('Pick at least one reminder channel (email, web notification, or push).', 'कम से कम एक रिमाइंडर चैनल चुनें (ईमेल, वेब नोटिफ़िकेशन या पुश)।'));
       return;
     }
     try {
@@ -434,7 +446,7 @@ export default function ManageEventPage() {
         setGuests(guests.map((g) => (g.id === editingGuestId ? (data.guest as GuestRecord) : g)));
         setEditingGuestId(null);
       } else {
-        alert(data.error || 'Could not update guest');
+        alert(data.error || tr('Could not update guest', 'मेहमान की जानकारी अपडेट नहीं हो सकी'));
       }
     } catch (err: any) {
       alert(err.message);
@@ -456,7 +468,7 @@ export default function ManageEventPage() {
         setCohostLinkCopied(true);
         setTimeout(() => setCohostLinkCopied(false), 1800);
       } else {
-        alert(data.error || 'Could not create co-host link');
+        alert(data.error || tr('Could not create co-host link', 'को-होस्ट लिंक नहीं बन सका'));
       }
     } catch (err: any) {
       alert(err.message);
@@ -474,7 +486,7 @@ export default function ManageEventPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        setReminderError(data.error || `Delivery failed (${res.status}).`);
+        setReminderError(data.error || tr(`Delivery failed (${res.status}).`, `डिलीवरी नहीं हो सकी (${res.status})।`));
         return;
       }
       setReminders(
@@ -484,9 +496,9 @@ export default function ManageEventPage() {
             : r
         )
       );
-      setReminderNote(data.message || `Sent to ${data.deliveryCount ?? 0} guests.`);
+      setReminderNote(data.message || tr(`Sent to ${data.deliveryCount ?? 0} guests.`, `${data.deliveryCount ?? 0} मेहमानों को भेज दिया गया।`));
     } catch (e) {
-      setReminderError(e instanceof Error ? e.message : 'Delivery failed.');
+      setReminderError(e instanceof Error ? e.message : tr('Delivery failed.', 'डिलीवरी नहीं हो सकी।'));
     }
   };
 
@@ -514,9 +526,9 @@ export default function ManageEventPage() {
         setCohostName('');
         setCohostPhone('');
         setCohostEmail('');
-        if (customData) alert(`✓ ${name} added as co-host!`);
+        if (customData) alert(tr(`✓ ${name} added as co-host!`, `✓ ${name} को को-होस्ट बना दिया गया!`));
       } else {
-        alert(data.error || 'Could not add co-host');
+        alert(data.error || tr('Could not add co-host', 'को-होस्ट नहीं जोड़ा जा सका'));
       }
     } catch (err: any) {
       alert(err.message);
@@ -543,7 +555,7 @@ export default function ManageEventPage() {
         console.warn('Contact picker cancelled:', err);
       }
     } else {
-      alert('The device Contact Picker is supported on mobile browsers. You can type their phone number directly!');
+      alert(tr('The device Contact Picker is supported on mobile browsers. You can type their phone number directly!', 'डिवाइस का कॉन्टैक्ट पिकर मोबाइल ब्राउज़र पर चलता है। आप उनका फ़ोन नंबर सीधे भी लिख सकते हैं!'));
     }
   };
 
@@ -605,7 +617,7 @@ export default function ManageEventPage() {
         setContactPhone('');
         setContactEmail('');
       } else {
-        alert(data.error || 'Could not add contact');
+        alert(data.error || tr('Could not add contact', 'कॉन्टैक्ट नहीं जोड़ा जा सका'));
       }
     } catch (err: any) {
       alert(err.message);
@@ -620,7 +632,7 @@ export default function ManageEventPage() {
         const contacts = await (navigator as any).contacts.select(props, { multiple: true });
         if (contacts && contacts.length > 0) {
           for (const c of contacts) {
-            const name = (c.name && c.name[0]) || 'Friend';
+            const name = (c.name && c.name[0]) || tr('Friend', 'दोस्त');
             const tel = (c.tel && c.tel[0]) || '';
             const email = (c.email && c.email[0]) || '';
             await authFetch(`/api/events/${id}/guests`, {
@@ -636,14 +648,14 @@ export default function ManageEventPage() {
             });
           }
           await loadData();
-          alert(`Successfully imported ${contacts.length} contact(s)!`);
+          alert(tr(`Successfully imported ${contacts.length} contact(s)!`, `${contacts.length} कॉन्टैक्ट सफलतापूर्वक इम्पोर्ट हो गए!`));
         }
       } catch (err: any) {
         console.warn('Contact picker cancelled or failed:', err);
       }
     } else {
       // Desktop / unsupported browser fallback notice
-      alert('The native Contact Picker is supported on mobile devices. You can add contact names and phones directly below!');
+      alert(tr('The native Contact Picker is supported on mobile devices. You can add contact names and phones directly below!', 'नेटिव कॉन्टैक्ट पिकर मोबाइल डिवाइस पर चलता है। आप नीचे कॉन्टैक्ट के नाम और फ़ोन नंबर सीधे जोड़ सकते हैं!'));
     }
   };
 
@@ -710,7 +722,7 @@ export default function ManageEventPage() {
         const input = document.getElementById('photo-input') as HTMLInputElement | null;
         if (input) input.value = '';
       } else {
-        alert(data.error || 'Upload failed');
+        alert(data.error || tr('Upload failed', 'अपलोड नहीं हो सका'));
       }
     } catch (err: any) {
       alert(err.message);
@@ -749,7 +761,7 @@ export default function ManageEventPage() {
     return (
       <div className="py-20 text-center">
         <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-        <p className="text-sm text-muted">Loading event details...</p>
+        <p className="text-sm text-muted">{tr('Loading event details...', 'इवेंट की जानकारी लोड हो रही है...')}</p>
       </div>
     );
   }
@@ -799,7 +811,7 @@ export default function ManageEventPage() {
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Could not save changes');
+      if (!data.success) throw new Error(data.error || tr('Could not save changes', 'बदलाव सेव नहीं हो सके'));
 
       let latestEvent = data.event;
       if (republish) {
@@ -815,7 +827,7 @@ export default function ManageEventPage() {
       setSavedMsg(true);
       setTimeout(() => setSavedMsg(false), 3000);
     } catch (err: any) {
-      alert(err.message || 'Could not save changes');
+      alert(err.message || tr('Could not save changes', 'बदलाव सेव नहीं हो सके'));
     } finally {
       setSavingEdit(false);
     }
@@ -827,7 +839,7 @@ export default function ManageEventPage() {
   };
 
   const handleCancelEvent = async () => {
-    if (!confirm('Cancel this event? Guests will see that the gathering is cancelled.')) return;
+    if (!confirm(tr('Cancel this event? Guests will see that the gathering is cancelled.', 'यह इवेंट रद्द करें? मेहमानों को दिखेगा कि यह आयोजन रद्द हो गया है।'))) return;
     try {
       const res = await authFetch(`/api/events/${id}`, {
         method: 'PATCH',
@@ -835,7 +847,7 @@ export default function ManageEventPage() {
         body: JSON.stringify({ status: 'cancelled' }),
       });
       const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Could not cancel event');
+      if (!data.success) throw new Error(data.error || tr('Could not cancel event', 'इवेंट रद्द नहीं हो सका'));
       setEvent(data.event);
     } catch (err: any) {
       alert(err.message);
@@ -850,7 +862,7 @@ export default function ManageEventPage() {
         body: JSON.stringify({ action }),
       });
       const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Could not update event');
+      if (!data.success) throw new Error(data.error || tr('Could not update event', 'इवेंट अपडेट नहीं हो सका'));
       setEvent(data.event);
     } catch (err: any) {
       alert(err.message);
@@ -858,7 +870,7 @@ export default function ManageEventPage() {
   };
 
   const handleRemoveGuest = async (guestId: string) => {
-    if (!confirm('Remove this guest from the event?')) return;
+    if (!confirm(tr('Remove this guest from the event?', 'इस मेहमान को इवेंट से हटाएं?'))) return;
     try {
       const res = await authFetch(`/api/events/${id}/guests?guestId=${guestId}`, { method: 'DELETE' });
       const data = await res.json();
@@ -867,7 +879,7 @@ export default function ManageEventPage() {
         const refreshed = await authFetch(`/api/events/${id}`).then((r) => r.json());
         if (refreshed.success) setEvent(refreshed.event);
       } else {
-        alert(data.error || 'Could not remove guest');
+        alert(data.error || tr('Could not remove guest', 'मेहमान को हटाया नहीं जा सका'));
       }
     } catch (err: any) {
       alert(err.message);
@@ -916,8 +928,8 @@ export default function ManageEventPage() {
   const theme = getThemeById(ev.themeConfig?.themeId || event.templateId);
   const previewAccent = ev.themeConfig?.accentColor || ev.accentColor || theme.colors.primary;
   const previewMeta = [
-    new Date(event.startAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
-    event.location?.isOnline ? 'Online Event' : event.location?.name,
+    new Date(event.startAt).toLocaleString(dateLocale, { dateStyle: 'medium', timeStyle: 'short' }),
+    event.location?.isOnline ? tr('Online Event', 'ऑनलाइन इवेंट') : event.location?.name,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -931,7 +943,7 @@ export default function ManageEventPage() {
             title={event.title}
             startAt={event.startAt}
             href={`/i/${event.invitationToken}`}
-            actionLabel="View Live Invite"
+            actionLabel={tr('View Live Invite', 'लाइव निमंत्रण देखें')}
             accentColor={previewAccent}
             metaText={previewMeta}
             coverImage={event.coverPath || undefined}
@@ -947,16 +959,16 @@ export default function ManageEventPage() {
               }
             >
               {event.status === 'published'
-                ? '✨ Live Celebration'
+                ? tr('✨ Live Celebration', '✨ लाइव सेलिब्रेशन')
                 : event.status === 'archived'
-                ? 'Archived'
+                ? tr('Archived', 'संग्रहित')
                 : event.status === 'cancelled'
-                ? 'Cancelled'
+                ? tr('Cancelled', 'रद्द')
                 : `✏️ ${dict.dashboard.draftBadge}`}
             </Badge>
             {savedMsg && (
               <span role="status" className="text-xs font-semibold" style={{ color: 'var(--success)' }}>
-                ✓ Changes saved
+                ✓ {tr('Changes saved', 'बदलाव सेव हो गए')}
               </span>
             )}
           </div>
@@ -968,11 +980,11 @@ export default function ManageEventPage() {
             <div className="mt-2.5 flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:gap-4 text-sm text-muted">
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="w-4 h-4 shrink-0" />
-                {new Date(event.startAt).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })}
+                {new Date(event.startAt).toLocaleString(dateLocale, { dateStyle: 'full', timeStyle: 'short' })}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 {event.location?.isOnline ? <Video className="w-4 h-4 shrink-0" /> : <MapPin className="w-4 h-4 shrink-0" />}
-                {event.location?.isOnline ? 'Online Event' : event.location.name}
+                {event.location?.isOnline ? tr('Online Event', 'ऑनलाइन इवेंट') : event.location.name}
               </span>
             </div>
           </div>
@@ -981,7 +993,7 @@ export default function ManageEventPage() {
             <Link href={`/i/${event.invitationToken}`} target="_blank">
               <Button variant="primary" size="sm">
                 <ExternalLink className="w-4 h-4" />
-                View Live Invite
+                {tr('View Live Invite', 'लाइव निमंत्रण देखें')}
               </Button>
             </Link>
             <Button
@@ -990,15 +1002,15 @@ export default function ManageEventPage() {
               onClick={() => {
                 const url = `${window.location.origin}/i/${event.invitationToken}`;
                 navigator.clipboard.writeText(url);
-                alert('Public invitation link copied to clipboard!');
+                alert(tr('Public invitation link copied to clipboard!', 'सार्वजनिक निमंत्रण लिंक कॉपी हो गया!'));
               }}
             >
               <Copy className="w-4 h-4" />
-              Copy Link
+              {tr('Copy Link', 'लिंक कॉपी करें')}
             </Button>
             <Button variant="outline" size="sm" onClick={openEdit}>
               <Pencil className="w-4 h-4" />
-              Edit Event
+              {tr('Edit Event', 'इवेंट एडिट करें')}
             </Button>
           </div>
 
@@ -1010,7 +1022,7 @@ export default function ManageEventPage() {
                 className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
               >
                 <EyeOff className="w-3.5 h-3.5" />
-                Unarchive
+                {tr('Unarchive', 'संग्रह से निकालें')}
               </button>
             ) : (
               <button
@@ -1019,7 +1031,7 @@ export default function ManageEventPage() {
                 className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
               >
                 <EyeOff className="w-3.5 h-3.5" />
-                Archive event
+                {tr('Archive event', 'इवेंट संग्रहित करें')}
               </button>
             )}
             {event.status !== 'cancelled' && (
@@ -1030,7 +1042,7 @@ export default function ManageEventPage() {
                   onClick={handleCancelEvent}
                   className="inline-flex items-center gap-1 text-[#FF3D9A] hover:underline"
                 >
-                  Cancel event
+                  {tr('Cancel event', 'इवेंट रद्द करें')}
                 </button>
               </>
             )}
@@ -1041,7 +1053,7 @@ export default function ManageEventPage() {
       {/* Published Shareable Link Banner — Cross-Platform Sharing */}
       {googleNote && (
         <p className="rounded-2xl border border-[#FF3D9A] bg-[#221f1c] px-4 py-3 text-sm font-semibold text-[#FF3D9A]" role="status">
-          {googleNote} The invitation is saved. Use Generate Meet link or Auto-create Drive Folder when you are ready.
+          {googleNote} {tr('The invitation is saved. Use Generate Meet link or Auto-create Drive Folder when you are ready.', 'निमंत्रण सेव हो गया है। जब तैयार हों, Meet लिंक बनाएं या Drive फ़ोल्डर अपने आप बनाएं का इस्तेमाल करें।')}
         </p>
       )}
 
@@ -1049,13 +1061,13 @@ export default function ManageEventPage() {
         <Card className="p-4 border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
             <div className="text-xs font-bold text-primary uppercase tracking-wider">
-              {searchParams.get('published') === '1' ? 'Invitation Published & Ready to Share!' : 'Shareable Invitation Link'}
+              {searchParams.get('published') === '1' ? tr('Invitation Published & Ready to Share!', 'निमंत्रण पब्लिश हो गया और शेयर करने के लिए तैयार है!') : tr('Shareable Invitation Link', 'शेयर करने वाला निमंत्रण लिंक')}
             </div>
             <p className="text-xs text-foreground font-mono truncate">
               {typeof window !== 'undefined' ? `${window.location.origin}/i/${event.invitationToken}` : `/i/${event.invitationToken}`}
             </p>
             <p className="text-[11px] text-muted">
-              Host-only view: guest contact details &amp; controls here are private and hidden from invitees.
+              {tr('Host-only view: guest contact details & controls here are private and hidden from invitees.', 'सिर्फ़ होस्ट के लिए: यहां मेहमानों की संपर्क जानकारी और कंट्रोल निजी हैं और आमंत्रितों को नहीं दिखते।')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1071,10 +1083,10 @@ export default function ManageEventPage() {
               }}
             >
               <Copy className="w-3.5 h-3.5" />
-              {copied ? 'Copied!' : 'Copy Link'}
+              {copied ? tr('Copied!', 'कॉपी हो गया!') : tr('Copy Link', 'लिंक कॉपी करें')}
             </Button>
             <a
-              href={`https://wa.me/?text=${encodeURIComponent(`You're invited to ${event.title}! RSVP here: ${typeof window !== 'undefined' ? `${window.location.origin}/i/${event.invitationToken}` : `/i/${event.invitationToken}`}`)}`}
+              href={`https://wa.me/?text=${encodeURIComponent(tr(`You're invited to ${event.title}! RSVP here: ${typeof window !== 'undefined' ? `${window.location.origin}/i/${event.invitationToken}` : `/i/${event.invitationToken}`}`, `आपको ${event.title} में बुलाया गया है! यहां RSVP करें: ${typeof window !== 'undefined' ? `${window.location.origin}/i/${event.invitationToken}` : `/i/${event.invitationToken}`}`))}`}
               target="_blank"
               rel="noreferrer"
             >
@@ -1090,11 +1102,11 @@ export default function ManageEventPage() {
                 size="sm"
                 onClick={() => {
                   const url = `${window.location.origin}/i/${event.invitationToken}`;
-                  navigator.share({ title: event.title, text: `You're invited to ${event.title}!`, url }).catch(() => {});
+                  navigator.share({ title: event.title, text: tr(`You're invited to ${event.title}!`, `आपको ${event.title} में बुलाया गया है!`), url }).catch(() => {});
                 }}
               >
                 <Share2 className="w-3.5 h-3.5" />
-                Share
+                {tr('Share', 'शेयर करें')}
               </Button>
             )}
           </div>
@@ -1104,21 +1116,21 @@ export default function ManageEventPage() {
       {/* Edit event panel */}
       {editing && (
         <Card className="p-6">
-          <h2 className="text-base font-serif font-bold text-foreground mb-4">Edit Event</h2>
+          <h2 className="text-base font-serif font-bold text-foreground mb-4">{tr('Edit Event', 'इवेंट एडिट करें')}</h2>
           <form onSubmit={handleSaveEdit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input label="Title" value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} required />
+              <Input label={tr('Title', 'शीर्षक')} value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} required />
               <div className="sm:col-span-2">
                 <DateTimeField
-                  label="Date & Start Time"
+                  label={tr('Date & Start Time', 'तिथि और शुरू होने का समय')}
                   value={editForm.startAt}
                   onChange={(startAt) => setEditForm({ ...editForm, startAt })}
                 />
               </div>
-              <Input label="Venue" value={editForm.locationName} onChange={(e) => setEditForm({ ...editForm, locationName: e.target.value })} />
-              <Input label="Address" value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} />
+              <Input label={tr('Venue', 'स्थान')} value={editForm.locationName} onChange={(e) => setEditForm({ ...editForm, locationName: e.target.value })} />
+              <Input label={tr('Address', 'पता')} value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} />
               <Input
-                label="Cost per person (0 = free)"
+                label={tr('Cost per person (0 = free)', 'प्रति व्यक्ति खर्च (0 = निःशुल्क)')}
                 type="number"
                 min={0}
                 value={editForm.costPerPerson}
@@ -1133,32 +1145,32 @@ export default function ManageEventPage() {
                 />
               </div>
               <Input
-                label="Dress Code"
-                placeholder="e.g. Smart Casual / Traditional"
+                label={tr('Dress Code', 'ड्रेस कोड')}
+                placeholder={tr('e.g. Smart Casual / Traditional', 'जैसे स्मार्ट कैज़ुअल / पारंपरिक')}
                 value={editForm.dressCode}
                 onChange={(e) => setEditForm({ ...editForm, dressCode: e.target.value })}
               />
               <Input
-                label="Food & Drinks"
-                placeholder="e.g. Full Buffet, Veg & Non-Veg"
+                label={tr('Food & Drinks', 'खाना-पीना')}
+                placeholder={tr('e.g. Full Buffet, Veg & Non-Veg', 'जैसे फुल बुफे, वेज और नॉन-वेज')}
                 value={editForm.foodInfo}
                 onChange={(e) => setEditForm({ ...editForm, foodInfo: e.target.value })}
               />
               <Input
-                label="Parking Info"
-                placeholder="e.g. Valet at Main Gate"
+                label={tr('Parking Info', 'पार्किंग की जानकारी')}
+                placeholder={tr('e.g. Valet at Main Gate', 'जैसे मेन गेट पर वैले पार्किंग')}
                 value={editForm.parkingInfo}
                 onChange={(e) => setEditForm({ ...editForm, parkingInfo: e.target.value })}
               />
               <Input
-                label="Accommodation"
-                placeholder="e.g. Room block / Nearby hotels"
+                label={tr('Accommodation', 'ठहरने की व्यवस्था')}
+                placeholder={tr('e.g. Room block / Nearby hotels', 'जैसे रूम ब्लॉक / पास के होटल')}
                 value={editForm.accommodationInfo}
                 onChange={(e) => setEditForm({ ...editForm, accommodationInfo: e.target.value })}
               />
             </div>
             <div className="flex flex-col gap-1.5 text-left">
-              <label className="text-xs font-semibold text-muted uppercase tracking-wider">Description</label>
+              <label className="text-xs font-semibold text-muted uppercase tracking-wider">{tr('Description', 'विवरण')}</label>
               <textarea
                 rows={3}
                 value={editForm.description}
@@ -1168,7 +1180,7 @@ export default function ManageEventPage() {
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="secondary" size="sm" type="submit" isLoading={savingEdit}>
-                Save Changes
+                {tr('Save Changes', 'बदलाव सेव करें')}
               </Button>
               <Button
                 variant="primary"
@@ -1178,10 +1190,10 @@ export default function ManageEventPage() {
                 onClick={() => saveEventChanges(true)}
               >
                 <Share2 className="w-3.5 h-3.5" />
-                Save &amp; Publish Again
+                {tr('Save & Publish Again', 'सेव करें और दोबारा पब्लिश करें')}
               </Button>
               <Button variant="ghost" size="sm" type="button" onClick={() => setEditing(false)}>
-                Cancel
+                {tr('Cancel', 'रद्द करें')}
               </Button>
             </div>
           </form>
@@ -1191,11 +1203,11 @@ export default function ManageEventPage() {
       {/* Tabs */}
       <div className="flex border-b border-border gap-6 text-sm font-semibold overflow-x-auto">
         {[
-          { key: 'overview', label: 'Overview & RSVP Stats' },
-          { key: 'guests', label: `Guest List (${guests.length})` },
+          { key: 'overview', label: tr('Overview & RSVP Stats', 'ओवरव्यू और RSVP आंकड़े') },
+          { key: 'guests', label: tr(`Guest List (${guests.length})`, `मेहमानों की सूची (${guests.length})`) },
           { key: 'invite', label: dict.space.inviteTab },
-          { key: 'space', label: 'Collaborative Event Space' },
-          { key: 'reminders', label: 'Reminders & Notifications' },
+          { key: 'space', label: tr('Collaborative Event Space', 'साझा इवेंट स्पेस') },
+          { key: 'reminders', label: tr('Reminders & Notifications', 'रिमाइंडर और नोटिफ़िकेशन') },
         ].map((t) => (
           <button
             key={t.key}
@@ -1217,19 +1229,19 @@ export default function ManageEventPage() {
         <>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <Card className="text-center p-4">
-              <span className="text-xs font-semibold text-muted uppercase">Attending</span>
+              <span className="text-xs font-semibold text-muted uppercase">{tr('Attending', 'आ रहे हैं')}</span>
               <p className="text-3xl font-serif font-bold text-success mt-1">{event.stats.goingCount}</p>
             </Card>
             <Card className="text-center p-4">
-              <span className="text-xs font-semibold text-muted uppercase">Maybe</span>
+              <span className="text-xs font-semibold text-muted uppercase">{tr('Maybe', 'शायद')}</span>
               <p className="text-3xl font-serif font-bold text-maybe mt-1">{event.stats.maybeCount}</p>
             </Card>
             <Card className="text-center p-4">
-              <span className="text-xs font-semibold text-muted uppercase">Declined</span>
+              <span className="text-xs font-semibold text-muted uppercase">{tr('Declined', 'नहीं आ रहे')}</span>
               <p className="text-3xl font-serif font-bold text-declined mt-1">{event.stats.declinedCount}</p>
             </Card>
             <Card className="text-center p-4">
-              <span className="text-xs font-semibold text-muted uppercase">Headcount</span>
+              <span className="text-xs font-semibold text-muted uppercase">{tr('Headcount', 'कुल उपस्थिति')}</span>
               <p className="text-3xl font-serif font-bold text-primary mt-1">{event.stats.totalHeadcount}</p>
             </Card>
           </div>
@@ -1239,11 +1251,11 @@ export default function ManageEventPage() {
             <Card className="mt-6 p-5">
               <h3 className="text-sm font-serif font-bold text-foreground mb-3 flex items-center gap-2">
                 <Music className="w-4 h-4 text-primary" />
-                Featured Soundtrack & Performers
+                {tr('Featured Soundtrack & Performers', 'खास साउंडट्रैक और परफ़ॉर्मर')}
               </h3>
               {(event as any).musicUrl && (
                 <p className="text-xs text-muted mb-2">
-                  Soundtrack Link:{' '}
+                  {tr('Soundtrack Link:', 'साउंडट्रैक लिंक:')}{' '}
                   <a
                     href={normalizeExternalUrl((event as any).musicUrl)}
                     target="_blank"
@@ -1276,12 +1288,12 @@ export default function ManageEventPage() {
             <div className="space-y-1">
               <h3 className="text-sm font-serif font-bold text-foreground flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-primary" />
-                {event.location?.isOnline ? 'Online Event Location' : 'Venue & Google Maps'}
+                {event.location?.isOnline ? tr('Online Event Location', 'ऑनलाइन इवेंट की लोकेशन') : tr('Venue & Google Maps', 'स्थान और Google Maps')}
               </h3>
               <p className="text-xs text-foreground font-medium">
                 {event.location?.isOnline
-                  ? event.location?.onlineUrl || 'Virtual meeting link not set'
-                  : event.location?.name || 'Venue TBA'}
+                  ? event.location?.onlineUrl || tr('Virtual meeting link not set', 'वर्चुअल मीटिंग लिंक सेट नहीं है')
+                  : event.location?.name || tr('Venue TBA', 'स्थान जल्द बताया जाएगा')}
               </p>
               {!event.location?.isOnline && event.location?.address && (
                 <p className="text-xs text-muted">{event.location.address}</p>
@@ -1295,7 +1307,7 @@ export default function ManageEventPage() {
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-primary/40 bg-primary/10 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors shrink-0"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                Open in Google Maps
+                {tr('Open in Google Maps', 'Google Maps में खोलें')}
               </a>
             )}
           </Card>
@@ -1309,10 +1321,10 @@ export default function ManageEventPage() {
             <Card className="mt-6 p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-serif font-bold text-foreground">
-                  Event Description &amp; Guest Guide
+                  {tr('Event Description & Guest Guide', 'इवेंट का विवरण और मेहमानों की गाइड')}
                 </h3>
                 <Button variant="ghost" size="sm" onClick={openEdit}>
-                  Edit Details
+                  {tr('Edit Details', 'विवरण एडिट करें')}
                 </Button>
               </div>
               {event.description && (
@@ -1325,25 +1337,25 @@ export default function ManageEventPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {(event as any).dressCode && (
                     <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-border">
-                      <p className="text-[11px] font-semibold text-muted uppercase">👗 Dress Code</p>
+                      <p className="text-[11px] font-semibold text-muted uppercase">👗 {tr('Dress Code', 'ड्रेस कोड')}</p>
                       <p className="text-xs text-foreground mt-1">{(event as any).dressCode}</p>
                     </div>
                   )}
                   {(event as any).foodInfo && (
                     <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-border">
-                      <p className="text-[11px] font-semibold text-muted uppercase">🍽️ Food &amp; Drinks</p>
+                      <p className="text-[11px] font-semibold text-muted uppercase">🍽️ {tr('Food & Drinks', 'खाना-पीना')}</p>
                       <p className="text-xs text-foreground mt-1">{(event as any).foodInfo}</p>
                     </div>
                   )}
                   {(event as any).parkingInfo && (
                     <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-border">
-                      <p className="text-[11px] font-semibold text-muted uppercase">🅿️ Parking</p>
+                      <p className="text-[11px] font-semibold text-muted uppercase">🅿️ {tr('Parking', 'पार्किंग')}</p>
                       <p className="text-xs text-foreground mt-1">{(event as any).parkingInfo}</p>
                     </div>
                   )}
                   {(event as any).accommodationInfo && (
                     <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-border">
-                      <p className="text-[11px] font-semibold text-muted uppercase">🏨 Accommodation</p>
+                      <p className="text-[11px] font-semibold text-muted uppercase">🏨 {tr('Accommodation', 'ठहरने की व्यवस्था')}</p>
                       <p className="text-xs text-foreground mt-1">{(event as any).accommodationInfo}</p>
                     </div>
                   )}
@@ -1362,7 +1374,7 @@ export default function ManageEventPage() {
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" type="button" onClick={handleCreateCohostInviteLink}>
                   <Link2 className="w-3.5 h-3.5 text-primary" />
-                  {cohostLinkCopied ? 'Link copied' : 'Invite via link'}
+                  {cohostLinkCopied ? tr('Link copied', 'लिंक कॉपी हो गया') : tr('Invite via link', 'लिंक से बुलाएं')}
                 </Button>
                 <Button variant="outline" size="sm" type="button" onClick={handlePickCohostFromDevice}>
                   <Contact className="w-3.5 h-3.5 text-primary" />
@@ -1373,7 +1385,7 @@ export default function ManageEventPage() {
             <p className="text-xs text-muted mb-4">{dict.space.cohostNote}</p>
             {cohostInviteLink && (
               <p className="text-[11px] text-muted mb-4 break-all rounded-xl bg-black/5 dark:bg-white/5 p-2">
-                Co-host link: {cohostInviteLink}
+                {tr('Co-host link:', 'को-होस्ट लिंक:')} {cohostInviteLink}
               </p>
             )}
 
@@ -1413,11 +1425,11 @@ export default function ManageEventPage() {
                     <div>
                       <p className="text-sm font-semibold text-foreground">
                         {m.displayName}
-                        {m.role === 'owner' && <span className="ml-2 text-[10px] uppercase text-muted">owner</span>}
+                        {m.role === 'owner' && <span className="ml-2 text-[10px] uppercase text-muted">{tr('owner', 'मालिक')}</span>}
                       </p>
                       <p className="text-xs text-muted">
                         {m.phoneNumber && <span className="mr-2">📱 {m.phoneNumber}</span>}
-                        {m.email ? <span>✉️ {m.email}</span> : !m.phoneNumber && 'No contact info'}
+                        {m.email ? <span>✉️ {m.email}</span> : !m.phoneNumber && tr('No contact info', 'कोई संपर्क जानकारी नहीं')}
                       </p>
                     </div>
                   </div>
@@ -1441,13 +1453,13 @@ export default function ManageEventPage() {
       {activeTab === 'guests' && (
         <Card className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="text-lg font-serif font-bold text-foreground">Registered Guests &amp; Responses</h2>
+            <h2 className="text-lg font-serif font-bold text-foreground">{tr('Registered Guests & Responses', 'रजिस्टर्ड मेहमान और जवाब')}</h2>
             <input
               type="search"
               value={guestQuery}
               onChange={(e) => setGuestQuery(e.target.value)}
-              placeholder="Search name, phone, or email"
-              aria-label="Search guests"
+              placeholder={tr('Search name, phone, or email', 'नाम, फ़ोन या ईमेल खोजें')}
+              aria-label={tr('Search guests', 'मेहमान खोजें')}
               className="w-full sm:w-56 min-h-[44px] px-3 rounded-xl border border-border bg-surface text-xs text-foreground"
             />
             <div className="flex gap-2">
@@ -1461,29 +1473,35 @@ export default function ManageEventPage() {
                       : 'bg-black/5 dark:bg-white/5 text-muted hover:text-foreground'
                   }`}
                 >
-                  {filter}
+                  {filter === 'all'
+                    ? tr('all', 'सभी')
+                    : filter === 'going'
+                    ? tr('going', 'आ रहे हैं')
+                    : filter === 'maybe'
+                    ? tr('maybe', 'शायद')
+                    : tr('declined', 'नहीं आ रहे')}
                 </button>
               ))}
             </div>
           </div>
 
           {filteredGuests.length === 0 ? (
-            <p className="text-xs text-muted py-8 text-center">No guests matched this filter.</p>
+            <p className="text-xs text-muted py-8 text-center">{tr('No guests matched this filter.', 'इस फ़िल्टर से कोई मेहमान नहीं मिला।')}</p>
           ) : (
             <div className="divide-y divide-border overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="text-muted font-semibold uppercase">
-                    <th className="py-3 px-4">Guest</th>
-                    <th className="py-3 px-4">Response Status</th>
-                    <th className="py-3 px-4">Headcount (+1)</th>
-                    <th className="py-3 px-4">+1 Guest Names</th>
-                    <th className="py-3 px-4">Dietary &amp; Notes</th>
+                    <th className="py-3 px-4">{tr('Guest', 'मेहमान')}</th>
+                    <th className="py-3 px-4">{tr('Response Status', 'जवाब की स्थिति')}</th>
+                    <th className="py-3 px-4">{tr('Headcount (+1)', 'कुल संख्या (+1)')}</th>
+                    <th className="py-3 px-4">{tr('+1 Guest Names', '+1 मेहमानों के नाम')}</th>
+                    <th className="py-3 px-4">{tr('Dietary & Notes', 'खान-पान और नोट्स')}</th>
                     {(event as any).costPerPerson > 0 && (
                       <th className="py-3 px-4">{dict.space.upiCol} / {dict.space.paidLabel}</th>
                     )}
-                    <th className="py-3 px-4">Responded</th>
-                    <th className="py-3 px-4" aria-label="Actions" />
+                    <th className="py-3 px-4">{tr('Responded', 'जवाब दिया')}</th>
+                    <th className="py-3 px-4" aria-label={tr('Actions', 'कार्रवाइयां')} />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -1494,7 +1512,7 @@ export default function ManageEventPage() {
                           <span className="text-lg leading-none">{(g as any).avatarEmoji || '👤'}</span>
                           <span>{g.displayName}</span>
                         </div>
-                        <div className="text-[11px] text-muted">{g.email || g.phoneNumber || 'Anonymous Guest'}</div>
+                        <div className="text-[11px] text-muted">{g.email || g.phoneNumber || tr('Anonymous Guest', 'अनाम मेहमान')}</div>
                       </td>
                       <td className="py-3 px-4">
                         <Badge
@@ -1509,12 +1527,12 @@ export default function ManageEventPage() {
                           }
                         >
                           {g.status === 'going'
-                            ? 'Accepted (Going)'
+                            ? tr('Accepted (Going)', 'स्वीकार (आ रहे हैं)')
                             : g.status === 'declined'
-                            ? 'Rejected (Declined)'
+                            ? tr('Rejected (Declined)', 'अस्वीकार (नहीं आ रहे)')
                             : g.status === 'maybe'
-                            ? 'Tentative (Maybe)'
-                            : 'Invited (Pending)'}
+                            ? tr('Tentative (Maybe)', 'अनिश्चित (शायद)')
+                            : tr('Invited (Pending)', 'आमंत्रित (प्रतीक्षारत)')}
                         </Badge>
                       </td>
                       <td className="py-3 px-4 font-semibold text-foreground">
@@ -1557,20 +1575,20 @@ export default function ManageEventPage() {
                         </td>
                       )}
                       <td className="py-3 px-4 text-muted">
-                        {g.respondedAt ? new Date(g.respondedAt).toLocaleDateString() : '—'}
+                        {g.respondedAt ? new Date(g.respondedAt).toLocaleDateString(dateLocale) : '—'}
                       </td>
                       <td className="py-3 px-4 text-right">
                         <div className="inline-flex items-center gap-1">
                           <button
                             onClick={() => beginEditGuest(g)}
-                            title="Edit guest details"
+                            title={tr('Edit guest details', 'मेहमान की जानकारी एडिट करें')}
                             className="p-1.5 rounded-lg text-muted hover:text-primary hover:bg-primary/10 transition-colors"
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleRemoveGuest(g.id)}
-                            title="Remove guest"
+                            title={tr('Remove guest', 'मेहमान को हटाएं')}
                             className="p-1.5 rounded-lg text-muted hover:text-declined hover:bg-declined/10 transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -1589,45 +1607,45 @@ export default function ManageEventPage() {
               onSubmit={handleSaveGuestEdit}
               className="mt-4 rounded-2xl border border-border bg-black/5 dark:bg-white/5 p-4 space-y-3"
             >
-              <h3 className="text-sm font-semibold text-foreground">Edit guest details</h3>
+              <h3 className="text-sm font-semibold text-foreground">{tr('Edit guest details', 'मेहमान की जानकारी एडिट करें')}</h3>
               <p className="text-xs text-muted">
-                Prefill from contacts when inviting, then correct name, phone, email, or notes anytime.
+                {tr('Prefill from contacts when inviting, then correct name, phone, email, or notes anytime.', 'बुलाते समय कॉन्टैक्ट से जानकारी भर लें, फिर नाम, फ़ोन, ईमेल या नोट्स कभी भी ठीक करें।')}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
-                  label="Name"
+                  label={tr('Name', 'नाम')}
                   value={editGuestForm.displayName}
                   onChange={(e) => setEditGuestForm({ ...editGuestForm, displayName: e.target.value })}
                   required
                 />
                 <Input
-                  label="Phone"
+                  label={tr('Phone', 'फ़ोन')}
                   value={editGuestForm.phoneNumber}
                   onChange={(e) => setEditGuestForm({ ...editGuestForm, phoneNumber: e.target.value })}
                 />
                 <Input
-                  label="Email"
+                  label={tr('Email', 'ईमेल')}
                   type="email"
                   value={editGuestForm.email}
                   onChange={(e) => setEditGuestForm({ ...editGuestForm, email: e.target.value })}
                 />
                 <Input
-                  label="Dietary preferences"
+                  label={tr('Dietary preferences', 'खान-पान की पसंद')}
                   value={editGuestForm.dietaryPreferences}
                   onChange={(e) => setEditGuestForm({ ...editGuestForm, dietaryPreferences: e.target.value })}
                 />
               </div>
               <Input
-                label="Notes"
+                label={tr('Notes', 'नोट्स')}
                 value={editGuestForm.notes}
                 onChange={(e) => setEditGuestForm({ ...editGuestForm, notes: e.target.value })}
               />
               <div className="flex gap-2">
                 <Button variant="primary" size="sm" type="submit">
-                  Save guest
+                  {tr('Save guest', 'मेहमान सेव करें')}
                 </Button>
                 <Button variant="secondary" size="sm" type="button" onClick={() => setEditingGuestId(null)}>
-                  Cancel
+                  {tr('Cancel', 'रद्द करें')}
                 </Button>
               </div>
             </form>
@@ -1646,7 +1664,7 @@ export default function ManageEventPage() {
               </h2>
               <Button variant="outline" size="sm" onClick={handleSelectSystemContacts}>
                 <Contact className="w-3.5 h-3.5 text-primary" />
-                Select from Device Contacts
+                {tr('Select from Device Contacts', 'फ़ोन के कॉन्टैक्ट से चुनें')}
               </Button>
             </div>
             <p className="text-xs text-muted mb-4">{dict.space.shareNote}</p>
@@ -1659,20 +1677,20 @@ export default function ManageEventPage() {
             <div className="flex flex-wrap gap-2 mb-3">
               <Button variant="primary" size="sm" onClick={copyInviteLink}>
                 <Copy className="w-3.5 h-3.5" />
-                {copied ? '✓ Copied' : dict.space.copyLink}
+                {copied ? tr('✓ Copied', '✓ कॉपी हो गया') : dict.space.copyLink}
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setActiveTab('reminders')}>
                 <Bell className="w-3.5 h-3.5 text-primary" />
-                Send Reminders
+                {tr('Send Reminders', 'रिमाइंडर भेजें')}
               </Button>
               <Link href={`/i/${event.invitationToken}`} target="_blank">
                 <Button variant="outline" size="sm">
                   <ExternalLink className="w-3.5 h-3.5" />
-                  Preview &amp; RSVP
+                  {tr('Preview & RSVP', 'प्रीव्यू और RSVP')}
                 </Button>
               </Link>
               <a
-                href={`https://wa.me/?text=${encodeURIComponent(`You're invited to ${event.title}! RSVP here: ${inviteUrl}`)}`}
+                href={`https://wa.me/?text=${encodeURIComponent(tr(`You're invited to ${event.title}! RSVP here: ${inviteUrl}`, `आपको ${event.title} में बुलाया गया है! यहां RSVP करें: ${inviteUrl}`))}`}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -1681,10 +1699,10 @@ export default function ManageEventPage() {
                 </Button>
               </a>
               <a
-                href={`mailto:?subject=${encodeURIComponent(`Invitation: ${event.title}`)}&body=${encodeURIComponent(`You're invited!\n\n${inviteUrl}`)}`}
+                href={`mailto:?subject=${encodeURIComponent(tr(`Invitation: ${event.title}`, `निमंत्रण: ${event.title}`))}&body=${encodeURIComponent(tr(`You're invited!\n\n${inviteUrl}`, `आप आमंत्रित हैं!\n\n${inviteUrl}`))}`}
               >
                 <Button variant="outline" size="sm" type="button">
-                  Email
+                  {tr('Email', 'ईमेल')}
                 </Button>
               </a>
               <Button
@@ -1695,7 +1713,7 @@ export default function ManageEventPage() {
                   if (navigator.share) {
                     await navigator.share({
                       title: event.title,
-                      text: `You're invited to ${event.title}`,
+                      text: tr(`You're invited to ${event.title}`, `आपको ${event.title} में बुलाया गया है`),
                       url: inviteUrl,
                     });
                     return;
@@ -1703,7 +1721,7 @@ export default function ManageEventPage() {
                   await copyInviteLink();
                 }}
               >
-                Share…
+                {tr('Share…', 'शेयर करें…')}
               </Button>
             </div>
             <p className="text-[11px] text-muted mb-4 break-all bg-black/5 dark:bg-white/5 p-2 rounded-xl">
@@ -1713,7 +1731,7 @@ export default function ManageEventPage() {
             {savedContacts.length > 0 && (
               <div className="mb-3 space-y-1.5">
                 <span className="text-[11px] font-semibold text-muted uppercase tracking-wider block">
-                  Quick Autofill from Saved Contacts
+                  {tr('Quick Autofill from Saved Contacts', 'सेव किए कॉन्टैक्ट से झटपट भरें')}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {savedContacts.slice(0, 6).map((c) => (
@@ -1781,15 +1799,21 @@ export default function ManageEventPage() {
 
           <div className="space-y-2">
             <h3 className="text-xs font-semibold text-muted uppercase tracking-wider">
-              Track Responses for Sent Invitations ({guests.length})
+              {tr(`Track Responses for Sent Invitations (${guests.length})`, `भेजे गए निमंत्रणों के जवाब ट्रैक करें (${guests.length})`)}
             </h3>
             {guests.map((g) => {
               const phone = String((g as any).phoneNumber || '').replace(/[^0-9+]/g, '');
               const waText = encodeURIComponent(
-                `Hi ${g.displayName}! You're warmly invited to "${event.title}". Please view the invite & RSVP here: ${inviteUrl}`
+                tr(
+                  `Hi ${g.displayName}! You're warmly invited to "${event.title}". Please view the invite & RSVP here: ${inviteUrl}`,
+                  `नमस्ते ${g.displayName}! आपको "${event.title}" में दिल से बुलाया जाता है। निमंत्रण देखने और RSVP करने के लिए यहां क्लिक करें: ${inviteUrl}`
+                )
               );
               const emailBody = encodeURIComponent(
-                `Hi ${g.displayName}!\n\nYou are invited to ${event.title}.\n\nPlease view the details and confirm your RSVP here: ${inviteUrl}\n\nWarm regards!`
+                tr(
+                  `Hi ${g.displayName}!\n\nYou are invited to ${event.title}.\n\nPlease view the details and confirm your RSVP here: ${inviteUrl}\n\nWarm regards!`,
+                  `नमस्ते ${g.displayName}!\n\nआपको ${event.title} में बुलाया गया है।\n\nविवरण देखने और अपना RSVP पक्का करने के लिए यहां जाएं: ${inviteUrl}\n\nसादर, शुभकामनाएं!`
+                )
               );
               return (
                 <Card key={g.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1809,16 +1833,16 @@ export default function ManageEventPage() {
                         }
                       >
                         {g.status === 'going'
-                          ? '✓ Accepted'
+                          ? tr('✓ Accepted', '✓ स्वीकार')
                           : g.status === 'declined'
-                          ? '✕ Rejected'
+                          ? tr('✕ Rejected', '✕ अस्वीकार')
                           : g.status === 'maybe'
-                          ? '? Maybe'
-                          : 'Pending Response'}
+                          ? tr('? Maybe', '? शायद')
+                          : tr('Pending Response', 'जवाब का इंतज़ार')}
                       </Badge>
                     </p>
                     <p className="text-xs text-muted mt-1">
-                      {(g as any).phoneNumber || (g as any).email || 'Direct Link / In-app'}
+                      {(g as any).phoneNumber || (g as any).email || tr('Direct Link / In-app', 'डायरेक्ट लिंक / ऐप में')}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -1846,7 +1870,7 @@ export default function ManageEventPage() {
                     {(g as any).email && (
                       <a
                         href={`mailto:${(g as any).email}?subject=${encodeURIComponent(
-                          `Invitation: ${event.title}`
+                          tr(`Invitation: ${event.title}`, `निमंत्रण: ${event.title}`)
                         )}&body=${emailBody}`}
                         className="px-3 py-1.5 rounded-xl bg-black/5 dark:bg-white/5 text-xs font-semibold hover:bg-black/10 transition-colors"
                       >
@@ -1870,13 +1894,13 @@ export default function ManageEventPage() {
           <Card className="mb-6">
             <h2 className="text-base font-serif font-bold text-foreground mb-2 flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-primary" />
-              Guest comments on your invite
+              {tr('Guest comments on your invite', 'आपके निमंत्रण पर मेहमानों की टिप्पणियां')}
             </h2>
             <p className="text-xs text-muted mb-4">
-              Guests can leave notes on the public RSVP page. Recent comments appear here for the host.
+              {tr('Guests can leave notes on the public RSVP page. Recent comments appear here for the host.', 'मेहमान सार्वजनिक RSVP पेज पर संदेश छोड़ सकते हैं। ताज़ा टिप्पणियां होस्ट के लिए यहां दिखती हैं।')}
             </p>
             {hostComments.length === 0 ? (
-              <p className="text-xs text-muted text-center py-4">No comments yet.</p>
+              <p className="text-xs text-muted text-center py-4">{tr('No comments yet.', 'अभी कोई टिप्पणी नहीं है।')}</p>
             ) : (
               <div className="space-y-2">
                 {hostComments.slice(0, 8).map((c) => (
@@ -1884,7 +1908,7 @@ export default function ManageEventPage() {
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-bold text-foreground">{c.authorName}</p>
                       <span className="text-[10px] text-muted">
-                        {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : ''}
+                        {c.createdAt ? new Date(c.createdAt).toLocaleDateString(dateLocale) : ''}
                       </span>
                     </div>
                     <p className="text-xs text-muted mt-1">{c.message}</p>
@@ -1900,11 +1924,11 @@ export default function ManageEventPage() {
               <Card>
                 <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
                   <MessageSquare className="w-4 h-4 text-primary" />
-                  Post Host Announcement
+                  {tr('Post Host Announcement', 'होस्ट की घोषणा पोस्ट करें')}
                 </h2>
                 <form onSubmit={handlePostAnnouncement} className="space-y-3">
                   <Input
-                    placeholder="Announcement headline (e.g. Parking instructions)"
+                    placeholder={tr('Announcement headline (e.g. Parking instructions)', 'घोषणा का शीर्षक (जैसे पार्किंग के निर्देश)')}
                     value={announcementTitle}
                     onChange={(e) => setAnnouncementTitle(e.target.value)}
                     required
@@ -1912,14 +1936,14 @@ export default function ManageEventPage() {
                   <textarea
                     rows={3}
                     className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 text-foreground text-xs placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
-                    placeholder="Details for all invited guests..."
+                    placeholder={tr('Details for all invited guests...', 'सभी आमंत्रित मेहमानों के लिए जानकारी...')}
                     value={announcementContent}
                     onChange={(e) => setAnnouncementContent(e.target.value)}
                     required
                   />
                   <Button variant="primary" size="sm" type="submit">
                     <Send className="w-3.5 h-3.5" />
-                    Publish Announcement
+                    {tr('Publish Announcement', 'घोषणा पब्लिश करें')}
                   </Button>
                 </form>
               </Card>
@@ -1932,11 +1956,11 @@ export default function ManageEventPage() {
                       <h3 className="text-sm font-bold text-foreground">{a.title}</h3>
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] text-muted">
-                          {new Date(a.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          {new Date(a.createdAt).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })}
                         </span>
                         <button
                           onClick={() => handleRemoveAnnouncement(a.id)}
-                          title="Remove announcement"
+                          title={tr('Remove announcement', 'घोषणा हटाएं')}
                           className="p-1 rounded-md text-muted hover:text-declined hover:bg-declined/10 transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1954,24 +1978,24 @@ export default function ManageEventPage() {
               <Card>
                 <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
                   <BarChart2 className="w-4 h-4 text-primary" />
-                  Create Interactive Poll
+                  {tr('Create Interactive Poll', 'इंटरैक्टिव पोल बनाएं')}
                 </h2>
                 <form onSubmit={handleCreatePoll} className="space-y-3">
                   <Input
-                    placeholder="Question (e.g. Which cocktail should we feature?)"
+                    placeholder={tr('Question (e.g. Which cocktail should we feature?)', 'सवाल (जैसे कौन सा कॉकटेल रखें?)')}
                     value={pollQuestion}
                     onChange={(e) => setPollQuestion(e.target.value)}
                     required
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <Input
-                      placeholder="Option 1"
+                      placeholder={tr('Option 1', 'विकल्प 1')}
                       value={pollOption1}
                       onChange={(e) => setPollOption1(e.target.value)}
                       required
                     />
                     <Input
-                      placeholder="Option 2"
+                      placeholder={tr('Option 2', 'विकल्प 2')}
                       value={pollOption2}
                       onChange={(e) => setPollOption2(e.target.value)}
                       required
@@ -1979,7 +2003,7 @@ export default function ManageEventPage() {
                   </div>
                   <Button variant="primary" size="sm" type="submit">
                     <Plus className="w-3.5 h-3.5" />
-                    Add Poll
+                    {tr('Add Poll', 'पोल जोड़ें')}
                   </Button>
                 </form>
               </Card>
@@ -1992,7 +2016,7 @@ export default function ManageEventPage() {
                       <h3 className="text-sm font-semibold text-foreground">{p.question}</h3>
                       <button
                         onClick={() => handleRemovePoll(p.id)}
-                        title="Remove poll"
+                        title={tr('Remove poll', 'पोल हटाएं')}
                         className="p-1 rounded-md text-muted hover:text-declined hover:bg-declined/10 transition-colors shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -2006,7 +2030,7 @@ export default function ManageEventPage() {
                           className="w-full text-left p-2.5 rounded-xl border border-border bg-black/5 dark:bg-white/5 hover:border-primary/40 text-xs flex items-center justify-between transition-colors group"
                         >
                           <span className="font-medium group-hover:text-primary">{opt.text}</span>
-                          <Badge variant="muted">{opt.voteCount} votes</Badge>
+                          <Badge variant="muted">{opt.voteCount} {tr('votes', 'वोट')}</Badge>
                         </button>
                       ))}
                     </div>
@@ -2030,10 +2054,10 @@ export default function ManageEventPage() {
                     <button
                       key={s.title}
                       type="button"
-                      onClick={() => applySuggestion(s.title)}
+                      onClick={() => applySuggestion(activityLabels[s.title] ? tr(s.title, activityLabels[s.title]) : s.title)}
                       className="text-[11px] px-2.5 py-1 rounded-full border border-border bg-black/5 dark:bg-white/5 text-muted hover:text-foreground hover:border-primary/40 transition-colors"
                     >
-                      {s.emoji} {s.title}
+                      {s.emoji} {activityLabels[s.title] ? tr(s.title, activityLabels[s.title]) : s.title}
                     </button>
                   ))}
                 </div>
@@ -2088,7 +2112,13 @@ export default function ManageEventPage() {
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-[10px] uppercase px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 text-muted">
-                        {l.category}
+                        {l.category === 'playlist'
+                          ? tr('playlist', 'प्लेलिस्ट')
+                          : l.category === 'activity'
+                          ? tr('activity', 'गतिविधि')
+                          : l.category === 'other'
+                          ? tr('other', 'अन्य')
+                          : l.category}
                       </span>
                       <button
                         onClick={() => handleRemoveLink(l.id)}
@@ -2109,21 +2139,21 @@ export default function ManageEventPage() {
               <Card>
                 <div className="flex items-center justify-between mb-2">
                   <h2 className="text-base font-serif font-bold text-foreground flex items-center gap-2">
-                    📁 Google Drive Shared Album
+                    📁 {tr('Google Drive Shared Album', 'Google Drive साझा एल्बम')}
                   </h2>
                   <button
                     type="button"
                     onClick={() => setShowDriveHelp(!showDriveHelp)}
                     className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-1"
                   >
-                    ℹ️ {showDriveHelp ? 'Hide instructions' : 'How to get Drive link?'}
+                    ℹ️ {showDriveHelp ? tr('Hide instructions', 'निर्देश छिपाएं') : tr('How to get Drive link?', 'Drive लिंक कैसे पाएं?')}
                   </button>
                 </div>
 
                 <form onSubmit={handleSaveDriveAlbum} className="space-y-2">
                   <div className="flex flex-col sm:flex-row gap-2">
                     <Input
-                      placeholder="Paste your shared Google Drive folder link (https://drive.google.com/...)"
+                      placeholder={tr('Paste your shared Google Drive folder link (https://drive.google.com/...)', 'अपने साझा Google Drive फ़ोल्डर का लिंक पेस्ट करें (https://drive.google.com/...)')}
                       value={driveAlbumUrl}
                       onChange={(e) => setDriveAlbumUrl(e.target.value)}
                     />
@@ -2135,10 +2165,10 @@ export default function ManageEventPage() {
                       className="shrink-0 text-xs text-primary border-primary/40"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
-                      Open Google Drive ↗
+                      {tr('Open Google Drive ↗', 'Google Drive खोलें ↗')}
                     </Button>
                     <Button variant="primary" size="sm" type="submit" isLoading={savingDrive} className="shrink-0">
-                      Save Album
+                      {tr('Save Album', 'एल्बम सेव करें')}
                     </Button>
                     {isValidDriveUrl(driveAlbumUrl) && (
                       <a
@@ -2148,26 +2178,37 @@ export default function ManageEventPage() {
                         className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-success/40 bg-success/10 text-success text-xs font-semibold hover:bg-success/20 transition-colors shrink-0"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                        Open Drive
+                        {tr('Open Drive', 'Drive खोलें')}
                       </a>
                     )}
                   </div>
                   {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && (
                     <p className="text-xs text-amber-500 font-medium">
-                      ⚠️ Note: Please make sure your link is a valid Google Drive URL (https://drive.google.com/...)
+                      {tr('⚠️ Note: Please make sure your link is a valid Google Drive URL (https://drive.google.com/...)', '⚠️ ध्यान दें: कृपया पक्का करें कि आपका लिंक सही Google Drive URL है (https://drive.google.com/...)')}
                     </p>
                   )}
                   {driveSuccess && (
-                    <p className="text-xs text-success font-medium">✓ Drive album link saved to public invitation pass!</p>
+                    <p className="text-xs text-success font-medium">{tr('✓ Drive album link saved to public invitation pass!', '✓ Drive एल्बम लिंक सार्वजनिक निमंत्रण पास पर सेव हो गया!')}</p>
                   )}
                   {showDriveHelp && (
                     <div className="mt-3 p-3.5 rounded-xl bg-black/5 dark:bg-white/5 border border-border text-xs text-foreground space-y-1.5 animate-in fade-in">
-                      <p className="font-bold text-primary">Steps to create and link your Google Drive folder:</p>
+                      <p className="font-bold text-primary">{tr('Steps to create and link your Google Drive folder:', 'Google Drive फ़ोल्डर बनाने और लिंक करने के स्टेप:')}</p>
                       <ol className="list-decimal list-inside space-y-1 text-muted leading-relaxed">
-                        <li>Click <strong>&quot;Open Google Drive&quot;</strong> (opens <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" className="text-primary underline">drive.google.com</a>).</li>
-                        <li>Click <strong>&quot;+ New&quot; &gt; &quot;New folder&quot;</strong> (e.g. &quot;{event?.title || 'Party'} Photos&quot;).</li>
-                        <li>Right-click the created folder &gt; <strong>&quot;Share&quot;</strong> &gt; set General Access to <strong>&quot;Anyone with the link&quot;</strong> (Viewer or Editor).</li>
-                        <li>Click <strong>&quot;Copy link&quot;</strong>, paste it into the box above, and click <strong>&quot;Save Album&quot;</strong>!</li>
+                        {locale === 'hi' ? (
+                          <>
+                            <li><strong>&quot;Google Drive खोलें&quot;</strong> पर क्लिक करें (<a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" className="text-primary underline">drive.google.com</a> खुलेगा)।</li>
+                            <li><strong>&quot;+ New&quot; &gt; &quot;New folder&quot;</strong> पर क्लिक करें (जैसे &quot;{event?.title || 'पार्टी'} फ़ोटो&quot;)।</li>
+                            <li>बने हुए फ़ोल्डर पर राइट-क्लिक करें &gt; <strong>&quot;Share&quot;</strong> &gt; General Access को <strong>&quot;Anyone with the link&quot;</strong> पर सेट करें (Viewer या Editor)।</li>
+                            <li><strong>&quot;Copy link&quot;</strong> पर क्लिक करें, ऊपर के बॉक्स में पेस्ट करें और <strong>&quot;एल्बम सेव करें&quot;</strong> दबाएं!</li>
+                          </>
+                        ) : (
+                          <>
+                            <li>Click <strong>&quot;Open Google Drive&quot;</strong> (opens <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" className="text-primary underline">drive.google.com</a>).</li>
+                            <li>Click <strong>&quot;+ New&quot; &gt; &quot;New folder&quot;</strong> (e.g. &quot;{event?.title || 'Party'} Photos&quot;).</li>
+                            <li>Right-click the created folder &gt; <strong>&quot;Share&quot;</strong> &gt; set General Access to <strong>&quot;Anyone with the link&quot;</strong> (Viewer or Editor).</li>
+                            <li>Click <strong>&quot;Copy link&quot;</strong>, paste it into the box above, and click <strong>&quot;Save Album&quot;</strong>!</li>
+                          </>
+                        )}
                       </ol>
                     </div>
                   )}
@@ -2198,7 +2239,7 @@ export default function ManageEventPage() {
                       />
                       <label htmlFor="photo-private" className="text-xs text-foreground font-medium flex items-center gap-1">
                         {isPhotoPrivate ? <EyeOff className="w-3.5 h-3.5 text-muted" /> : <Eye className="w-3.5 h-3.5 text-success" />}
-                        Hide from public (Only host can see)
+                        {tr('Hide from public (Only host can see)', 'सबसे छिपाएं (सिर्फ़ होस्ट देख सकता है)')}
                       </label>
                     </div>
                     <Button variant="primary" size="sm" type="submit" isLoading={uploading} disabled={!photoFile}>
@@ -2226,13 +2267,13 @@ export default function ManageEventPage() {
                           p.isPrivate ? 'bg-black/70 text-white' : 'bg-success/80 text-white'
                         }`}
                       >
-                        {p.isPrivate ? 'Hidden' : 'Public'}
+                        {p.isPrivate ? tr('Hidden', 'छिपा हुआ') : tr('Public', 'सार्वजनिक')}
                       </span>
 
                       <div className="absolute top-1.5 right-1.5 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={() => handleTogglePhotoVisibility(p.id, Boolean(p.isPrivate))}
-                          title={p.isPrivate ? 'Make Public' : 'Hide from Public'}
+                          title={p.isPrivate ? tr('Make Public', 'सार्वजनिक करें') : tr('Hide from Public', 'सबसे छिपाएं')}
                           className="p-1 rounded-lg bg-black/60 text-white hover:bg-black/80"
                         >
                           {p.isPrivate ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -2260,10 +2301,10 @@ export default function ManageEventPage() {
           <Card>
             <h2 className="text-base font-serif font-bold text-foreground mb-1 flex items-center gap-2">
               <Bell className="w-4 h-4 text-primary" />
-              Schedule Event Reminder
+              {tr('Schedule Event Reminder', 'इवेंट रिमाइंडर शेड्यूल करें')}
             </h2>
             <p className="text-xs text-muted mb-3">
-              Trigger email and web notifications together, then offer Google Calendar for guests who want the date locked in.
+              {tr('Trigger email and web notifications together, then offer Google Calendar for guests who want the date locked in.', 'ईमेल और वेब नोटिफ़िकेशन एक साथ भेजें, और जो मेहमान तारीख़ पक्की रखना चाहें उन्हें Google Calendar का विकल्प दें।')}
             </p>
             {event && (
               <a
@@ -2279,34 +2320,34 @@ export default function ManageEventPage() {
                 className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
               >
                 <Calendar className="w-3.5 h-3.5" />
-                Add this event to Google Calendar
+                {tr('Add this event to Google Calendar', 'यह इवेंट Google Calendar में जोड़ें')}
               </a>
             )}
             <form onSubmit={handleCreateReminder} className="space-y-3">
               <Input
-                label="Subject"
-                placeholder="Can't wait to see you this Saturday!"
+                label={tr('Subject', 'विषय')}
+                placeholder={tr("Can't wait to see you this Saturday!", 'इस शनिवार आपसे मिलने का बेसब्री से इंतज़ार है!')}
                 value={reminderSubject}
                 onChange={(e) => setReminderSubject(e.target.value)}
                 required
               />
               <div className="flex flex-col gap-1.5 text-left">
-                <label className="text-xs font-semibold text-muted uppercase">Audience</label>
+                <label className="text-xs font-semibold text-muted uppercase">{tr('Audience', 'किसे भेजना है')}</label>
                 <select
                   value={reminderAudience}
                   onChange={(e) => setReminderAudience(e.target.value as any)}
                   className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface text-foreground text-xs"
                 >
-                  <option value="all">All Guests (Entire Guest List)</option>
-                  <option value="going">Only Confirmed &apos;Going&apos; Guests</option>
-                  <option value="maybe">Tentative &apos;Maybe&apos; Guests</option>
-                  <option value="pending">Unresponded Guests</option>
+                  <option value="all">{tr('All Guests (Entire Guest List)', 'सभी मेहमान (पूरी मेहमान सूची)')}</option>
+                  <option value="going">{tr("Only Confirmed 'Going' Guests", 'सिर्फ़ पक्के \'आ रहे हैं\' वाले मेहमान')}</option>
+                  <option value="maybe">{tr("Tentative 'Maybe' Guests", 'अनिश्चित \'शायद\' वाले मेहमान')}</option>
+                  <option value="pending">{tr('Unresponded Guests', 'जवाब न देने वाले मेहमान')}</option>
                 </select>
               </div>
               <textarea
                 rows={3}
                 className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 text-foreground text-xs placeholder:text-muted"
-                placeholder="Reminder message text..."
+                placeholder={tr('Reminder message text...', 'रिमाइंडर का संदेश...')}
                 value={reminderMessage}
                 onChange={(e) => setReminderMessage(e.target.value)}
                 required
@@ -2316,9 +2357,9 @@ export default function ManageEventPage() {
                 <div className="flex flex-wrap gap-3">
                   {(
                     [
-                      { key: 'email', label: 'Email' },
-                      { key: 'in_app', label: 'Web notification' },
-                      { key: 'push', label: 'Push (when enabled)' },
+                      { key: 'email', label: tr('Email', 'ईमेल') },
+                      { key: 'in_app', label: tr('Web notification', 'वेब नोटिफ़िकेशन') },
+                      { key: 'push', label: tr('Push (when enabled)', 'पुश (चालू होने पर)') },
                     ] as const
                   ).map((opt) => (
                     <label
@@ -2339,7 +2380,7 @@ export default function ManageEventPage() {
                 </div>
               </fieldset>
               <Button variant="primary" size="sm" type="submit">
-                Queue Reminder
+                {tr('Queue Reminder', 'रिमाइंडर कतार में लगाएं')}
               </Button>
             </form>
           </Card>
@@ -2347,7 +2388,7 @@ export default function ManageEventPage() {
           {/* Queued Reminders & Local Delivery Worker */}
           <div className="space-y-3">
             <h3 className="text-xs font-semibold text-muted uppercase tracking-wider">
-              Reminder queue
+              {tr('Reminder queue', 'रिमाइंडर कतार')}
             </h3>
             {reminderNote && (
               <p className="text-sm text-foreground" role="status">{reminderNote}</p>
@@ -2361,12 +2402,39 @@ export default function ManageEventPage() {
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-bold text-foreground">{r.subject}</span>
                     <Badge variant={r.status === 'delivered' ? 'going' : 'pending'}>
-                      {r.status}
+                      {r.status === 'queued'
+                        ? tr('queued', 'कतार में')
+                        : r.status === 'delivered'
+                        ? tr('delivered', 'भेज दिया गया')
+                        : r.status === 'failed'
+                        ? tr('failed', 'असफल')
+                        : r.status === 'cancelled'
+                        ? tr('cancelled', 'रद्द')
+                        : r.status}
                     </Badge>
                   </div>
                   <p className="text-xs text-muted mt-1">
-                    Target: <span className="font-semibold text-foreground uppercase">{r.audience}</span> • Channel: {r.channel}
-                    {r.deliveryCount !== undefined && ` • Sent to ${r.deliveryCount} guests`}
+                    {tr('Target:', 'किसके लिए:')}{' '}
+                    <span className="font-semibold text-foreground uppercase">
+                      {r.audience === 'all'
+                        ? tr('all', 'सभी')
+                        : r.audience === 'going'
+                        ? tr('going', 'आ रहे हैं')
+                        : r.audience === 'maybe'
+                        ? tr('maybe', 'शायद')
+                        : r.audience === 'pending'
+                        ? tr('pending', 'प्रतीक्षारत')
+                        : r.audience}
+                    </span>{' '}
+                    • {tr('Channel:', 'चैनल:')}{' '}
+                    {r.channel === 'email'
+                      ? tr('email', 'ईमेल')
+                      : r.channel === 'in_app'
+                      ? tr('in_app', 'ऐप में')
+                      : r.channel === 'push'
+                      ? tr('push', 'पुश')
+                      : r.channel}
+                    {r.deliveryCount !== undefined && tr(` • Sent to ${r.deliveryCount} guests`, ` • ${r.deliveryCount} मेहमानों को भेजा गया`)}
                   </p>
                 </div>
 
@@ -2376,15 +2444,15 @@ export default function ManageEventPage() {
                       variant="primary"
                       size="sm"
                       className="shrink-0 whitespace-nowrap"
-                      aria-label="Send this reminder now"
+                      aria-label={tr('Send this reminder now', 'यह रिमाइंडर अभी भेजें')}
                       onClick={() => handleExecuteReminderWorker(r.id)}
                     >
-                      Send now
+                      {tr('Send now', 'अभी भेजें')}
                     </Button>
                   )}
                   <button
                     onClick={() => handleCancelReminder(r.id)}
-                    title="Cancel reminder"
+                    title={tr('Cancel reminder', 'रिमाइंडर रद्द करें')}
                     className="p-1.5 rounded-lg text-muted hover:text-declined hover:bg-declined/10 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />

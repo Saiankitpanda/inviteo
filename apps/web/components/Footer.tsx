@@ -6,7 +6,7 @@ import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Globe, Moon, Sun } from 'lucide-react';
 
 export const Footer: React.FC = () => {
-  const { locale, setLocale, appearance, setAppearance } = useAppTheme();
+  const { locale, setLocale, appearance, setAppearance, tr } = useAppTheme();
   const [systemDark, setSystemDark] = useState(false);
 
   useEffect(() => {
@@ -18,20 +18,20 @@ export const Footer: React.FC = () => {
   }, []);
 
   const isAfterHours = appearance === 'dark' || (appearance === 'system' && systemDark);
-  const modeLabel = isAfterHours ? 'After Hours' : 'Day';
+  const modeLabel = isAfterHours ? tr('After Hours', 'रात') : tr('Day', 'दिन');
 
   const toggleMode = () => {
     setAppearance(isAfterHours ? 'light' : 'dark');
   };
 
   const legalLinks = [
-    { href: '/help', label: 'Help' },
-    { href: '/support', label: 'Support' },
-    { href: '/report', label: 'Report' },
-    { href: '/legal/privacy', label: 'Privacy' },
-    { href: '/legal/terms', label: 'Terms' },
-    { href: '/legal/cookies', label: 'Cookies' },
-    { href: '/legal/guidelines', label: 'Guidelines' },
+    { href: '/help', label: tr('Help', 'मदद') },
+    { href: '/support', label: tr('Support', 'सपोर्ट') },
+    { href: '/report', label: tr('Report', 'रिपोर्ट') },
+    { href: '/legal/privacy', label: tr('Privacy', 'प्राइवेसी') },
+    { href: '/legal/terms', label: tr('Terms', 'शर्तें') },
+    { href: '/legal/cookies', label: tr('Cookies', 'कुकीज़') },
+    { href: '/legal/guidelines', label: tr('Guidelines', 'दिशानिर्देश') },
   ];
 
   return (
@@ -42,11 +42,11 @@ export const Footer: React.FC = () => {
             <span className="font-serif font-bold text-sm text-foreground leading-none">
               inviteo
             </span>
-            <span className="leading-none">— Bring people together. Always free.</span>
+            <span className="leading-none">{tr('— Bring people together. Always free.', '— लोगों को एक साथ लाएं। हमेशा मुफ़्त।')}</span>
           </div>
 
           <nav
-            aria-label="Footer"
+            aria-label={tr('Footer', 'फ़ुटर')}
             className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2"
           >
             {legalLinks.map((link) => (
@@ -64,7 +64,7 @@ export const Footer: React.FC = () => {
             <button
               type="button"
               onClick={toggleMode}
-              title={`Colour mode: ${modeLabel}`}
+              title={`${tr('Colour mode', 'कलर मोड')}: ${modeLabel}`}
               aria-pressed={isAfterHours}
               className="min-h-[44px] px-2.5 rounded-xl border border-border bg-surface flex items-center gap-1.5 text-xs font-medium text-foreground hover:border-foreground transition-colors"
             >
@@ -79,7 +79,7 @@ export const Footer: React.FC = () => {
               type="button"
               onClick={() => setLocale(locale === 'en' ? 'hi' : 'en')}
               className="min-h-[44px] px-2.5 rounded-xl border border-border bg-surface text-xs font-semibold text-foreground hover:border-foreground transition-colors flex items-center gap-1"
-              title="Switch Language (English / हिन्दी)"
+              title={tr('Switch Language (English / हिन्दी)', 'भाषा बदलें (English / हिन्दी)')}
             >
               <Globe className="w-3.5 h-3.5" />
               {locale.toUpperCase()}
@@ -89,20 +89,21 @@ export const Footer: React.FC = () => {
               type="button"
               onClick={() => setAppearance(appearance === 'dark' ? 'light' : 'dark')}
               className="min-h-[44px] px-2.5 rounded-xl border border-border bg-surface text-foreground hover:border-foreground transition-colors flex items-center gap-1"
-              title="Toggle Light / Dark mode"
+              title={tr('Toggle Light / Dark mode', 'लाइट / डार्क मोड बदलें')}
             >
               {appearance === 'dark' ? (
                 <Sun className="w-3.5 h-3.5" />
               ) : (
                 <Moon className="w-3.5 h-3.5" />
               )}
-              <span className="capitalize">{appearance === 'dark' ? 'Dark' : 'Light'}</span>
+              <span className="capitalize">{appearance === 'dark' ? tr('Dark', 'डार्क') : tr('Light', 'लाइट')}</span>
             </button>
           </div>
         </div>
 
         <p className="text-center lg:text-left text-[11px] opacity-80">
-          © {new Date().getFullYear()} inviteo. Crafted for memorable celebrations.
+          © {new Date().getFullYear()} inviteo.{' '}
+          {tr('Crafted for memorable celebrations.', 'यादगार जश्न के लिए बनाया गया।')}
         </p>
       </div>
     </footer>

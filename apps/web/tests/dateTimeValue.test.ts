@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { localizeMonthBadge } from '../lib/dates';
 import { buildMonthCells, fromDateTimeValue, isPastDay, toDateTimeValue, toHour12, toHour24 } from '../lib/dateTimeValue';
 
 describe('date time value', () => {
@@ -26,5 +27,13 @@ describe('date time value', () => {
     expect(toHour12(19)).toEqual({ hour: 7, period: 'PM' });
     expect(toHour24(12, 'AM')).toBe(0);
     expect(toHour24(12, 'PM')).toBe(12);
+  });
+});
+
+describe('localizeMonthBadge', () => {
+  it('returns Hindi short months only for the hi locale', () => {
+    expect(localizeMonthBadge('Dec', 'hi')).toBe('दिस');
+    expect(localizeMonthBadge('Dec', 'en')).toBe('Dec');
+    expect(localizeMonthBadge(null, 'hi')).toBeNull();
   });
 });

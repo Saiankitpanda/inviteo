@@ -4,10 +4,13 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCheck, MoreHorizontal, Plus } from 'lucide-react';
 import { InviteCardRenderer, type InvitePreviewData } from '@/components/InviteCardRenderer';
+import { useAppTheme } from '@/lib/context/ThemeContext';
 import {
   SOCIAL_GROUP_NAME,
+  SOCIAL_GROUP_NAME_HI,
   SOCIAL_HOST_ID,
   SOCIAL_INVITE,
+  SOCIAL_INVITE_HI,
   SOCIAL_TIMELINE_END_MS,
   groupStack,
   inviteReactions,
@@ -29,14 +32,15 @@ const NOTIF_END_MS = 10400;
 const NOTES: Array<{
   after: number;
   text: string;
+  textHi: string;
   tone: 'noteLime' | 'notePink' | 'noteInk';
   place: 'left' | 'right';
 }> = [
-  { after: 1, text: 'Plans are taking shape...', tone: 'noteLime', place: 'left' },
-  { after: 4, text: "One link. Everyone's invited.", tone: 'noteInk', place: 'right' },
-  { after: 6, text: 'Another one on the list!', tone: 'notePink', place: 'left' },
-  { after: 7, text: 'No downloads. Just RSVP.', tone: 'noteLime', place: 'right' },
-  { after: 7, text: 'Never lose track of a plan.', tone: 'noteInk', place: 'left' },
+  { after: 1, text: 'Plans are taking shape...', textHi: 'प्लान बन रहे हैं...', tone: 'noteLime', place: 'left' },
+  { after: 4, text: "One link. Everyone's invited.", textHi: 'एक लिंक। सब आमंत्रित।', tone: 'noteInk', place: 'right' },
+  { after: 6, text: 'Another one on the list!', textHi: 'लिस्ट में एक और!', tone: 'notePink', place: 'left' },
+  { after: 7, text: 'No downloads. Just RSVP.', textHi: 'कोई डाउनलोड नहीं। बस RSVP।', tone: 'noteLime', place: 'right' },
+  { after: 7, text: 'Never lose track of a plan.', textHi: 'कोई प्लान कभी न भूलें।', tone: 'noteInk', place: 'left' },
 ];
 
 function NoteArrow() {
@@ -58,6 +62,10 @@ function bubbleCount(steps: SocialStep[]) {
   return steps.filter((step) => step.type === 'message' || step.type === 'existing-invitation').length;
 }
 
+function hiTime(time: string) {
+  return `शाम ${time.replace(' PM', '')}`;
+}
+
 function Face({
   person,
   className,
@@ -67,11 +75,12 @@ function Face({
   className: string;
   decorative?: boolean;
 }) {
+  const { tr } = useAppTheme();
   const [failed, setFailed] = useState(false);
   if (failed) {
     return (
       <span className={className} aria-hidden="true">
-        {person.name.slice(0, 1)}
+        {tr(person.name, person.nameHi).slice(0, 1)}
       </span>
     );
   }
@@ -79,7 +88,7 @@ function Face({
     <img
       className={className}
       src={person.avatar}
-      alt={decorative ? '' : `${person.name} portrait`}
+      alt={decorative ? '' : tr(`${person.name} portrait`, `${person.nameHi} की फ़ोटो`)}
       width={512}
       height={512}
       loading="lazy"
@@ -89,6 +98,7 @@ function Face({
 }
 
 function ScaledInvitation({ onOpen }: { onOpen: () => void }) {
+  const { tr, locale } = useAppTheme();
   const slotRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [box, setBox] = useState({ scale: 0.58, height: 300 });
@@ -117,22 +127,23 @@ function ScaledInvitation({ onOpen }: { onOpen: () => void }) {
             className={styles.inviteHit}
             onClick={onOpen}
             aria-haspopup="dialog"
-            aria-label="Open the Rooftop Supper invitation"
+            aria-label={tr('Open the Rooftop Supper invitation', 'रूफ़टॉप सपर का निमंत्रण खोलें')}
           >
             <div ref={cardRef}>
-              <InviteCardRenderer data={SOCIAL_INVITE} />
+              <InviteCardRenderer data={locale === 'hi' ? SOCIAL_INVITE_HI : SOCIAL_INVITE} />
             </div>
           </button>
         </div>
       </div>
       <button type="button" className={styles.openInvite} onClick={onOpen}>
-        Open invitation
+        {tr('Open invitation', 'निमंत्रण खोलें')}
       </button>
     </div>
   );
 }
 
 function InvitationDialog({ onClose }: { onClose: () => void }) {
+  const { tr, locale } = useAppTheme();
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
@@ -177,16 +188,18 @@ function InvitationDialog({ onClose }: { onClose: () => void }) {
         className={styles.modal}
         role="dialog"
         aria-modal="true"
-        aria-label="Rooftop Supper invitation"
+        aria-label={tr('Rooftop Supper invitation', 'रूफ़टॉप सपर का निमंत्रण')}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className={styles.modalBar}>
           <button ref={closeRef} type="button" className={styles.close} onClick={onClose}>
-            Close
+            {tr('Close', 'बंद करें')}
           </button>
         </div>
         <div className={styles.modalCard}>
-          <InviteCardRenderer data={SOCIAL_INVITE satisfies InvitePreviewData} />
+          <InviteCardRenderer
+            data={(locale === 'hi' ? SOCIAL_INVITE_HI : SOCIAL_INVITE) satisfies InvitePreviewData}
+          />
         </div>
       </div>
     </div>,
@@ -205,20 +218,21 @@ function Bubble({
   reactions: string[];
   onOpen: () => void;
 }) {
+  const { tr } = useAppTheme();
   const person = personById(step.senderId);
   const outgoing = person.id === SOCIAL_HOST_ID;
   return (
     <div className={`${styles.row} ${outgoing ? styles.outgoingRow : styles.incomingRow}`}>
       {!outgoing && <Face person={person} className={styles.avatar} />}
       <div className={styles.bubbleWrap}>
-        {showName && !outgoing && <p className={styles.name}>{person.name}</p>}
+        {showName && !outgoing && <p className={styles.name}>{tr(person.name, person.nameHi)}</p>}
         {step.type === 'message' ? (
-          <p className={`${styles.bubble} ${outgoing ? styles.outgoing : styles.incoming}`}>{step.text}</p>
+          <p className={`${styles.bubble} ${outgoing ? styles.outgoing : styles.incoming}`}>{tr(step.text, step.textHi)}</p>
         ) : (
           <>
             <ScaledInvitation onOpen={onOpen} />
             {reactions.length > 0 && (
-              <div className={styles.reactions} aria-label="Reactions">
+              <div className={styles.reactions} aria-label={tr('Reactions', 'रिएक्शन')}>
                 {reactions.map((emoji) => (
                   <span key={emoji}>{emoji}</span>
                 ))}
@@ -227,8 +241,8 @@ function Bubble({
           </>
         )}
         <p className={styles.meta}>
-          <span>{step.time}</span>
-          {outgoing && <CheckCheck size={12} aria-label="Read" />}
+          <span>{tr(step.time, hiTime(step.time))}</span>
+          {outgoing && <CheckCheck size={12} aria-label={tr('Read', 'देखा गया')} />}
         </p>
       </div>
     </div>
@@ -236,6 +250,7 @@ function Bubble({
 }
 
 export function HomeDemoAnimation() {
+  const { tr } = useAppTheme();
   const sectionRef = useRef<HTMLElement | null>(null);
   const threadRef = useRef<HTMLDivElement | null>(null);
   const elapsedRef = useRef(0);
@@ -314,14 +329,17 @@ export function HomeDemoAnimation() {
   const showBanner = reduced || (elapsed >= NOTIF_AT_MS && elapsed < NOTIF_END_MS);
 
   return (
-    <section ref={sectionRef} className={styles.section} aria-label="Illustrative Inviteo group chat, the weekend crew">
+    <section ref={sectionRef} className={styles.section} aria-label={tr(
+        'Illustrative Inviteo group chat, the weekend crew',
+        'दिखाने के लिए Inviteo ग्रुप चैट, वीकेंड क्रू'
+      )}>
       <div className={styles.stage}>
         <div className={styles.notes}>
           {captions.map((note) => (
             <p key={note.text} className={`${styles.note} ${styles[note.tone]}`} data-place={note.place}>
               <span>
                 <NoteArrow />
-                {note.text}
+                {tr(note.text, note.textHi)}
               </span>
             </p>
           ))}
@@ -343,10 +361,10 @@ export function HomeDemoAnimation() {
                 <img src="/assets/brand/icon.svg" alt="" className={styles.notifIcon} />
                 <div className={styles.notifBody}>
                   <p className={styles.notifMeta}>
-                    <strong>inviteo</strong> · now
+                    <strong>inviteo</strong> · {tr('now', 'अभी')}
                   </p>
-                  <p className={styles.notifTitle}>Myra replied Going 🎉</p>
-                  <p className={styles.notifText}>Rooftop Supper · Sat 7:30 PM</p>
+                  <p className={styles.notifTitle}>{tr('Myra replied Going 🎉', 'मायरा ने जवाब दिया: आ रही हूं 🎉')}</p>
+                  <p className={styles.notifText}>{tr('Rooftop Supper · Sat 7:30 PM', 'रूफ़टॉप सपर · शनि शाम 7:30')}</p>
                 </div>
               </div>
             )}
@@ -357,10 +375,10 @@ export function HomeDemoAnimation() {
                 ))}
               </div>
               <div>
-                <h2>{SOCIAL_GROUP_NAME}</h2>
-                <p>Illustrative chat</p>
+                <h2>{tr(SOCIAL_GROUP_NAME, SOCIAL_GROUP_NAME_HI)}</h2>
+                <p>{tr('Illustrative chat', 'डेमो चैट')}</p>
               </div>
-              <button type="button" className={styles.more} disabled aria-label="More, demo only">
+              <button type="button" className={styles.more} disabled aria-label={tr('More, demo only', 'और विकल्प, सिर्फ़ डेमो')}>
                 <MoreHorizontal size={18} />
               </button>
             </header>
@@ -394,7 +412,7 @@ export function HomeDemoAnimation() {
               })}
               {typing && (
                 <div className={`${styles.row} ${styles.outgoingRow}`}>
-                  <p className={`${styles.bubble} ${styles.outgoing} ${styles.typing}`} aria-label="Ishaan is typing">
+                  <p className={`${styles.bubble} ${styles.outgoing} ${styles.typing}`} aria-label={tr('Ishaan is typing', 'ईशान टाइप कर रहा है')}>
                     <span />
                     <span />
                     <span />
@@ -402,11 +420,11 @@ export function HomeDemoAnimation() {
                 </div>
               )}
             </div>
-            <form className={styles.composer} aria-label="Demo composer. Messages are not sent." onSubmit={(event) => event.preventDefault()}>
-              <button type="button" disabled aria-label="Add, demo only">
+            <form className={styles.composer} aria-label={tr('Demo composer. Messages are not sent.', 'डेमो कंपोज़र। मैसेज भेजे नहीं जाते।')} onSubmit={(event) => event.preventDefault()}>
+              <button type="button" disabled aria-label={tr('Add, demo only', 'जोड़ें, सिर्फ़ डेमो')}>
                 <Plus size={16} />
               </button>
-              <input className={styles.field} readOnly placeholder="Message" aria-label="Message, demo only" />
+              <input className={styles.field} readOnly placeholder={tr('Message', 'मैसेज')} aria-label={tr('Message, demo only', 'मैसेज, सिर्फ़ डेमो')} />
             </form>
           </div>
           </div>

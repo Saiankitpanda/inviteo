@@ -14,7 +14,7 @@ type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 export default function SettingsPage() {
   const { user, profile, updateProfileData, signOut } = useAuth();
-  const { locale, setLocale, appearance, setAppearance, dict } = useAppTheme();
+  const { locale, setLocale, appearance, setAppearance, dict, tr } = useAppTheme();
 
   const savedName = profile?.displayName || '';
   const savedAvatar = (profile as any)?.avatarEmoji || '';
@@ -71,7 +71,7 @@ export default function SettingsPage() {
             value={draft.displayName}
             onChange={(e) => updateDraft({ displayName: e.target.value })}
           />
-          <Input label={dict.profile.email} disabled value={profile?.email || user?.email || 'N/A'} />
+          <Input label={dict.profile.email} disabled value={profile?.email || user?.email || tr('N/A', 'उपलब्ध नहीं')} />
         </div>
 
         <div>
@@ -83,7 +83,7 @@ export default function SettingsPage() {
               <button
                 key={emoji}
                 type="button"
-                aria-label={`Choose ${emoji} as your avatar`}
+                aria-label={tr(`Choose ${emoji} as your avatar`, `${emoji} को अपना अवतार चुनें`)}
                 aria-pressed={draft.avatarEmoji === emoji}
                 onClick={() => updateDraft({ avatarEmoji: emoji })}
                 className={`text-xl w-11 h-11 rounded-lg flex items-center justify-center transition-all ${

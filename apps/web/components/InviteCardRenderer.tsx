@@ -12,6 +12,7 @@ import { STICKERS } from '@/lib/emoji';
 import { EmojiWallpaper } from '@/components/EmojiWallpaper';
 import { suggestColorFromText } from '@/lib/autoColor';
 import styles from './InviteCardRenderer.module.css';
+import { useInviteLocale } from '@/components/invite/useInviteLocale';
 
 export interface InvitePreviewData {
   title: string;
@@ -158,6 +159,8 @@ export function InviteCardRenderer({
   data: InvitePreviewData;
   children?: React.ReactNode;
 }) {
+  const { tr, locale } = useInviteLocale();
+  const displayLocale = locale === 'hi' ? 'hi-IN' : 'en';
   const requestedTheme = data.themeId !== undefined ? data.themeId : data.templateId;
   const theme = getThemeById(requestedTheme);
   const font = getFontById(data.fontId || theme.defaultFont);
@@ -197,7 +200,7 @@ export function InviteCardRenderer({
   const formattedDate = data.startAt
     ? (() => {
         try {
-          return new Date(data.startAt).toLocaleString('en', {
+          return new Date(data.startAt).toLocaleString(displayLocale, {
             weekday: 'short',
             month: 'short',
             day: 'numeric',
@@ -209,7 +212,7 @@ export function InviteCardRenderer({
           return data.startAt;
         }
       })()
-    : 'Date & time TBA';
+    : tr('Date & time TBA', 'तारीख़ और समय जल्द बताया जाएगा');
 
   return (
     <div className={`${styles.card3dWrap} ${data.compact ? styles.compact3d : ''}`}>
@@ -229,7 +232,7 @@ export function InviteCardRenderer({
         {coverSrc ? (
           <img
             src={coverSrc}
-            alt={data.title || 'Event cover'}
+            alt={data.title || tr('Event cover', 'कार्यक्रम का कवर')}
             onError={() => setCoverFailed(true)}
             className={`w-full h-full object-cover ${styles.coverFill}`}
           />
@@ -301,7 +304,7 @@ export function InviteCardRenderer({
             }}
           >
             <Lock className="w-3 h-3" />
-            Protected
+            {tr('Protected', 'सुरक्षित')}
           </span>
       </div>
       )}
@@ -317,14 +320,14 @@ export function InviteCardRenderer({
           <div className="space-y-1.5">
             {data.hostName && (
               <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: theme.colors.text }}>
-                Hosted by {data.hostName}
+                {tr('Hosted by', 'मेज़बान:')} {data.hostName}
               </p>
             )}
             <h2
               className={`${data.compact ? 'text-xl' : 'text-2xl'} font-bold leading-tight break-words`}
               style={{ fontFamily: font.displayFont }}
             >
-              {data.title || 'Your Event Title'}
+              {data.title || tr('Your Event Title', 'आपके कार्यक्रम का शीर्षक')}
             </h2>
           </div>
 
@@ -348,12 +351,12 @@ export function InviteCardRenderer({
               )}
               <div className="min-w-0">
                 <p className="font-medium break-words">
-                  {data.locationName || (data.isOnline ? 'Online Gathering' : 'Venue TBA')}
+                  {data.locationName || (data.isOnline ? tr('Online Gathering', 'ऑनलाइन आयोजन') : tr('Venue TBA', 'स्थान जल्द बताया जाएगा'))}
                 </p>
                 <p className="text-xs break-words" style={{ color: theme.colors.muted }}>
                   {data.hideUntilRsvp
-                    ? 'Exact address revealed after RSVP'
-                    : data.address || (data.isOnline ? 'Link shared with guests' : 'Location details')}
+                    ? tr('Exact address revealed after RSVP', 'सही पता RSVP के बाद दिखेगा')
+                    : data.address || (data.isOnline ? tr('Link shared with guests', 'लिंक मेहमानों के साथ साझा किया जाएगा') : tr('Location details', 'स्थान की जानकारी'))}
                 </p>
               </div>
             </div>
@@ -371,30 +374,30 @@ export function InviteCardRenderer({
               {data.dressCode && (
                 <div className="flex items-start gap-2 text-xs p-2 rounded-xl" style={{ backgroundColor: theme.colors.badgeBg }}>
                   <Shirt className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: primary }} />
-                  <span><strong>Dress:</strong> {data.dressCode}</span>
+                  <span><strong>{tr('Dress:', 'ड्रेस कोड:')}</strong> {data.dressCode}</span>
                 </div>
               )}
               {data.foodSituation && (
                 <div className="flex items-start gap-2 text-xs p-2 rounded-xl" style={{ backgroundColor: theme.colors.badgeBg }}>
                   <Utensils className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: primary }} />
-                  <span><strong>Food:</strong> {data.foodSituation}</span>
+                  <span><strong>{tr('Food:', 'खाना:')}</strong> {data.foodSituation}</span>
                 </div>
               )}
               {data.parkingInfo && (
                 <div className="flex items-start gap-2 text-xs p-2 rounded-xl" style={{ backgroundColor: theme.colors.badgeBg }}>
                   <Car className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: primary }} />
-                  <span><strong>Parking:</strong> {data.parkingInfo}</span>
+                  <span><strong>{tr('Parking:', 'पार्किंग:')}</strong> {data.parkingInfo}</span>
                 </div>
               )}
               {data.accommodationInfo && (
                 <div className="flex items-start gap-2 text-xs p-2 rounded-xl" style={{ backgroundColor: theme.colors.badgeBg }}>
                   <BedDouble className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: primary }} />
-                  <span><strong>Stay:</strong> {data.accommodationInfo}</span>
+                  <span><strong>{tr('Stay:', 'ठहरने की व्यवस्था:')}</strong> {data.accommodationInfo}</span>
                 </div>
               )}
               {(data.costPerPerson ?? 0) > 0 && (
                 <div className="flex items-center gap-2 text-xs p-2 rounded-xl font-semibold" style={{ backgroundColor: theme.colors.badgeBg }}>
-                  <span>Contribution: ₹{data.costPerPerson} / person</span>
+                  <span>{`${tr('Contribution', 'योगदान')}: ₹${data.costPerPerson} / ${tr('person', 'व्यक्ति')}`}</span>
                 </div>
               )}
             </div>

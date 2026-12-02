@@ -13,7 +13,7 @@ import { useMyEvents } from '@/lib/hooks/useMyEvents';
 import { listEventDrafts, removeEventDraft, type StoredEventDraft } from '@/lib/createEventDraft';
 
 export default function EventDashboardPage() {
-  const { dict } = useAppTheme();
+  const { dict, tr } = useAppTheme();
   const { events, loading, error, reload } = useMyEvents();
 
   const [search, setSearch] = useState('');
@@ -133,13 +133,13 @@ export default function EventDashboardPage() {
         <div className="mb-4 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-foreground flex items-center justify-between gap-3">
           <span>{error}</span>
           <Button variant="secondary" size="sm" type="button" onClick={() => reload()}>
-            Retry
+            {tr('Retry', 'फिर कोशिश करें')}
           </Button>
         </div>
       )}
 
       {loading && events.length === 0 && (tab !== 'drafts' || localDrafts.length === 0) ? (
-        <FeedbackState variant="loading" title="Retrieving your events..." />
+        <FeedbackState variant="loading" title={tr('Retrieving your events...', 'आपके इवेंट लोड हो रहे हैं...')} />
       ) : tab === 'drafts' && filteredEvents.length === 0 && visibleDrafts.length === 0 ? (
         <FeedbackState
           variant="empty"
@@ -161,7 +161,7 @@ export default function EventDashboardPage() {
           {visibleDrafts.map((draft) => (
             <div key={draft.id} className="w-full flex flex-col items-center gap-1.5">
               <EventPreview3D
-                title={draft.title || 'Untitled draft'}
+                title={draft.title || tr('Untitled draft', 'बिना नाम का ड्राफ़्ट')}
                 description={draft.values.locationName || draft.values.description}
                 startAt={draft.values.startAt || undefined}
                 href={`/app/events/new?draft=${draft.id}`}
@@ -182,7 +182,7 @@ export default function EventDashboardPage() {
             <div key={event.id} className="w-full flex flex-col items-center gap-1.5">
               <EventPreview3D
                 title={event.title}
-                description={event.location?.isOnline ? 'Online Event' : event.location?.name}
+                description={event.location?.isOnline ? tr('Online Event', 'ऑनलाइन इवेंट') : event.location?.name}
                 startAt={event.startAt}
                 href={`/app/events/${event.id}?edit=1`}
                 actionLabel={dict.dashboard.manage}
@@ -191,7 +191,7 @@ export default function EventDashboardPage() {
                 }
                 metaText={`${event.stats?.goingCount || 0} ${dict.dashboard.going} • ${
                   event.stats?.totalHeadcount || 0
-                } total${event.status === 'draft' ? ' • Draft' : ''}`}
+                } ${tr('total', 'कुल')}${event.status === 'draft' ? ` • ${tr('Draft', 'ड्राफ़्ट')}` : ''}`}
               />
             </div>
           ))}
