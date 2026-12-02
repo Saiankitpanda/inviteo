@@ -14,8 +14,11 @@ interface EventRoomPanelProps {
   isHost?: boolean;
 }
 
-export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: EventRoomPanelProps) {
+const MIN_PICKER_GUESTS = 2;
+
+export function EventRoomPanel({ eventId, guestNames, isHost = false }: EventRoomPanelProps) {
   const { tr } = useAppTheme();
+  const [fetchedGuests, setFetchedGuests] = useState<string[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
   const [text, setText] = useState('');
   const [senderName, setSenderName] = useState('');
@@ -45,6 +48,23 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
   useEffect(() => {
     loadMessages();
   }, [loadMessages]);
+
+  useEffect(() => {
+    if (guestNames) return;
+    let cancelled = false;
+    authFetch(`/api/events/${eventId}/room/guests`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled && d.success && Array.isArray(d.names)) setFetchedGuests(d.names);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId, guestNames]);
+
+  const pickerGuests = guestNames ?? fetchedGuests;
+  const canPick = pickerGuests.length >= MIN_PICKER_GUESTS;
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,7 +119,8 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
   };
 
   const runRandomPicker = () => {
-    const pool = guestNames.length > 0 ? guestNames : ['Alex', 'Priya', 'Kabir', 'Meera'];
+    if (!canPick) return;
+    const pool = pickerGuests;
     const picked = pool[Math.floor(Math.random() * pool.length)];
     setRandomPick(picked);
 
@@ -140,7 +161,10 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
             <MessageSquare className="w-4 h-4 text-primary" />
             {tr('Event Room Chat', 'इवेंट रूम चैट')}
           </h3>
-          <span className="text-xs text-muted">{visibleMessages.length} {tr('messages', 'संदेश')}</span>
+          <span className="text-xs text-muted">
+            {visibleMessages.length}{' '}
+            {visibleMessages.length === 1 ? tr('message', 'संदेश') : tr('messages', 'संदेश')}
+          </span>
         </div>
 
         <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
@@ -198,20 +222,22 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
           )}
         </div>
 
-        <form onSubmit={handleSendMessage} className="flex flex-col sm:flex-row gap-2">
-          <Input
-            placeholder={tr('Your name', 'आपका नाम')}
-            value={senderName}
-            onChange={(e) => setSenderName(e.target.value)}
-            className="sm:w-36"
-          />
+        <form onSubmit={handleSendMessage} className="flex flex-col gap-2">
+          <div className="sm:max-w-xs">
+            <Input
+              placeholder={tr('Your name', 'आपका नाम')}
+              value={senderName}
+              onChange={(e) => setSenderName(e.target.value)}
+              aria-label={tr('Your name', 'आपका नाम')}
+            />
+          </div>
           <Input
             placeholder={tr('Write a message to the room...', 'रूम में संदेश लिखें...')}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            className="flex-1"
+            aria-label={tr('Message', 'संदेश')}
           />
-          <Button type="submit" variant="primary" className="min-h-[44px] shrink-0">
+          <Button type="submit" variant="primary" className="min-h-[44px] w-full sm:w-auto sm:self-end">
             {tr('Send', 'भेजें')}
           </Button>
         </form>
@@ -234,17 +260,25 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
               onChange={(e) => setTeamSize(Number(e.target.value))}
               className="w-16 px-2 py-1 rounded-lg border border-border bg-surface text-xs"
             />
-            <Button type="button" variant="secondary" size="sm" onClick={runRandomPicker}>
+            <Button type="button" variant="secondary" size="sm" onClick={runRandomPicker} disabled={!canPick}>
               {tr('Pick & Shuffle', 'चुनें और मिलाएं')}
             </Button>
           </div>
         </div>
-        {randomPick && (
+        {!canPick && (
+          <p className="text-xs text-muted">
+            {tr(
+              "Need at least 2 RSVP'd guests to shuffle teams.",
+              'टीम बनाने के लिए कम से कम 2 RSVP करने वाले मेहमान चाहिए।'
+            )}
+          </p>
+        )}
+        {canPick && randomPick && (
           <p className="text-xs text-foreground">
             🎲 {tr('Random Guest Spotlight:', 'रैंडम गेस्ट स्पॉटलाइट:')} <strong>{randomPick}</strong>
           </p>
         )}
-        {teams.length > 0 && (
+        {canPick && teams.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {teams.map((grp, idx) => (
               <div key={idx} className="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 text-xs">

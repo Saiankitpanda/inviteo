@@ -4,6 +4,13 @@
 
 ---
 
+## Event room: real guests in the picker, chat polish — 2026-12-02
+- **Picker bug**: the Random Guest & Team Picker on `/i/[token]` fell back to a hardcoded mock list (Alex, Priya, Kabir, Meera) because the panel was never given guest names. It now loads the event's guests who RSVP'd Going or Maybe from the new `GET /api/events/[eventId]/room/guests` (sign-in required, display names only, deduplicated, max 100). With fewer than 2 such guests the button is disabled and the panel says "Need at least 2 RSVP'd guests to shuffle teams." (Hindi included).
+- **Chat**: the counter reads "1 message" / "N messages". The message input now spans the full width (the `Input` wrapper is `w-full`, so the old `flex-1` / `sm:w-36` classes never sized the field); the name field and Send button sit above and below it.
+- **Verification**: browser check at 390px against the local emulator (real guests Kabir and Riya only, 1 message → 2 messages, 300px input) plus 1-guest and 0-guest empty states; tsc, lint, Vitest and build green.
+
+---
+
 ## Hindi across the whole app — 2026-12-02
 - **Why**: switching to Hindi only changed the nav, dock and a few dashboard strings. The homepage ("Create → Share → Celebrate"), create flow, event page, shared invite, themes, calendar, login and help pages stayed English.
 - **How**: `useAppTheme()` now also returns `tr(en, hi)` and `dateLocale` (`hi-IN` / `en-IN`). Every page and component wraps its visible text, placeholders, `aria-label`s, errors and confirm/alert text in `tr(...)`, with the English left exactly as it was. Stored and API values (categories, RSVP statuses, theme ids) stay English; only the displayed label is translated.
