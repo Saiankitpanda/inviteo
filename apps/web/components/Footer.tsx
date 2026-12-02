@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Globe, Moon, Sun } from 'lucide-react';
 
-export const Footer: React.FC = () => {
+export const Footer: React.FC<{ flush?: boolean }> = ({ flush = false }) => {
   const { locale, setLocale, appearance, setAppearance, tr } = useAppTheme();
   const [systemDark, setSystemDark] = useState(false);
 
@@ -35,7 +35,9 @@ export const Footer: React.FC = () => {
   ];
 
   return (
-    <footer className="w-full border-t border-border pt-8 pb-36 mt-16 bg-canvas text-muted text-xs">
+    <footer
+      className={`w-full border-t border-border pt-8 pb-36 bg-canvas text-muted text-xs ${flush ? 'mt-0' : 'mt-16'}`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_auto] items-center gap-4 lg:gap-6">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 justify-center lg:justify-start">

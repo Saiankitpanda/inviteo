@@ -4,6 +4,13 @@
 
 ---
 
+## Homepage steps grid and footer gap — 2026-12-02
+- **Misaligned grid**: on wide screens the "Create → Share → Celebrate" steps started at the viewport edge while the heading was centred (80px apart at 1440px). `.steps { margin: 0 }` overrode the `margin-inline: auto` from `.bleed > *`; it is now `margin: 0 auto`, so heading and steps share the same left edge at every width.
+- **Blank gap above the footer**: `<main>` kept `pb-32` and the footer `mt-16` below the full-bleed dark band (about 190px of paper colour). `AppChrome` now drops the bottom padding on `/` and passes `flush` to `Footer` (no top margin), so the footer starts where the band ends. Other pages are unchanged; the footer's own `pb-36` still clears the dock.
+- **Verification**: measured at 1440, 1024, 390 and 320px (steps x equals heading x; footer top equals band bottom; no horizontal overflow); tsc, lint, Vitest and build green.
+
+---
+
 ## Event room: real guests in the picker, chat polish — 2026-12-02
 - **Picker bug**: the Random Guest & Team Picker on `/i/[token]` fell back to a hardcoded mock list (Alex, Priya, Kabir, Meera) because the panel was never given guest names. It now loads the event's guests who RSVP'd Going or Maybe from the new `GET /api/events/[eventId]/room/guests` (sign-in required, display names only, deduplicated, max 100). With fewer than 2 such guests the button is disabled and the panel says "Need at least 2 RSVP'd guests to shuffle teams." (Hindi included).
 - **Chat**: the counter reads "1 message" / "N messages". The message input now spans the full width (the `Input` wrapper is `w-full`, so the old `flex-1` / `sm:w-36` classes never sized the field); the name field and Send button sit above and below it.
