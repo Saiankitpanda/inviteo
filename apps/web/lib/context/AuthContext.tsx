@@ -176,15 +176,18 @@ function makeLoginGoogleProvider() {
   return provider;
 }
 
-async function upsertProfile(uid: string, data: Record<string, unknown>) {
+async function upsertProfile(uid: string, data: Record<string, unknown>): Promise<boolean> {
   try {
-    await fetch('/api/users/upsert', {
+    const res = await fetch('/api/users/upsert', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ uid, profile: data }),
     });
+    const body = await res.json().catch(() => ({}));
+    return res.ok && body.success !== false;
   } catch (e) {
     console.error('Failed to upsert profile:', e);
+    return false;
   }
 }
 
@@ -527,7 +530,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updatedAt: new Date().toISOString(),
     };
     const profileId = profile.id || (profile as { uid?: string }).uid || 'demo-host-1';
-    await upsertProfile(profileId, updated);
+    const saved = await upsertProfile(profileId, updated);
+    if (!saved) throw new Error('Could not save your profile. Please try again.');
     setProfile(updated);
   };
 

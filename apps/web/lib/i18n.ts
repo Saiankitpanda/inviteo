@@ -278,6 +278,11 @@ export const dictionaries = {
       bioLabel: 'Short bio',
       bioPh: 'A line about you that guests will see…',
       avatarLabel: 'Profile avatar',
+      save: 'Save profile',
+      saving: 'Saving…',
+      saved: 'Profile saved',
+      unsaved: 'You have unsaved changes.',
+      saveError: 'Could not save your profile. Please try again.',
     },
   },
   hi: {
@@ -555,6 +560,11 @@ export const dictionaries = {
       bioLabel: 'संक्षिप्त परिचय',
       bioPh: 'अपने बारे में एक पंक्ति जो मेहमान देखेंगे…',
       avatarLabel: 'प्रोफ़ाइल अवतार',
+      save: 'प्रोफ़ाइल सहेजें',
+      saving: 'सहेजा जा रहा है…',
+      saved: 'प्रोफ़ाइल सहेजी गई',
+      unsaved: 'आपके कुछ बदलाव सहेजे नहीं गए हैं।',
+      saveError: 'प्रोफ़ाइल सहेजी नहीं जा सकी। कृपया फिर से प्रयास करें।',
     },
   },
 };

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Card } from '@/components/ui/Card';
@@ -9,9 +9,48 @@ import { Input } from '@/components/ui/Input';
 import { Shield, Palette, Globe, Trash2 } from 'lucide-react';
 import { EMOJI_SET } from '@/lib/emoji';
 
+type ProfileDraft = { displayName: string; avatarEmoji: string; bio: string };
+type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+
 export default function SettingsPage() {
   const { user, profile, updateProfileData, signOut } = useAuth();
   const { locale, setLocale, appearance, setAppearance, dict } = useAppTheme();
+
+  const savedName = profile?.displayName || '';
+  const savedAvatar = (profile as any)?.avatarEmoji || '';
+  const savedBio = (profile as any)?.bio || '';
+  const [draft, setDraft] = useState<ProfileDraft>({ displayName: savedName, avatarEmoji: savedAvatar, bio: savedBio });
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const statusRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    setDraft({ displayName: savedName, avatarEmoji: savedAvatar, bio: savedBio });
+  }, [savedName, savedAvatar, savedBio]);
+
+  const updateDraft = (patch: Partial<ProfileDraft>) => {
+    setDraft((current) => ({ ...current, ...patch }));
+    setSaveStatus('idle');
+  };
+
+  const dirty =
+    draft.displayName.trim() !== savedName.trim() ||
+    draft.avatarEmoji !== savedAvatar ||
+    draft.bio.trim() !== savedBio.trim();
+
+  const saveProfile = async () => {
+    setSaveStatus('saving');
+    try {
+      await updateProfileData({
+        displayName: draft.displayName.trim(),
+        avatarEmoji: draft.avatarEmoji,
+        bio: draft.bio.trim(),
+      } as any);
+      setSaveStatus('saved');
+    } catch {
+      setSaveStatus('error');
+    }
+    statusRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
 
   return (
     <div className="max-w-3xl mx-auto py-8 space-y-8">
@@ -29,8 +68,8 @@ export default function SettingsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
             label={dict.profile.displayName}
-            value={profile?.displayName || ''}
-            onChange={(e) => updateProfileData({ displayName: e.target.value })}
+            value={draft.displayName}
+            onChange={(e) => updateDraft({ displayName: e.target.value })}
           />
           <Input label={dict.profile.email} disabled value={profile?.email || user?.email || 'N/A'} />
         </div>
@@ -44,11 +83,11 @@ export default function SettingsPage() {
               <button
                 key={emoji}
                 type="button"
-                onClick={() => updateProfileData({ avatarEmoji: emoji } as any)}
                 aria-label={`Choose ${emoji} as your avatar`}
-                aria-pressed={(profile as any)?.avatarEmoji === emoji}
+                aria-pressed={draft.avatarEmoji === emoji}
+                onClick={() => updateDraft({ avatarEmoji: emoji })}
                 className={`text-xl w-11 h-11 rounded-lg flex items-center justify-center transition-all ${
-                  (profile as any)?.avatarEmoji === emoji
+                  draft.avatarEmoji === emoji
                     ? 'bg-primary/20 ring-2 ring-primary/40 scale-110'
                     : 'bg-black/5 dark:bg-white/5 hover:bg-black/10'
                 }`}
@@ -60,16 +99,35 @@ export default function SettingsPage() {
         </div>
 
         <div className="flex flex-col gap-1.5 text-left">
-          <label className="text-xs font-semibold text-muted uppercase tracking-wider">
+          <label htmlFor="profile-bio" className="text-xs font-semibold text-muted uppercase tracking-wider">
             {dict.profile.bioLabel}
           </label>
           <textarea
+            id="profile-bio"
             rows={2}
             placeholder={dict.profile.bioPh}
-            defaultValue={(profile as any)?.bio || ''}
-            onBlur={(e) => updateProfileData({ bio: e.target.value } as any)}
+            value={draft.bio}
+            onChange={(e) => updateDraft({ bio: e.target.value })}
             className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface/50 dark:bg-surface/20 text-foreground placeholder:text-muted/60 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
           />
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-2">
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => void saveProfile()}
+            isLoading={saveStatus === 'saving'}
+            disabled={!dirty || !draft.displayName.trim() || saveStatus === 'saving'}
+            className="sm:w-auto"
+          >
+            {saveStatus === 'saving' ? dict.profile.saving : dict.profile.save}
+          </Button>
+          <p ref={statusRef} role="status" aria-live="polite" className="text-xs text-muted scroll-mb-32">
+            {saveStatus === 'saved' && !dirty && dict.profile.saved}
+            {saveStatus === 'error' && <span className="text-pink">{dict.profile.saveError}</span>}
+            {dirty && saveStatus !== 'saving' && dict.profile.unsaved}
+          </p>
         </div>
       </Card>
 
