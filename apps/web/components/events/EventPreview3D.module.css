@@ -171,10 +171,33 @@
   line-height: 1.1;
 }
 
+.wideShell {
+  max-width: min(100%, 320px);
+  min-width: 0;
+  padding: 8px 4px 18px;
+}
+
 @media (max-width: 480px) {
   .previewShell {
     max-width: 168px;
     padding: 10px;
+  }
+
+  .wideShell {
+    max-width: min(100%, 320px);
+    padding: 4px 0 16px;
+  }
+
+  .wideShell .previewCard {
+    transform: rotateY(-6deg) rotateX(2deg);
+  }
+
+  .wideShell .previewTitle {
+    font-size: 20px;
+  }
+
+  .wideShell .previewDescription {
+    font-size: 13px;
   }
 }
 

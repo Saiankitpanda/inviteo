@@ -56,10 +56,10 @@ export default function EventDashboardPage() {
   }, [events, search, tab]);
 
   return (
-    <div className="max-w-7xl mx-auto py-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
+    <div className="max-w-7xl mx-auto pt-2 pb-10 sm:py-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4 sm:mb-8">
         <div>
-          <h1 className="text-3xl font-serif font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl sm:text-3xl font-serif font-bold tracking-tight text-foreground">
             {dict.nav.events}
           </h1>
           <p className="text-sm text-muted mt-1">{dict.dashboard.subtitle}</p>
@@ -81,7 +81,7 @@ export default function EventDashboardPage() {
       </div>
 
       {localDrafts.length > 0 && (
-        <div className="mb-6 rounded-2xl border border-[#151515] bg-[#D7FF00] text-[#151515] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-4 sm:mb-6 rounded-2xl border border-[#151515] bg-[#D7FF00] text-[#151515] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-semibold">
             {dict.dashboard.draftSaved}: {localDrafts[0].title}
             {localDrafts.length > 1 ? ` +${localDrafts.length - 1}` : ''}
@@ -92,8 +92,8 @@ export default function EventDashboardPage() {
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
-        <div className="flex flex-wrap items-center gap-2 p-1 bg-black/5 dark:bg-white/5 rounded-2xl border border-border">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4 sm:mb-6">
+        <div className="flex w-full items-center gap-2 overflow-x-auto p-1 bg-black/5 dark:bg-white/5 rounded-2xl border border-border sm:w-auto sm:flex-wrap [scrollbar-width:none]">
           {(
             [
               ['all', dict.dashboard.all],
@@ -106,7 +106,7 @@ export default function EventDashboardPage() {
             <button
               key={key}
               onClick={() => setTab(key)}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
+              className={`shrink-0 min-h-11 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
                 tab === key
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-muted hover:text-foreground'
@@ -157,10 +157,11 @@ export default function EventDashboardPage() {
           actionLabel={dict.nav.create}
         />
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 justify-items-center">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1 sm:gap-6 justify-items-center">
           {visibleDrafts.map((draft) => (
             <div key={draft.id} className="w-full flex flex-col items-center gap-1.5">
               <EventPreview3D
+                wide
                 title={draft.title || tr('Untitled draft', 'बिना नाम का ड्राफ़्ट')}
                 description={draft.values.locationName || draft.values.description}
                 startAt={draft.values.startAt || undefined}
@@ -181,6 +182,7 @@ export default function EventDashboardPage() {
           {filteredEvents.map((event) => (
             <div key={event.id} className="w-full flex flex-col items-center gap-1.5">
               <EventPreview3D
+                wide
                 title={event.title}
                 description={event.location?.isOnline ? tr('Online Event', 'ऑनलाइन इवेंट') : event.location?.name}
                 startAt={event.startAt}

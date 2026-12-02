@@ -260,6 +260,9 @@
 - Production HTML now always emits the full Search Console token `ZNm_nHBZSkquCi20E9iP8qFZELDGvSKCDo1cdd7oLJU`.
 - A truncated Vercel env value can no longer override it. DNS TXT for a Domain property is the same string with the `google-site-verification=` prefix.
 
+## Phone event cards — 2026-12-03
+- My Events on a phone shows one full-width card at a time, with the title, place, and Manage button readable above the dock. Filters stay on one scrolling row so the first card starts higher.
+
 ## Phone create preview — 2026-12-03
 - On a phone, the create page no longer pins a short two-column preview. 3D invite and Full invite are separate full-width views, and the page scrolls in one layer.
 - Larger full invite covers the screen with the close button fixed above the card, and the card scrolls underneath it.
