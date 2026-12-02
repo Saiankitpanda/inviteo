@@ -106,12 +106,37 @@
   cursor: default;
 }
 
+.useBar {
+  display: none;
+}
+
 @media (max-width: 767px) {
   .stage {
     --radius: 96px;
-    --card-w: 142px;
-    --card-h: 204px;
-    height: 300px;
+    --card-w: 168px;
+    --card-h: 232px;
+    height: 280px;
+  }
+
+  .use {
+    display: none;
+  }
+
+  .useBar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: min(100%, 320px);
+    min-height: 48px;
+    margin: 14px auto 0;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: #d7ff00;
+    color: #151515;
+    font-size: 15px;
+    font-weight: 800;
+    text-decoration: none;
   }
 }
 

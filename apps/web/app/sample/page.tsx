@@ -370,11 +370,11 @@ export default function SampleInvitationPage() {
                 onChange={(e) => setCustomEmojiInput(e.target.value)}
                 placeholder={tr('Add emoji...', 'इमोजी जोड़ें...')}
                 aria-label={tr('Add custom emoji', 'अपनी इमोजी जोड़ें')}
-                className="w-24 h-8 px-2.5 rounded-full border border-border bg-canvas text-xs text-foreground"
+                className="w-28 min-h-11 px-3 rounded-full border border-border bg-canvas text-sm text-foreground"
               />
               <button
                 type="submit"
-                className="h-8 px-3 rounded-full bg-primary text-white text-xs font-semibold"
+                className="min-h-11 px-4 rounded-full bg-primary text-white text-sm font-semibold"
               >
                 {tr('Add', 'जोड़ें')}
               </button>

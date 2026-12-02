@@ -166,10 +166,15 @@
   font-weight: 700;
 }
 
+@media (max-width: 480px) {
+  .panel { padding: 4px; }
+  .week,
+  .days { gap: 2px; }
+  .day { min-height: 44px; }
+}
+
 @media (max-width: 380px) {
-  .panel { padding: 8px; }
   .summary { font-size: 15px; }
-  .day { min-height: 40px; font-size: 13px; }
 }
 
 @media (min-width: 768px) {

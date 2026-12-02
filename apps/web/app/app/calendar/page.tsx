@@ -242,7 +242,7 @@ export default function CalendarPage() {
           </button>
         </div>
 
-        <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-muted uppercase">
+        <div className="grid grid-cols-7 gap-1 sm:gap-1.5 -mx-1 sm:mx-0 text-center text-[11px] font-semibold text-muted uppercase">
           {weekdayLabels.map((d) => (
             <div key={d} className="py-1">
               {d}
@@ -250,7 +250,7 @@ export default function CalendarPage() {
           ))}
         </div>
 
-        <div className="grid grid-cols-7 gap-1.5">
+        <div className="grid grid-cols-7 gap-1 sm:gap-1.5 -mx-1 sm:mx-0">
           {Array.from({ length: firstDayOffset }).map((_, idx) => (
             <div key={`empty-${idx}`} />
           ))}

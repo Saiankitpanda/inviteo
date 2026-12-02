@@ -260,6 +260,11 @@
 - Production HTML now always emits the full Search Console token `ZNm_nHBZSkquCi20E9iP8qFZELDGvSKCDo1cdd7oLJU`.
 - A truncated Vercel env value can no longer override it. DNS TXT for a Domain property is the same string with the `google-site-verification=` prefix.
 
+## Phone pass — 2026-12-03
+- Theme Studio on a phone keeps the ring still and shows a full-width Use button for the card in front. The in-card Use chips no longer sit invisible under a fingertip.
+- The My Events search field, footer links, help jumps, sample emoji add, and the full-setup switch are 44px touch targets.
+- A focused field scrolls clear of the bottom dock. Dock labels stay on one line. Calendar and date days use the full phone width.
+
 ## Phone event cards — 2026-12-03
 - My Events on a phone shows one full-width card at a time, with the title, place, and Manage button readable above the dock. Filters stay on one scrolling row so the first card starts higher.
 

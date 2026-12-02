@@ -1562,7 +1562,7 @@ export default function NewEventPage() {
         <div className="rounded-3xl bg-[#151515] border border-[#3a3a3a] p-4 sm:p-6 space-y-5">
           {essentialsFields}
           {themePicker}
-          <button type="button" className="text-sm text-[#FF3D9A] underline-offset-2 hover:underline" onClick={() => setMode('full')}>
+          <button type="button" className="min-h-11 w-full text-left text-sm text-[#FF3D9A] underline-offset-2 hover:underline" onClick={() => setMode('full')}>
             {tr('Want more details? Switch to Full setup', 'और जानकारी जोड़नी है? पूरे सेटअप पर जाएं')}
           </button>
         </div>

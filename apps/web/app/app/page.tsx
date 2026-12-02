@@ -124,7 +124,7 @@ export default function EventDashboardPage() {
             placeholder={dict.dashboard.search}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-border bg-surface/50 text-xs text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+            className="w-full min-h-11 pl-9 pr-4 py-2 rounded-xl border border-border bg-surface/50 text-sm text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
           />
         </div>
       </div>
