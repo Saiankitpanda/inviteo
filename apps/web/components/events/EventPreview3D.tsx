@@ -81,37 +81,37 @@ export function EventPreview3D({
         className={isFeature ? `${styles.previewCard} ${styles.featureCard}` : styles.previewCard}
         data-has-cover={effectiveCover ? 'true' : undefined}
       >
-        <div className={styles.topBar} aria-hidden="true" />
-        {/* Floating Orbs Background Effect */}
-        <div aria-hidden="true" className={`${styles.orbLayer} motion-reduce:hidden`}>
-          <span
-            className={styles.orb}
-            style={{
-              backgroundColor: fill,
-              width: 70,
-              height: 70,
-              top: -20,
-              right: -15,
-            }}
-          />
-          <span
-            className={styles.orb}
-            style={{
-              backgroundColor: fill,
-              width: 90,
-              height: 90,
-              bottom: -25,
-              left: -20,
-            }}
-          />
-        </div>
-
-        {effectiveCover && (
-          <div className={styles.coverPlane} aria-hidden="true">
-            <img src={effectiveCover} alt="" onError={() => setImgFailed(true)} />
+        <div className={styles.surface} aria-hidden="true">
+          <div className={styles.topBar} />
+          <div className={`${styles.orbLayer} motion-reduce:hidden`}>
+            <span
+              className={styles.orb}
+              style={{
+                backgroundColor: fill,
+                width: 70,
+                height: 70,
+                top: -20,
+                right: -15,
+              }}
+            />
+            <span
+              className={styles.orb}
+              style={{
+                backgroundColor: fill,
+                width: 90,
+                height: 90,
+                bottom: -25,
+                left: -20,
+              }}
+            />
           </div>
-        )}
-        {emojis && emojis.length > 0 && <EmojiWallpaper emojis={emojis} variant="card3d" />}
+          {effectiveCover && (
+            <div className={styles.coverPlane}>
+              <img src={effectiveCover} alt="" onError={() => setImgFailed(true)} />
+            </div>
+          )}
+          {emojis && emojis.length > 0 && <EmojiWallpaper emojis={emojis} variant="card3d" />}
+        </div>
         <div className={styles.previewDate} aria-hidden="true">
           <span className={styles.month}>{month}</span>
           <span className={styles.day}>{day}</span>

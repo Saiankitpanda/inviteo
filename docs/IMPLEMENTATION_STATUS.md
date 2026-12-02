@@ -4,6 +4,12 @@
 
 ---
 
+## Notifications, profile save, and 3D cards — 2026-12-02
+- **Bell dot**: the pink dot shows only while a notification is unseen. Opening the panel marks the current items as seen (per user, in `localStorage`, keyed by id and timestamp), so a new RSVP or update shows the dot again.
+- **Profile**: Settings edits a local draft. Nothing is written until **Save profile** is pressed. `updateProfileData` now throws when the save fails.
+- **3D cards**: `EventPreview3D` and the theme orbit card are tilted again with a painted pastel surface underneath. They no longer use `preserve-3d` or child `translateZ`, which were the cause of the missing backgrounds in Safari and Chrome. The shared-invite cover and title offset now use the same fixed height.
+- **Not pushed** — waiting for owner approval.
+
 ## Create-flow previews, calendar, collaborators — 2026-12-01
 - **3D surfaces**: Theme Studio cards and `EventPreview3D` paint a flat pastel fill with the pattern only on the top strip. White card outlines, `preserve-3d`, and `backface-visibility: hidden` are gone so Safari and Chrome keep the background. The full invite on the create page is measured without a transform so a parent scale cannot hide it.
 - **Calendar**: Days before today are struck through on `/app/calendar` and in the create-page date picker. A past start date cannot be published.

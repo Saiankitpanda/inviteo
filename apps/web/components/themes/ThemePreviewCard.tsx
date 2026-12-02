@@ -26,13 +26,15 @@ export function ThemePreviewCard({ theme }: { theme: InviteThemeConfig }) {
 
   return (
     <div className={styles.shell}>
-      <article className={styles.card} style={{ backgroundColor: fill, color: ink }}>
-        <div className={styles.top} aria-hidden="true" />
+      <article className={styles.card} style={{ color: ink }}>
+        <div className={styles.surface} style={{ backgroundColor: fill }} aria-hidden="true">
+          <div className={styles.top} />
+        </div>
         <p className={styles.chip}>
           <span>{sample.month}</span>
           <b>{sample.day}</b>
         </p>
-        <div className={styles.body} style={{ backgroundColor: fill }}>
+        <div className={styles.body}>
           <p className={styles.kicker}>{theme.category}</p>
           <p className={styles.title}>{theme.name}</p>
           <p className={styles.line}>{sample.line}</p>

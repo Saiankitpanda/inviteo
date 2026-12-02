@@ -16,11 +16,20 @@
   position: relative;
   border: 0;
   border-radius: 16px;
-  background-color: var(--event-card-bg, #c9d4f8);
-  box-shadow: 0 18px 22px -14px rgba(40, 40, 50, 0.45);
-  transform: rotateY(-8deg) rotateX(4deg);
+  background: transparent;
+  padding-top: 32px;
+  transform: rotateY(-12deg) rotateX(6deg);
   transition: transform 0.5s ease-in-out;
+  overflow: visible;
+}
+
+.surface {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
   overflow: hidden;
+  background-color: var(--event-card-bg, #c9d4f8);
+  box-shadow: 0 22px 25px -14px rgba(40, 40, 50, 0.45);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -39,7 +48,7 @@
 .coverPlane {
   position: absolute;
   inset: 0 0 auto 0;
-  height: 42%;
+  height: 112px;
   overflow: hidden;
   border-radius: 13px 13px 0 0;
   z-index: 0;
@@ -53,8 +62,12 @@
 }
 
 .topBar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
   height: 32px;
-  flex: none;
   background-color: rgba(255, 255, 255, 0.28);
   background-image: repeating-linear-gradient(
     45deg,
@@ -64,26 +77,18 @@
 }
 
 .previewCard[data-has-cover='true'] {
-  background-color: var(--event-card-bg, #c9d4f8);
+  padding-top: 112px;
 }
 
 .previewCard[data-has-cover='true'] .previewDate {
   top: 14px;
-  z-index: 1;
-}
-
-.previewCard[data-has-cover='true'] .previewContent {
-  margin-top: 38%;
-  position: relative;
-  z-index: 1;
 }
 
 .previewContent {
   position: relative;
-  z-index: 1;
   padding: 16px 12px 14px;
   border-radius: 0 0 16px 16px;
-  background-color: var(--event-card-bg, #c9d4f8);
+  background: transparent;
   color: var(--event-card-fg, #151515);
 }
 
@@ -129,7 +134,7 @@
   font-size: 11px;
   font-weight: 800;
   text-decoration: none;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 8px 12px -6px rgba(0, 0, 0, 0.28);
 }
 
 .previewAction:focus-visible {
@@ -140,18 +145,17 @@
 .previewDate {
   position: absolute;
   top: 8px;
-  right: 8px;
-  z-index: 2;
+  right: 10px;
   width: 44px;
   height: 44px;
   border-radius: 10px;
   display: grid;
   place-content: center;
   text-align: center;
-  background-color: rgba(255, 255, 255, 0.82);
+  background-color: rgba(255, 255, 255, 0.94);
   color: #151515;
   border: 0;
-  box-shadow: none;
+  box-shadow: 0 14px 12px -8px rgba(40, 40, 50, 0.45);
 }
 
 .month {
@@ -218,7 +222,12 @@
 @media (prefers-reduced-motion: reduce) {
   .previewCard,
   .previewCard:hover,
-  .previewCard:focus-within {
+  .previewCard:focus-within,
+  .previewTitle,
+  .previewDescription,
+  .previewMeta,
+  .previewAction,
+  .previewDate {
     transition: none;
     transform: none;
   }
