@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
+import { getThemeById } from '@/lib/themes';
 import { useMyEvents } from '@/lib/hooks/useMyEvents';
 import { isPastDay } from '@/lib/dateTimeValue';
 import { useAppTheme } from '@/lib/context/ThemeContext';
@@ -390,6 +391,11 @@ export default function CalendarPage() {
                     startAt={ev.startAt}
                     href={`/app/events/${ev.id}`}
                     accentColor={ev.themeConfig?.accentColor || ev.accentColor || '#6d28d9'}
+                    badgeColor={
+                      ev.themeConfig?.themeId || ev.templateId
+                        ? getThemeById(ev.themeConfig?.themeId || ev.templateId).colors.badgeBg
+                        : undefined
+                    }
                     metaText={ev.status === 'draft' ? tr('Draft', 'ड्राफ़्ट') : undefined}
                   />
                   <div className="flex justify-center">

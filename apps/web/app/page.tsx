@@ -167,6 +167,7 @@ export default function HomePage() {
                 description={`${tr(item.when, item.whenHi)} • ${tr(item.where, item.whereHi)}`}
                 startAt={item.startAt}
                 accentColor={theme.colors.primary}
+                badgeColor={theme.colors.badgeBg}
                 textColor={theme.colors.onPrimary}
                 emojis={item.emojis}
                 href={`/sample?theme=${item.themeId}`}

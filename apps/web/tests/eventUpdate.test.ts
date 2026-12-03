@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { updateEventSchema } from '@inviteo/domain';
 import { mergeEventUpdate } from '../lib/server/mergeEventUpdate';
 import { isEmojiToken, onlyEmojiTokens, splitEmojiTokens } from '../lib/emojiToken';
-import { readableInk } from '../lib/contrast';
+import { cardPalette, contrastRatio, readableInk } from '../lib/contrast';
+import { INVITE_THEMES } from '../lib/themes';
 
 describe('updateEventSchema', () => {
   it('does not inject defaults for fields the edit did not send', () => {
@@ -78,5 +79,38 @@ describe('readableInk', () => {
     expect(readableInk('#8cffcb')).toBe('#151515');
     expect(readableInk('#151515')).toBe('#ffffff');
     expect(readableInk('not-a-colour')).toBe('#151515');
+  });
+});
+
+describe('invite card palette', () => {
+  const colors = (id: string) => INVITE_THEMES.find((theme) => theme.id === id)!.colors;
+
+  it('uses the disco palette: pink title, lime host line, lime chip text', () => {
+    const palette = cardPalette(colors('midnight-disco'));
+    expect(palette.title).toBe('#ff3d9a');
+    expect(palette.kicker).toBe('#d7ff00');
+    expect(palette.pillText).toBe('#d7ff00');
+    expect(palette.pillBg).not.toBe('#d7ff00');
+  });
+
+  it('uses the sunset coral for the rooftop title', () => {
+    expect(cardPalette(colors('rooftop-sunset')).title).toBe('#ff764a');
+  });
+
+  it('keeps ink text when the accent is neon on a light card', () => {
+    const palette = cardPalette(colors('dinner'));
+    expect(palette.title).toBe('#151515');
+    expect(palette.pillText).toBe('#151515');
+  });
+
+  it('clears its contrast floor on every theme', () => {
+    for (const theme of INVITE_THEMES) {
+      const palette = cardPalette(theme.colors);
+      expect(contrastRatio(palette.title, theme.colors.surface), theme.id).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(palette.kicker, theme.colors.surface), theme.id).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(palette.accent, theme.colors.surface), theme.id).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(palette.quiet, theme.colors.surface), theme.id).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(palette.pillText, palette.pillBg), theme.id).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

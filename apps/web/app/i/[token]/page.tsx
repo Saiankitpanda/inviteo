@@ -752,6 +752,7 @@ export default function PublicInvitationPage() {
             href={`/login?next=${next}`}
             actionLabel={dict.invite.open}
             accentColor={accent}
+            badgeColor={earlyTheme.colors.badgeBg}
             hostName={invitation.hostName}
             metaText={gateMeta}
             coverImage={invitation.coverPath || undefined}
@@ -958,6 +959,7 @@ export default function PublicInvitationPage() {
                       href="#rsvp-panel"
                       actionLabel={dict.invite.open}
                       accentColor={accent}
+                      badgeColor={earlyTheme.colors.badgeBg}
                       hostName={invitation.hostName}
                       metaText={invitation.location?.name || ''}
                       coverImage={invitation.coverPath || undefined}
