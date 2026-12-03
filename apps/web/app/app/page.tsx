@@ -197,6 +197,11 @@ export default function EventDashboardPage() {
                     ? getThemeById((event as any).themeConfig?.themeId || (event as any).templateId).colors.badgeBg
                     : undefined
                 }
+                effect={
+                  (event as any).themeConfig?.themeId || (event as any).templateId
+                    ? getThemeById((event as any).themeConfig?.themeId || (event as any).templateId).defaultEffect
+                    : undefined
+                }
                 metaText={`${event.stats?.goingCount || 0} ${dict.dashboard.going} • ${
                   event.stats?.totalHeadcount || 0
                 } ${tr('total', 'कुल')}${event.status === 'draft' ? ` • ${tr('Draft', 'ड्राफ़्ट')}` : ''}`}

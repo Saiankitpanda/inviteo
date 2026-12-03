@@ -303,3 +303,8 @@
 - `previewCardColors` keeps the small 3D preview a light card with ink that clears 4.5:1, so the same card can be read on a day page and a dark page.
 - A near-black theme accent was turning the preview gray with cream text (the Sangeet card). That preview now uses the theme badge colour, peach for Ivory & Ink, with dark text.
 - Home, sample, create, host manage, the guest invite, My Events and Calendar pass the theme badge through.
+
+## Theme cards use the 3D preview shape — 2026-12-03
+- The floating cards in Theme Studio use the same tilted 3D preview as the rest of the site: one solid pastel, a date badge, and the title lifted off the face with `translateZ` so the text stays in the 3D tilt.
+- The top bar is that same pastel with a white pattern from the invite background effects (stripes, gingham, confetti, hearts, balloons, orbs, aurora, grain, starfield, shimmer). `none` uses the stripe pattern.
+- Home, sample, create, host manage, the guest invite, My Events and Calendar pass the theme effect through. Cover photos no longer replace the solid preview colour.

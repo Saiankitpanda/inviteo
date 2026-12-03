@@ -396,6 +396,11 @@ export default function CalendarPage() {
                         ? getThemeById(ev.themeConfig?.themeId || ev.templateId).colors.badgeBg
                         : undefined
                     }
+                    effect={
+                      ev.themeConfig?.themeId || ev.templateId
+                        ? getThemeById(ev.themeConfig?.themeId || ev.templateId).defaultEffect
+                        : undefined
+                    }
                     metaText={ev.status === 'draft' ? tr('Draft', 'ड्राफ़्ट') : undefined}
                   />
                   <div className="flex justify-center">

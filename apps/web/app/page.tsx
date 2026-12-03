@@ -169,6 +169,7 @@ export default function HomePage() {
                 accentColor={theme.colors.primary}
                 badgeColor={theme.colors.badgeBg}
                 textColor={theme.colors.onPrimary}
+                effect={theme.defaultEffect}
                 emojis={item.emojis}
                 href={`/sample?theme=${item.themeId}`}
                 actionLabel={tr('Preview', 'प्रीव्यू')}

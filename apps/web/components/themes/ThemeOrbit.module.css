@@ -10,10 +10,12 @@
   --card-h: 248px;
   position: relative;
   z-index: 0;
-  height: 340px;
-  overflow: hidden;
+  height: 360px;
+  overflow: visible;
   touch-action: pan-y;
   isolation: isolate;
+  perspective: 1200px;
+  transform-style: preserve-3d;
 }
 
 .card {
@@ -24,6 +26,7 @@
   height: var(--card-h);
   transform: translate(-50%, -50%);
   transform-origin: center center;
+  transform-style: preserve-3d;
 }
 
 .card:focus-within {

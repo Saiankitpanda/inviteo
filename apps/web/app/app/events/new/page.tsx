@@ -1305,6 +1305,7 @@ export default function NewEventPage() {
       accentColor={previewAccent}
       badgeColor={styleMode === 'predefined' && themeId ? previewTheme.colors.badgeBg : undefined}
       textColor={previewInk}
+      effect={previewEffect}
       metaText={previewLocation}
       coverImage={styleMode === 'custom' ? customCoverUrl || undefined : undefined}
       emojis={emojiDecorations}

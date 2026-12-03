@@ -3,9 +3,9 @@
 import React from 'react';
 import type { InviteThemeConfig } from '@/lib/themes';
 import { useAppTheme } from '@/lib/context/ThemeContext';
-import { themeCategoryLabel, themeName } from '@/lib/themesHi';
-import { inkOnPastel, toPastel } from '@/lib/pastel';
-import styles from './ThemePreviewCard.module.css';
+import { themeName } from '@/lib/themesHi';
+import { previewCardColors } from '@/lib/pastel';
+import styles from '@/components/events/EventPreview3D.module.css';
 
 const SAMPLE: Record<string, { month: string; day: string; line: string }> = {
   dinner: { month: 'Dec', day: '6', line: 'Table for eight' },
@@ -42,35 +42,41 @@ const LINES_HI: Record<string, string> = {
 };
 
 export function ThemePreviewCard({ theme }: { theme: InviteThemeConfig }) {
-  const { locale } = useAppTheme();
+  const { locale, tr } = useAppTheme();
   const base = SAMPLE[theme.id] ?? { month: 'Dec', day: '6', line: theme.category };
   const sample =
     locale === 'hi'
       ? {
           ...base,
           month: MONTHS_HI[base.month] ?? base.month,
-          line: LINES_HI[theme.id] ?? themeCategoryLabel(theme.category, locale),
+          line: LINES_HI[theme.id] ?? base.line,
         }
       : base;
-  const fill = toPastel(theme.colors.primary);
-  const ink = inkOnPastel(fill);
+  const { fill, fg } = previewCardColors(theme.colors.primary, {
+    badge: theme.colors.badgeBg,
+    text: theme.colors.onPrimary,
+  });
+  const barEffect = theme.defaultEffect && theme.defaultEffect !== 'none' ? theme.defaultEffect : 'stripes';
 
   return (
-    <div className={styles.shell}>
-      <article className={styles.card} style={{ color: ink }}>
-        <div className={styles.surface} style={{ backgroundColor: fill }} aria-hidden="true">
-          <div className={styles.top} />
+    <div
+      className={`${styles.previewShell} ${styles.fillShell}`}
+      style={{ '--event-card-bg': fill, '--event-card-fg': fg } as React.CSSProperties}
+    >
+      <div className={styles.previewCard}>
+        <div className={styles.surface} aria-hidden="true">
+          <div className={styles.topBar} data-effect={barEffect} />
         </div>
-        <p className={styles.chip}>
-          <span>{sample.month}</span>
-          <b>{sample.day}</b>
-        </p>
-        <div className={styles.body}>
-          <p className={styles.kicker}>{themeCategoryLabel(theme.category, locale)}</p>
-          <p className={styles.title}>{themeName(theme, locale)}</p>
-          <p className={styles.line}>{sample.line}</p>
+        <div className={styles.previewDate} aria-hidden="true">
+          <span className={styles.month}>{sample.month}</span>
+          <span className={styles.day}>{sample.day}</span>
         </div>
-      </article>
+        <div className={styles.previewContent}>
+          <span className={styles.previewTitle}>{themeName(theme, locale)}</span>
+          <p className={styles.previewDescription}>{sample.line}</p>
+          <p className={styles.previewMeta}>{tr('Invite preview', 'निमंत्रण पूर्वावलोकन')}</p>
+        </div>
+      </div>
     </div>
   );
 }

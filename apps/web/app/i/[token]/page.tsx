@@ -753,6 +753,7 @@ export default function PublicInvitationPage() {
             actionLabel={dict.invite.open}
             accentColor={accent}
             badgeColor={earlyTheme.colors.badgeBg}
+            effect={earlyTheme.defaultEffect}
             hostName={invitation.hostName}
             metaText={gateMeta}
             coverImage={invitation.coverPath || undefined}
@@ -960,6 +961,7 @@ export default function PublicInvitationPage() {
                       actionLabel={dict.invite.open}
                       accentColor={accent}
                       badgeColor={earlyTheme.colors.badgeBg}
+                      effect={earlyTheme.defaultEffect}
                       hostName={invitation.hostName}
                       metaText={invitation.location?.name || ''}
                       coverImage={invitation.coverPath || undefined}
