@@ -25,13 +25,15 @@
 
 | File | Use | Notes |
 |---|---|---|
-| `public/assets/brand/icon.svg` | App symbol — favicon, navbar, dock, push-notification preview, phone demo | Rounded-square gradient mark, 24px viewBox; renders at 36px (navbar), 26px (phone banner), favicon |
+| `public/assets/brand/logo.png` | App symbol — navbar, invite header, phone demo | Lime envelope with a pink seal. Renders at 36px tall in the navbar and 34px on an invite. |
+| `public/assets/brand/logo-mark.png` | Browser tab and Apple touch icon | The same envelope, centered in a square. |
 | `public/assets/brand/wordmark-light.svg` | Wordmark for light surfaces | Reserve for future marketing use |
 | `public/assets/brand/wordmark-dark.svg` | Wordmark for dark surfaces | Reserve for future marketing use |
-| `public/assets/brand/favicon.svg` | Browser tab | Served via `app/layout.tsx` |
+| `public/assets/brand/icon.svg` | Earlier gradient mark | Kept on disk. The live mark is `logo.png`. |
+| `public/assets/brand/favicon.svg` | Earlier browser icon | Kept on disk. The live icon is `logo-mark.png`. |
 
 **Rules**
-- The wordmark in the app UI is **typed text** ("inviteo" in Space Grotesk bold) next to `icon.svg` — not the SVG wordmark files.
+- The wordmark in the app UI is **typed text** ("inviteo" in Space Grotesk bold) next to `logo.png` — not the SVG wordmark files.
 - Below 360px the navbar shows the icon only (fits 320px screens).
 - Never delete, rename or overwrite these files (`AGENTS.md` §2). Reference as `/assets/brand/...`.
 

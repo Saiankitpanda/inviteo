@@ -14,7 +14,7 @@ const devanagari = Noto_Sans_Devanagari({
 export const metadata: Metadata = {
   title: 'inviteo — Bring people together',
   description: 'Create beautiful invitations, share private links, and track RSVPs.',
-  icons: { icon: '/assets/brand/favicon.svg' },
+  icons: { icon: '/assets/brand/logo-mark.png', apple: '/assets/brand/logo-mark.png' },
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

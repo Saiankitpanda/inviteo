@@ -358,7 +358,7 @@ export function HomeDemoAnimation() {
             </div>
             {showBanner && (
               <div className={styles.notifBanner} aria-hidden="true">
-                <img src="/assets/brand/icon.svg" alt="" className={styles.notifIcon} />
+                <img src="/assets/brand/logo.png" alt="" className={styles.notifIcon} />
                 <div className={styles.notifBody}>
                   <p className={styles.notifMeta}>
                     <strong>inviteo</strong> · {tr('now', 'अभी')}

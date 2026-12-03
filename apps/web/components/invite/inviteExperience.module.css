@@ -70,9 +70,8 @@
 }
 
 .brandIcon {
-  width: 34px;
+  width: auto;
   height: 34px;
-  border-radius: 10px;
   display: block;
 }
 

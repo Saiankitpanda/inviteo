@@ -21,7 +21,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-50 px-4 py-3 sm:px-6">
       <div className="glass container-page flex items-center justify-between px-4 py-3">
         <Link href="/" className="flex items-center gap-2" aria-label="inviteo home">
-          <Image src="/assets/brand/icon.svg" alt="" width={32} height={32} priority />
+          <Image src="/assets/brand/logo.png" alt="" width={52} height={32} priority />
           <span className="text-xl font-semibold tracking-tight">inviteo</span>
         </Link>
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main">

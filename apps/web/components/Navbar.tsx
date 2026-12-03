@@ -43,9 +43,11 @@ export const Navbar: React.FC = () => {
       <div className="max-w-7xl mx-auto px-3 min-[360px]:px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2.5 min-[360px]:gap-3 group shrink-0">
           <img
-            src="/assets/brand/icon.svg"
+            src="/assets/brand/logo.png"
             alt="inviteo"
-            className="w-9 h-9 rounded-xl group-hover:scale-105 transition-transform shrink-0"
+            width={58}
+            height={36}
+            className="h-9 w-auto group-hover:scale-105 transition-transform shrink-0"
           />
           <div className="hidden min-[360px]:flex flex-col leading-none">
             <span

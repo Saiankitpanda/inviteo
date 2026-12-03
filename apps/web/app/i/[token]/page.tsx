@@ -626,7 +626,7 @@ export default function PublicInvitationPage() {
       <header className={styles.topBar}>
         <Link href="/" className={styles.brand} aria-label={dict.invite.backHomeLabel}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/brand/icon.svg" alt="" className={styles.brandIcon} />
+          <img src="/assets/brand/logo.png" alt="" className={styles.brandIcon} />
           <span className={styles.brandWord}>inviteo</span>
         </Link>
         {invitation && (
@@ -820,7 +820,7 @@ export default function PublicInvitationPage() {
       <header className={styles.topBar}>
         <Link href="/" className={styles.brand} aria-label={dict.invite.backHomeLabel}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/brand/icon.svg" alt="" className={styles.brandIcon} />
+          <img src="/assets/brand/logo.png" alt="" className={styles.brandIcon} />
           <span className={styles.brandWord}>inviteo</span>
         </Link>
         <div className="flex items-center gap-2">

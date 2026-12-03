@@ -4,10 +4,13 @@
 
 ---
 
+## Envelope logo — 2026-12-04
+- The lime envelope with the pink seal is the logo in the top bar, on invite headers, in the homepage phone notification, and in the browser icon. The older brand SVGs stay in the asset folders.
+
 ## Profile page, photo, and top bar — 2026-12-04
 - The profile page heading is Profile. The emoji avatar picker, Appearance card, and Language card are gone from that page. A photo upload crops to a square and saves on the profile. Footer language and light/dark stay where they are.
 - The signed-in top bar shows Settings and Sign out. My Events and the notification bell are gone from that bar. The bottom dock is unchanged.
-- The replacement logo file was not on this machine, so the existing brand mark is still in use.
+- The envelope logo landed in the following section.
 
 ## Guest list, invite page, and RSVP on My Events — 2026-12-03
 - Host guest list is two groups, Going and Maybe. Declined guests stay off that list. The Reminders tab is gone; the reminder form lives on Overview. The share block is titled Invite. Email is required, phone stays optional, and the grey invite URL, Preview & RSVP, and Track Responses list are gone.
