@@ -5,7 +5,7 @@
 }
 
 .stage {
-  --radius: 340px;
+  --radius: 280px;
   --card-w: 220px;
   --card-h: 210px;
   position: relative;

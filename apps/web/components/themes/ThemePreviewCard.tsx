@@ -5,7 +5,10 @@ import type { InviteThemeConfig } from '@/lib/themes';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { themeName } from '@/lib/themesHi';
 import { previewCardColors } from '@/lib/pastel';
+import { PreviewTopBar } from '@/components/events/EventPreview3D';
 import styles from '@/components/events/EventPreview3D.module.css';
+
+const BAR_EFFECTS = ['starfield', 'orbs', 'gingham', 'stripes', 'confetti', 'hearts', 'balloons'] as const;
 
 const SAMPLE: Record<string, { month: string; day: string; line: string }> = {
   dinner: { month: 'Dec', day: '6', line: 'Table for eight' },
@@ -41,7 +44,7 @@ const LINES_HI: Record<string, string> = {
   'christmas-party': 'लाइटें जला दो',
 };
 
-export function ThemePreviewCard({ theme }: { theme: InviteThemeConfig }) {
+export function ThemePreviewCard({ theme, effect }: { theme: InviteThemeConfig; effect?: string }) {
   const { locale, tr } = useAppTheme();
   const base = SAMPLE[theme.id] ?? { month: 'Dec', day: '6', line: theme.category };
   const sample =
@@ -56,7 +59,12 @@ export function ThemePreviewCard({ theme }: { theme: InviteThemeConfig }) {
     badge: theme.colors.badgeBg,
     text: theme.colors.onPrimary,
   });
-  const barEffect = theme.defaultEffect && theme.defaultEffect !== 'none' ? theme.defaultEffect : 'stripes';
+  const barEffect =
+    effect && (BAR_EFFECTS as readonly string[]).includes(effect)
+      ? effect
+      : (BAR_EFFECTS as readonly string[]).includes(theme.defaultEffect)
+        ? theme.defaultEffect
+        : BAR_EFFECTS[0];
 
   return (
     <div
@@ -65,7 +73,7 @@ export function ThemePreviewCard({ theme }: { theme: InviteThemeConfig }) {
     >
       <div className={styles.previewCard}>
         <div className={styles.surface} aria-hidden="true">
-          <div className={styles.topBar} data-effect={barEffect} />
+          <PreviewTopBar effect={barEffect} />
         </div>
         <div className={styles.previewDate} aria-hidden="true">
           <span className={styles.month}>{sample.month}</span>
