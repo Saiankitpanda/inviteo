@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     if (typeof raw.displayName === 'string') profile.displayName = raw.displayName.slice(0, 80);
     if (typeof raw.email === 'string') profile.email = raw.email.slice(0, 120);
     if (typeof raw.phoneNumber === 'string') profile.phoneNumber = raw.phoneNumber.slice(0, 30);
-    if (typeof raw.photoURL === 'string') profile.photoURL = raw.photoURL.slice(0, 500);
+    if (typeof raw.photoURL === 'string') profile.photoURL = raw.photoURL.slice(0, 180000);
     if (typeof raw.bio === 'string') profile.bio = raw.bio.slice(0, 200);
     if (typeof raw.avatarEmoji === 'string') profile.avatarEmoji = raw.avatarEmoji.slice(0, 8);
     if (raw.locale === 'en' || raw.locale === 'hi') profile.locale = raw.locale;

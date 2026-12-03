@@ -176,6 +176,17 @@ function makeLoginGoogleProvider() {
   return provider;
 }
 
+async function loadStoredProfile(uid: string): Promise<UserProfile | null> {
+  try {
+    const res = await fetch(`/api/users/upsert?uid=${encodeURIComponent(uid)}`);
+    const data = await res.json();
+    if (res.ok && data.success && data.profile) return data.profile as UserProfile;
+  } catch (e) {
+    console.error('Failed to load profile:', e);
+  }
+  return null;
+}
+
 async function upsertProfile(uid: string, data: Record<string, unknown>): Promise<boolean> {
   try {
     const res = await fetch('/api/users/upsert', {
@@ -456,13 +467,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     try {
-      await upsertProfile(uid, userProfile);
-      setProfile(userProfile);
       localStorage.setItem(
         DEMO_SESSION_KEY,
         JSON.stringify({ uid, name, email: '', phone: userProfile.phoneNumber })
       );
       setUser(buildMockUser(uid, name, '', userProfile.phoneNumber || null));
+      const existing = await loadStoredProfile(uid);
+      if (existing) {
+        setProfile(existing);
+        return;
+      }
+      await upsertProfile(uid, userProfile);
+      setProfile(userProfile);
     } catch (err) {
       console.error('Error signing in with phone:', err);
       throw err;
@@ -491,12 +507,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       DEMO_SESSION_KEY,
       JSON.stringify({ uid, name, email, phone: userProfile.phoneNumber })
     );
-    setProfile(userProfile);
     setUser(buildMockUser(uid, name, email, userProfile.phoneNumber || null));
     try {
+      const existing = await loadStoredProfile(uid);
+      if (existing) {
+        setProfile(existing);
+        return;
+      }
       await upsertProfile(uid, userProfile);
+      setProfile(userProfile);
     } catch (err) {
       console.error('Error signing in as demo user:', err);
+      setProfile(userProfile);
     }
   };
 

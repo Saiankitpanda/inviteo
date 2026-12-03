@@ -4,6 +4,11 @@
 
 ---
 
+## Profile page, photo, and top bar — 2026-12-04
+- The profile page heading is Profile. The emoji avatar picker, Appearance card, and Language card are gone from that page. A photo upload crops to a square and saves on the profile. Footer language and light/dark stay where they are.
+- The signed-in top bar shows Settings and Sign out. My Events and the notification bell are gone from that bar. The bottom dock is unchanged.
+- The replacement logo file was not on this machine, so the existing brand mark is still in use.
+
 ## Guest list, invite page, and RSVP on My Events — 2026-12-03
 - Host guest list is two groups, Going and Maybe. Declined guests stay off that list. The Reminders tab is gone; the reminder form lives on Overview. The share block is titled Invite. Email is required, phone stays optional, and the grey invite URL, Preview & RSVP, and Track Responses list are gone.
 - The public invite keeps the full card and drops the duplicate Event details, Location, Your host, About this event, and Guests columns. Get directions sits on the card under the address. The response form drops avatar and mood, adds a comment, and the separate comments block and event-room chat are gone. The page chrome uses paper, ink, lime, and electric pink.
