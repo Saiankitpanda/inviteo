@@ -6,7 +6,7 @@ import React from 'react';
 import Link from 'next/link';
 import { EmojiWallpaper } from '@/components/EmojiWallpaper';
 import { badgeMonth, badgeDay, localizeMonthBadge } from '@/lib/dates';
-import { inkOnPastel, toPastel } from '@/lib/pastel';
+import { previewCardColors } from '@/lib/pastel';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import styles from './EventPreview3D.module.css';
 
@@ -17,6 +17,8 @@ interface EventPreview3DProps {
   href: string;
   actionLabel?: string;
   accentColor?: string;
+  /** Theme badge colour, used when the accent itself turns the card gray. */
+  badgeColor?: string;
   textColor?: string;
   hostName?: string;
   metaText?: string;
@@ -45,6 +47,7 @@ export function EventPreview3D({
   href,
   actionLabel,
   accentColor = '#151515',
+  badgeColor,
   textColor = '#ffffff',
   hostName,
   metaText,
@@ -64,9 +67,7 @@ export function EventPreview3D({
   const [imgFailed, setImgFailed] = React.useState(false);
   const effectiveCover = coverImage && !imgFailed ? coverImage : undefined;
   const isFeature = featureStep !== undefined;
-  const fill = toPastel(accentColor);
-  const ink = inkOnPastel(fill);
-  const inkText = ink.replace(/\s/g, '').toLowerCase() === '#151515';
+  const { fill, fg } = previewCardColors(accentColor, { text: textColor, badge: badgeColor });
   const month = badgeTop ?? (isFeature ? tr('STEP', 'स्टेप') : localizeMonthBadge(badgeMonth(startAt, timeZone), locale) ?? tr('TBA', 'तय नहीं'));
   const day = badgeBottom ?? (isFeature ? String(featureStep).padStart(2, '0') : badgeDay(startAt, timeZone) ?? '--');
 
@@ -82,10 +83,7 @@ export function EventPreview3D({
       style={
         {
           '--event-card-bg': fill,
-          '--event-card-fg': textColor && textColor.toLowerCase() !== '#ffffff' ? textColor : ink,
-          ...(inkText
-            ? { '--event-card-badge': '#151515', '--event-card-badge-border': '#151515' }
-            : {}),
+          '--event-card-fg': fg,
         } as React.CSSProperties
       }
     >

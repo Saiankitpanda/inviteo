@@ -250,6 +250,7 @@ export default function SampleInvitationPage() {
                 startAt={p.startAt}
                 timeZone={SAMPLE_TIME_ZONE}
                 accentColor={presetTheme.colors.primary}
+                badgeColor={presetTheme.colors.badgeBg}
                 textColor={presetTheme.colors.onPrimary}
                 hostName={p.hostName}
                 href={`#sample-rsvp`}

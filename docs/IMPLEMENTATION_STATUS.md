@@ -294,3 +294,8 @@
 - `cardPalette` (`lib/contrast.ts`) picks the title, host line, icons and guide chips from each theme's own primary and badge colours, and only uses a vivid accent when it already clears its contrast floor (3:1 for the large title, 4.5:1 for small text).
 - Dark nightlife and sunset cards no longer set the title in off-white: Midnight Disco is hot pink with a lime host line and lime-on-olive chips; Rooftop Sunset is coral throughout. Light cards whose accent is neon on white (lime, mint) keep ink text, with the accent shown as a soft tinted chip.
 - Checked against all 23 themes. Guide chips are a 16% tint of the badge colour, not a solid highlighter, and the chip text is never the unreadable white-on-lime combination.
+
+## 3D preview colours readable in day and dark — 2026-12-03
+- `previewCardColors` keeps the small 3D preview a light card with ink that clears 4.5:1, so the same card can be read on a day page and a dark page.
+- A near-black theme accent was turning the preview gray with cream text (the Sangeet card). That preview now uses the theme badge colour, peach for Ivory & Ink, with dark text.
+- Home, sample, create, host manage, the guest invite, My Events and Calendar pass the theme badge through.

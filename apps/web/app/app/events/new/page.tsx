@@ -1436,6 +1436,7 @@ export default function NewEventPage() {
       href="#preview"
       actionLabel={tr('Open Preview', 'पूर्वावलोकन खोलें')}
       accentColor={previewAccent}
+      badgeColor={styleMode === 'predefined' && themeId ? previewTheme.colors.badgeBg : undefined}
       textColor={previewInk}
       metaText={previewLocation}
       coverImage={styleMode === 'custom' ? customCoverUrl || undefined : undefined}

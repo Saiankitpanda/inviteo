@@ -947,6 +947,7 @@ export default function ManageEventPage() {
             href={`/i/${event.invitationToken}`}
             actionLabel={tr('View Live Invite', 'लाइव निमंत्रण देखें')}
             accentColor={previewAccent}
+            badgeColor={theme.colors.badgeBg}
             metaText={previewMeta}
             coverImage={event.coverPath || undefined}
             emojis={ev.emojiDecorations}

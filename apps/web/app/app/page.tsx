@@ -9,6 +9,7 @@ import { Plus, Search, CalendarDays, Trash2 } from 'lucide-react';
 import { AdBanner } from '@/components/AdBanner';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
+import { getThemeById } from '@/lib/themes';
 import { useMyEvents } from '@/lib/hooks/useMyEvents';
 import { listEventDrafts, removeEventDraft, type StoredEventDraft } from '@/lib/createEventDraft';
 
@@ -190,6 +191,11 @@ export default function EventDashboardPage() {
                 actionLabel={dict.dashboard.manage}
                 accentColor={
                   (event as any).themeConfig?.accentColor || (event as any).accentColor || '#6d28d9'
+                }
+                badgeColor={
+                  (event as any).themeConfig?.themeId || (event as any).templateId
+                    ? getThemeById((event as any).themeConfig?.themeId || (event as any).templateId).colors.badgeBg
+                    : undefined
                 }
                 metaText={`${event.stats?.goingCount || 0} ${dict.dashboard.going} • ${
                   event.stats?.totalHeadcount || 0
