@@ -307,5 +307,6 @@
 ## Theme cards use the 3D preview shape — 2026-12-03
 - Theme cards draw the same cover effect as the create-invite preview: sparkle rings, glow, gingham, stripes, confetti, hearts, and balloons. The footer keeps the Light/Dark control and no longer has a separate Day / After Hours button.
 - Preview on a theme card opens that theme in Create with its colour, font, and background effect. Invite text is black. The themes-page card, the create-page 3D preview, and the full invite use that same pastel, effect, and display font. The date badge stays above the cover effect.
+- Each theme has its own colour and one of the cover effects (stars, glow, gingham, stripes, confetti, hearts, balloons). Choosing that theme, or pressing Preview, shows the same effect and colour in Create.
 - The top bar is that same pastel with a white pattern from the invite background effects (stripes, gingham, confetti, hearts, balloons, orbs, aurora, grain, starfield, shimmer). `none` uses the stripe pattern.
 - Home, sample, create, host manage, the guest invite, My Events and Calendar pass the theme effect through. Cover photos no longer replace the solid preview colour.
