@@ -60,7 +60,7 @@ export function ThemePreviewCard({ theme }: { theme: InviteThemeConfig }) {
 
   return (
     <div
-      className={`${styles.previewShell} ${styles.fillShell}`}
+      className={styles.previewShell}
       style={{ '--event-card-bg': fill, '--event-card-fg': fg } as React.CSSProperties}
     >
       <div className={styles.previewCard}>
@@ -74,7 +74,7 @@ export function ThemePreviewCard({ theme }: { theme: InviteThemeConfig }) {
         <div className={styles.previewContent}>
           <span className={styles.previewTitle}>{themeName(theme, locale)}</span>
           <p className={styles.previewDescription}>{sample.line}</p>
-          <p className={styles.previewMeta}>{tr('Invite preview', 'निमंत्रण पूर्वावलोकन')}</p>
+          <span className={styles.previewAction}>{tr('Preview', 'प्रीव्यू')}</span>
         </div>
       </div>
     </div>

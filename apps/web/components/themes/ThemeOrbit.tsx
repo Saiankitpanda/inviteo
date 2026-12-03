@@ -81,9 +81,9 @@ export function ThemeOrbit({
       if (!node || !spot) return;
       const grow = growRef.current[index] ?? 0;
       const hidden = compact && spot.depth < 0.42 && grow < 0.2;
-      const scale = spot.scale * (1 + grow * 0.1);
-      const depth = (spot.depth - 0.5) * 90;
-      node.style.transform = `translate(-50%, -50%) translate3d(${spot.x}px, ${spot.y}px, ${depth}px) rotateY(${spot.tilt}deg) rotateX(7deg) scale(${scale})`;
+      // Keep the homepage card's own size and tilt. A z-push here
+      // enlarges the front card through the stage perspective.
+      node.style.transform = `translate(-50%, -50%) translate(${spot.x}px, ${spot.y}px)`;
       node.style.transformStyle = 'preserve-3d';
       node.style.opacity = hidden ? '0' : '1';
       node.style.zIndex = String(Math.round(spot.z + grow * 120) + (index === frontIndex ? 1 : 0));

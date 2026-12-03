@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { INVITE_THEMES, STUDIO_THEME_IDS, InviteThemeConfig } from '@/lib/themes';
 import { useAppTheme } from '@/lib/context/ThemeContext';
-import { THEME_CATEGORIES_HI } from '@/lib/themesHi';
-import { ThemeOrbit } from './ThemeOrbit';
+import { THEME_CATEGORIES_HI, themeName } from '@/lib/themesHi';
+import { ThemePreviewCard } from './ThemePreviewCard';
 import styles from './ThemeStudioSection.module.css';
 
 const FILTERS: Array<{ id: 'all' | InviteThemeConfig['category']; label: string }> = [
@@ -85,18 +86,50 @@ export function ThemeStudioSection({
       <div className={styles.ink}>
         <div className={styles.orbitWrap}>
           <p className={styles.sticker}>{tr('Pick one', 'एक चुनें')}</p>
-          <ThemeOrbit
-            themes={filtered}
-            selectedThemeId={selectedThemeId}
-            onPreview={select}
-            onUse={select}
-            previewHref={
-              onSelectTheme ? undefined : (theme) => `/sample?theme=${theme.id}`
-            }
-            themeUseHref={
-              onSelectTheme ? undefined : (theme) => `/app/events/new?template=${theme.id}`
-            }
-          />
+          <div className={styles.grid}>
+            {filtered.map((theme) => {
+              const name = themeName(theme, locale);
+              const selected = selectedThemeId === theme.id;
+              const preview = (
+                <ThemePreviewCard theme={theme} />
+              );
+              return (
+                <div key={theme.id} className={styles.item} data-selected={selected || undefined}>
+                  {onSelectTheme ? (
+                    <button
+                      type="button"
+                      className={styles.cardHit}
+                      aria-label={tr(`Preview ${theme.name}`, `${name} का प्रीव्यू देखें`)}
+                      onClick={() => select(theme)}
+                    >
+                      {preview}
+                    </button>
+                  ) : (
+                    <Link
+                      href={`/sample?theme=${theme.id}`}
+                      className={styles.cardHit}
+                      aria-label={tr(`Preview ${theme.name}`, `${name} का प्रीव्यू देखें`)}
+                    >
+                      {preview}
+                    </Link>
+                  )}
+                  {onSelectTheme ? (
+                    <button type="button" className={styles.useLink} onClick={() => select(theme)}>
+                      {selected ? tr('Selected', 'चुनी हुई') : tr('Use →', 'इस्तेमाल करें →')}
+                    </button>
+                  ) : (
+                    <Link
+                      href={`/app/events/new?template=${theme.id}`}
+                      className={styles.useLink}
+                      aria-label={tr(`Use ${name}`, `${name} इस्तेमाल करें`)}
+                    >
+                      {tr('Use →', 'इस्तेमाल करें →')}
+                    </Link>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>

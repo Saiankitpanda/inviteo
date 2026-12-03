@@ -162,8 +162,9 @@
   border-radius: 0 0 16px 16px;
   background: transparent;
   color: var(--event-card-fg, #151515);
+  /* One raised plane for the whole text block. A per-line translateZ
+     plus overflow:hidden makes WebKit drop the words. */
   transform: translateZ(18px);
-  transform-style: preserve-3d;
 }
 
 .previewTitle {
@@ -174,7 +175,6 @@
   font-size: 16px;
   font-weight: 900;
   line-height: 1.2;
-  transform: translateZ(8px);
 }
 
 .previewDescription {
@@ -185,14 +185,12 @@
   overflow: hidden;
   font-size: 11px;
   line-height: 1.35;
-  transform: translateZ(12px);
 }
 
 .previewMeta {
   margin-top: 6px;
   font-size: 10px;
   font-weight: 600;
-  transform: translateZ(16px);
 }
 
 .previewAction {

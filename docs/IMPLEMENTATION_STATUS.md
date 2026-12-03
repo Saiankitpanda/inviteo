@@ -305,6 +305,6 @@
 - Home, sample, create, host manage, the guest invite, My Events and Calendar pass the theme badge through.
 
 ## Theme cards use the 3D preview shape — 2026-12-03
-- The floating cards in Theme Studio use the same tilted 3D preview as the rest of the site: one solid pastel, a date badge, and the title, description, and host line each lifted on their own `translateZ` plane so the text stays in the 3D tilt. Text opacity stays at 1, because a fade flattens that plane.
+- Theme Studio shows the same 3D preview card as the homepage, at the same size, in a grid. The whole text block sits on one raised plane so the words stay visible in Safari and Chrome. Theme Studio is public, so the cards show without signing in.
 - The top bar is that same pastel with a white pattern from the invite background effects (stripes, gingham, confetti, hearts, balloons, orbs, aurora, grain, starfield, shimmer). `none` uses the stripe pattern.
 - Home, sample, create, host manage, the guest invite, My Events and Calendar pass the theme effect through. Cover photos no longer replace the solid preview colour.
