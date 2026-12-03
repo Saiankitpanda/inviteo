@@ -40,6 +40,7 @@
 .surface {
   position: absolute;
   inset: 0;
+  z-index: 0;
   border-radius: 16px;
   overflow: hidden;
   background-color: var(--event-card-bg, #c9d4f8);
@@ -75,84 +76,6 @@
   display: block;
 }
 
-.topBar {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: 1;
-  height: 32px;
-  overflow: hidden;
-  background-color: var(--event-card-bg, #c9d4f8);
-}
-
-.topBar[data-effect='gingham'] {
-  background-image:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.55) 0 8px, transparent 8px 16px),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.55) 0 8px, transparent 8px 16px);
-}
-
-.topBar[data-effect='stripes'] {
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.78) 0 8px,
-    transparent 8px 18px
-  );
-}
-
-.barMarks {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
-  pointer-events: none;
-}
-
-.barGlow i {
-  width: 46px;
-  height: 32px;
-  border-radius: 50%;
-  background: #fff;
-  filter: blur(8px);
-  opacity: 0.75;
-}
-
-.barConfetti i {
-  display: block;
-  width: 6px;
-  height: 9px;
-  background: #fff;
-  transform: rotate(24deg);
-}
-
-.barConfetti i:nth-child(odd) {
-  width: 8px;
-  height: 5px;
-  transform: rotate(-32deg);
-}
-
-.barBalloon {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.barBalloon b {
-  display: block;
-  width: 9px;
-  height: 12px;
-  border-radius: 50% 50% 48% 48%;
-  background: #fff;
-}
-
-.barBalloon s {
-  display: block;
-  width: 1px;
-  height: 8px;
-  background: #fff;
-}
-
 .previewCard[data-has-cover='true'] {
   padding-top: 112px;
 }
@@ -163,6 +86,7 @@
 
 .previewContent {
   position: relative;
+  z-index: 2;
   padding: 16px 12px 14px;
   border-radius: 0 0 16px 16px;
   background: transparent;
@@ -223,6 +147,7 @@
 
 .previewDate {
   position: absolute;
+  z-index: 3;
   top: 8px;
   right: 10px;
   width: 44px;

@@ -305,6 +305,6 @@
 - Home, sample, create, host manage, the guest invite, My Events and Calendar pass the theme badge through.
 
 ## Theme cards use the 3D preview shape — 2026-12-03
-- Theme Studio keeps the spinning circle. Each card is the 3D preview, and its top bar uses a real create-invite effect: Stars, Glow, Gingham, Stripes, Confetti, Hearts, or Balloons. None leaves the bar solid.
+- Theme cards draw the same cover effect as the create-invite preview: sparkle rings, glow, gingham, stripes, confetti, hearts, and balloons. The footer keeps the Light/Dark control and no longer has a separate Day / After Hours button.
 - The top bar is that same pastel with a white pattern from the invite background effects (stripes, gingham, confetti, hearts, balloons, orbs, aurora, grain, starfield, shimmer). `none` uses the stripe pattern.
 - Home, sample, create, host manage, the guest invite, My Events and Calendar pass the theme effect through. Cover photos no longer replace the solid preview colour.

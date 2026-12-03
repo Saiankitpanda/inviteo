@@ -1,11 +1,11 @@
 'use client';
 
 import React from 'react';
-import type { InviteThemeConfig } from '@/lib/themes';
+import type { BackgroundEffectId, InviteThemeConfig } from '@/lib/themes';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { themeName } from '@/lib/themesHi';
 import { previewCardColors } from '@/lib/pastel';
-import { PreviewTopBar } from '@/components/events/EventPreview3D';
+import { CoverEffect } from '@/components/cover/CoverEffect';
 import styles from '@/components/events/EventPreview3D.module.css';
 
 const BAR_EFFECTS = ['starfield', 'orbs', 'gingham', 'stripes', 'confetti', 'hearts', 'balloons'] as const;
@@ -59,12 +59,13 @@ export function ThemePreviewCard({ theme, effect }: { theme: InviteThemeConfig; 
     badge: theme.colors.badgeBg,
     text: theme.colors.onPrimary,
   });
-  const barEffect =
+  const barEffect = (
     effect && (BAR_EFFECTS as readonly string[]).includes(effect)
       ? effect
       : (BAR_EFFECTS as readonly string[]).includes(theme.defaultEffect)
         ? theme.defaultEffect
-        : BAR_EFFECTS[0];
+        : BAR_EFFECTS[0]
+  ) as BackgroundEffectId;
 
   return (
     <div
@@ -73,7 +74,7 @@ export function ThemePreviewCard({ theme, effect }: { theme: InviteThemeConfig; 
     >
       <div className={styles.previewCard}>
         <div className={styles.surface} aria-hidden="true">
-          <PreviewTopBar effect={barEffect} />
+          <CoverEffect effect={barEffect} primary={theme.colors.primary} />
         </div>
         <div className={styles.previewDate} aria-hidden="true">
           <span className={styles.month}>{sample.month}</span>
