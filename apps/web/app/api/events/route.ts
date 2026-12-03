@@ -7,6 +7,7 @@ import { onlyEmojiTokens } from '@/lib/emojiToken';
 import { developerSessionAllowed, verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
 import { hashEventPassword } from '@/lib/server/password';
 import { isLocalStoreEnabled, localEventsForGuest, localListEvents } from '@/lib/server/localEventStore';
+import { isAcceptedRsvp } from '@/lib/rsvpAcceptance';
 
 const FIRESTORE_TIMEOUT_MS = process.env.VERCEL ? 12000 : 4000;
 
@@ -118,6 +119,37 @@ export async function GET(req: NextRequest) {
         partial = true;
         console.warn('Co-host event lookup warning:', err);
       }
+    }
+
+    try {
+      const attendingSnap = await withTimeout(
+        adminDb.collection('users').doc(requestedUid).collection('attending').limit(40).get()
+      );
+      await Promise.all(
+        attendingSnap.docs.map(async (attendDoc) => {
+          const row = attendDoc.data() as { status?: string; invitationToken?: string };
+          if (!isAcceptedRsvp(row.status) || eventMap.has(attendDoc.id)) return;
+          try {
+            const evSnap = await withTimeout(
+              adminDb.collection('events').doc(attendDoc.id).get(),
+              Math.min(FIRESTORE_TIMEOUT_MS, 4000)
+            );
+            if (!evSnap.exists) return;
+            const data = evSnap.data() as { invitationToken?: string };
+            eventMap.set(evSnap.id, {
+              ...data,
+              invitationToken: data.invitationToken || row.invitationToken,
+              myRole: 'guest',
+              myRsvp: row.status,
+            });
+          } catch {
+            // skip one accepted event
+          }
+        })
+      );
+    } catch (err) {
+      partial = true;
+      console.warn('[GET /api/events] attending lookup skipped:', (err as Error).message);
     }
 
     try {

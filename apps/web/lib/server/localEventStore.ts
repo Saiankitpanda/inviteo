@@ -3,6 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import os from 'os';
 import { mergeEventUpdate } from '@/lib/server/mergeEventUpdate';
+import { isAcceptedRsvp } from '@/lib/rsvpAcceptance';
 
 type StoreShape = {
   events: Record<string, any>;
@@ -342,7 +343,7 @@ export function localEventsForGuest(uid: string, email?: string | null) {
     const match = (guests || []).find((guest) => {
       const sameUser = uid && guest.userId === uid;
       const sameEmail = needle && String(guest.email || '').toLowerCase() === needle;
-      return (sameUser || sameEmail) && (guest.status === 'going' || guest.status === 'maybe');
+      return (sameUser || sameEmail) && isAcceptedRsvp(guest.status);
     });
     const event = store.events[eventId];
     if (!match || !event) continue;

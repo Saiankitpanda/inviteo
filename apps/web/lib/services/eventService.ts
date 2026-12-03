@@ -11,6 +11,7 @@ import {
   localUpdateEvent,
   localUpsertRsvp,
 } from '@/lib/server/localEventStore';
+import { isAcceptedRsvp } from '@/lib/rsvpAcceptance';
 
 /** Cold starts on Vercel need more than a couple seconds. */
 const FIRESTORE_TIMEOUT_MS = process.env.VERCEL ? 12000 : 2500;
@@ -356,6 +357,20 @@ export class EventService {
       };
 
       t.set(guestDocRef, guestRecord);
+
+      if (rsvpData.userId) {
+        const attendRef = adminDb.collection('users').doc(rsvpData.userId).collection('attending').doc(eventId);
+        if (isAcceptedRsvp(rsvpData.status)) {
+          t.set(attendRef, {
+            eventId,
+            status: rsvpData.status,
+            invitationToken: rsvpData.invitationToken,
+            updatedAt: now,
+          });
+        } else {
+          t.delete(attendRef);
+        }
+      }
 
       // Recompute stats incrementally
       const stats = { ...(event.stats || { goingCount: 0, maybeCount: 0, declinedCount: 0, pendingCount: 0, totalHeadcount: 0 }) };

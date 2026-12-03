@@ -4,6 +4,9 @@
 
 ---
 
+## Accepted RSVPs on Events and Calendar — 2026-12-04
+- Going or Maybe writes an attending record for that account. My Events lists it under Upcoming when the start time is still ahead, and the calendar marks the same day. A decline is removed from both.
+
 ## Envelope logo — 2026-12-04
 - The lime envelope with the pink seal is the logo in the top bar, on invite headers, in the homepage phone notification, and in the browser icon. The older brand SVGs stay in the asset folders.
 

@@ -9,6 +9,8 @@ import { normalizeExternalUrl, getSpotifyEmbedUrl, buildGoogleCalendarUrl } from
 import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import { getSpotifyRecommendations, isValidSpotifyUrl } from '@/lib/spotifyPlaylists';
 import { authFetch } from '@/lib/authFetch';
+import { removeEventFromCache, upsertEventInCache } from '@/lib/hooks/useMyEvents';
+import { isAcceptedRsvp } from '@/lib/rsvpAcceptance';
 import { getThemeById } from '@/lib/themes';
 import { getFlipDelta, flipInvertTransform } from '@/lib/flip';
 import { Input } from '@/components/ui/Input';
@@ -396,6 +398,18 @@ export default function PublicInvitationPage() {
       setConfirmedGuest(data.guest);
       setHasSubmittedBefore(true);
       setCancelled(false);
+      if (user?.uid && invitation?.id) {
+        if (isAcceptedRsvp(chosenStatus)) {
+          upsertEventInCache(user.uid, {
+            ...invitation,
+            invitationToken: token,
+            myRole: 'guest',
+            myRsvp: chosenStatus,
+          });
+        } else {
+          removeEventFromCache(user.uid, invitation.id);
+        }
+      }
       setInvitation((prev: any) => {
         if (!prev?.stats) return prev;
         const stats = { ...prev.stats };
@@ -476,6 +490,7 @@ export default function PublicInvitationPage() {
       setConfirmedGuest(null);
       setCancelled(true);
       setRevealedAddress(null);
+      if (user?.uid && invitation?.id) removeEventFromCache(user.uid, invitation.id);
     } catch (err: any) {
       alert(err.message);
     }
