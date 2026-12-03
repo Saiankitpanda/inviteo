@@ -289,3 +289,8 @@
 - Owner row under Co-hosts shows the owner's name, email and phone: `GET /members` fills them from the Firebase account (or the signed-in owner) when the stored member has none.
 - Invite & Share tab uses the full content width. Theme orbit "Use" links show on the front and hovered card and are only clickable there, so a neighbouring card's Preview no longer steals the click.
 - Home "A few ways an invite can look" band follows dark mode.
+
+## Invite card text takes its colour from the theme palette — 2026-12-03
+- `cardPalette` (`lib/contrast.ts`) picks the title, host line, icons and guide chips from each theme's own primary and badge colours, and only uses a vivid accent when it already clears its contrast floor (3:1 for the large title, 4.5:1 for small text).
+- Dark nightlife and sunset cards no longer set the title in off-white: Midnight Disco is hot pink with a lime host line and lime-on-olive chips; Rooftop Sunset is coral throughout. Light cards whose accent is neon on white (lime, mint) keep ink text, with the accent shown as a soft tinted chip.
+- Checked against all 23 themes. Guide chips are a 16% tint of the badge colour, not a solid highlighter, and the chip text is never the unreadable white-on-lime combination.

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { readableInk } from '@/lib/contrast';
+import { cardPalette } from '@/lib/contrast';
 import { Calendar, MapPin, Video, Shirt, Utensils, Car, BedDouble, Lock } from 'lucide-react';
 import {
   getThemeById,
@@ -191,7 +191,12 @@ export function InviteCardRenderer({
       ? new Intl.DateTimeFormat('en', { day: 'numeric', timeZone: cardTimeZone }).format(parsedStart)
       : null;
 
-  const pillStyle = { backgroundColor: theme.colors.badgeBg, color: readableInk(theme.colors.badgeBg) };
+  const palette = cardPalette({ ...theme.colors, primary });
+  const pillStyle = {
+    backgroundColor: palette.pillBg,
+    color: palette.pillText,
+    border: `1px solid ${palette.rule}`,
+  };
 
   const radiusClass =
     theme.buttonStyle === 'pill'
@@ -254,7 +259,7 @@ export function InviteCardRenderer({
             className="absolute top-3.5 left-3.5 z-[4] flex flex-col items-center justify-center rounded-2xl bg-white/95 px-3 py-1.5 shadow-md border border-black/10"
             aria-hidden="true"
           >
-            <span className="text-[10px] font-extrabold tracking-wider uppercase leading-none" style={{ color: primary }}>
+            <span className="text-[10px] font-extrabold tracking-wider uppercase leading-none" style={{ color: palette.accent }}>
               {badgeMonth}
             </span>
             <span className="text-lg font-black leading-tight text-[#151515]">
@@ -322,13 +327,13 @@ export function InviteCardRenderer({
         >
           <div className="space-y-1.5">
             {data.hostName && (
-              <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: theme.colors.text }}>
+              <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: palette.kicker }}>
                 {tr('Hosted by', 'मेज़बान:')} {data.hostName}
               </p>
             )}
             <h2
               className={`${data.compact ? 'text-xl' : 'text-2xl'} font-bold leading-tight break-words`}
-              style={{ fontFamily: font.displayFont }}
+              style={{ fontFamily: font.displayFont, color: palette.title }}
             >
               {data.title || tr('Your Event Title', 'आपके कार्यक्रम का शीर्षक')}
             </h2>
@@ -337,26 +342,26 @@ export function InviteCardRenderer({
           {/* Date & Location */}
           <div className={`grid gap-3 text-sm ${data.compact ? 'grid-cols-1' : 'grid-cols-2'}`}>
             <div className="flex items-start gap-2.5">
-              <Calendar className="w-4 h-4 mt-0.5 shrink-0" style={{ color: primary }} />
+              <Calendar className="w-4 h-4 mt-0.5 shrink-0" style={{ color: palette.accent }} />
               <div className="min-w-0">
                 <p className="font-medium break-words">{formattedDate}</p>
                 {data.timeZone && (
-                  <p className="text-xs" style={{ color: theme.colors.muted }}>{data.timeZone}</p>
+                  <p className="text-xs" style={{ color: palette.quiet }}>{data.timeZone}</p>
                 )}
               </div>
             </div>
 
             <div className="flex items-start gap-2.5">
               {data.isOnline ? (
-                <Video className="w-4 h-4 mt-0.5 shrink-0" style={{ color: primary }} />
+                <Video className="w-4 h-4 mt-0.5 shrink-0" style={{ color: palette.accent }} />
               ) : (
-                <MapPin className="w-4 h-4 mt-0.5 shrink-0" style={{ color: primary }} />
+                <MapPin className="w-4 h-4 mt-0.5 shrink-0" style={{ color: palette.accent }} />
               )}
               <div className="min-w-0">
                 <p className="font-medium break-words">
                   {data.locationName || (data.isOnline ? tr('Online Gathering', 'ऑनलाइन आयोजन') : tr('Venue TBA', 'स्थान जल्द बताया जाएगा'))}
                 </p>
-                <p className="text-xs break-words" style={{ color: theme.colors.muted }}>
+                <p className="text-xs break-words" style={{ color: palette.quiet }}>
                   {data.hideUntilRsvp
                     ? tr('Exact address revealed after RSVP', 'सही पता RSVP के बाद दिखेगा')
                     : data.address || (data.isOnline ? tr('Link shared with guests', 'लिंक मेहमानों के साथ साझा किया जाएगा') : tr('Location details', 'स्थान की जानकारी'))}
@@ -366,14 +371,14 @@ export function InviteCardRenderer({
           </div>
 
           {data.description && (
-            <p className="text-sm leading-relaxed whitespace-pre-line break-words" style={{ color: theme.colors.muted }}>
+            <p className="text-sm leading-relaxed whitespace-pre-line break-words" style={{ color: palette.quiet }}>
               {data.description}
             </p>
           )}
 
           {/* Event Guide Pills */}
           {(data.dressCode || data.foodSituation || data.parkingInfo || data.accommodationInfo || (data.costPerPerson ?? 0) > 0) && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t" style={{ borderColor: theme.colors.border }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t" style={{ borderColor: palette.rule }}>
               {data.dressCode && (
                 <div className="flex items-start gap-2 text-xs p-2 rounded-xl" style={pillStyle}>
                   <Shirt className="w-3.5 h-3.5 mt-0.5 shrink-0" />
