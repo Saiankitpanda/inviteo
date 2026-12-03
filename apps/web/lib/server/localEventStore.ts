@@ -267,6 +267,99 @@ export function localUpdateGuest(eventId: string, guestId: string, patch: Record
   return next;
 }
 
+export function localUpsertRsvp(
+  eventId: string,
+  input: {
+    guestName: string;
+    email?: string | null;
+    phoneNumber?: string | null;
+    status: string;
+    plusOnes?: number;
+    plusOneNames?: string[];
+    notes?: string;
+    dietaryPreferences?: string;
+    invitationToken?: string;
+    userId?: string | null;
+    upiId?: string;
+  },
+) {
+  const store = readStore();
+  const event = store.events[eventId];
+  if (!event) return null;
+  const email = String(input.email || '').trim().toLowerCase();
+  const userId = input.userId || null;
+  const id = userId
+    ? userId
+    : email
+      ? `guest_${email.replace(/[^a-z0-9]/g, '_')}`
+      : `guest_${String(input.guestName || 'guest').toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+  const list = store.guests[eventId] || [];
+  const existing = list.find((guest) => guest.id === id);
+  const now = new Date().toISOString();
+  const plusOnes = input.status === 'going' ? Math.max(0, Number(input.plusOnes || 0)) : 0;
+  const guest = {
+    ...(existing || {}),
+    id,
+    eventId,
+    userId,
+    displayName: input.guestName,
+    email: email || null,
+    phoneNumber: String(input.phoneNumber || '').trim() || null,
+    status: input.status,
+    plusOnes,
+    plusOneNames: input.plusOneNames || [],
+    notes: input.notes || '',
+    dietaryPreferences: input.dietaryPreferences || '',
+    invitationToken: input.invitationToken || event.invitationToken || '',
+    upiId: input.upiId || '',
+    createdAt: existing?.createdAt || now,
+    updatedAt: now,
+    respondedAt: now,
+  };
+  store.guests[eventId] = [guest, ...list.filter((item) => item.id !== id)];
+  const stats = { goingCount: 0, maybeCount: 0, declinedCount: 0, totalHeadcount: 0, ...(event.stats || {}) };
+  stats.goingCount = 0;
+  stats.maybeCount = 0;
+  stats.declinedCount = 0;
+  stats.totalHeadcount = 0;
+  for (const item of store.guests[eventId]) {
+    if (item.status === 'going') {
+      stats.goingCount += 1;
+      stats.totalHeadcount += 1 + Number(item.plusOnes || 0);
+    } else if (item.status === 'maybe') stats.maybeCount += 1;
+    else if (item.status === 'declined') stats.declinedCount += 1;
+  }
+  store.events[eventId] = { ...event, stats, updatedAt: now };
+  writeStore(store);
+  return guest;
+}
+
+export function localEventsForGuest(uid: string, email?: string | null) {
+  const store = readStore();
+  const needle = String(email || '').trim().toLowerCase();
+  const found: any[] = [];
+  for (const [eventId, guests] of Object.entries(store.guests)) {
+    const match = (guests || []).find((guest) => {
+      const sameUser = uid && guest.userId === uid;
+      const sameEmail = needle && String(guest.email || '').toLowerCase() === needle;
+      return (sameUser || sameEmail) && (guest.status === 'going' || guest.status === 'maybe');
+    });
+    const event = store.events[eventId];
+    if (!match || !event) continue;
+    found.push({ ...event, myRole: 'guest', myRsvp: match.status });
+  }
+  return found;
+}
+
+export function localGuestForUser(eventId: string, uid: string, email?: string | null) {
+  const needle = String(email || '').trim().toLowerCase();
+  return (readStore().guests[eventId] || []).find((guest) => {
+    const sameUser = uid && guest.userId === uid;
+    const sameEmail = needle && String(guest.email || '').toLowerCase() === needle;
+    return sameUser || sameEmail;
+  }) || null;
+}
+
 export function localRemoveGuest(eventId: string, guestId: string) {
   const store = readStore();
   const before = store.guests[eventId] || [];

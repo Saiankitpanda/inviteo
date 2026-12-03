@@ -385,7 +385,7 @@ export default function CalendarPage() {
                     title={ev.title}
                     description={ev.description}
                     startAt={ev.startAt}
-                    href={`/app/events/${ev.id}`}
+                    href={(ev as { myRole?: string }).myRole === 'guest' && ev.invitationToken ? `/i/${ev.invitationToken}` : `/app/events/${ev.id}`}
                     accentColor={ev.themeConfig?.accentColor || ev.accentColor || '#6d28d9'}
                     badgeColor={
                       ev.themeConfig?.themeId || ev.templateId

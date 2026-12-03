@@ -30,6 +30,7 @@ export interface InvitePreviewData {
   timeZone?: string;
   locationName?: string;
   address?: string;
+  onlineUrl?: string;
   isOnline?: boolean;
   hideUntilRsvp?: boolean;
   dressCode?: string;
@@ -260,6 +261,26 @@ export function InviteCardRenderer({
                     ? tr('Exact address revealed after RSVP', 'सही पता RSVP के बाद दिखेगा')
                     : data.address || (data.isOnline ? tr('Link shared with guests', 'लिंक मेहमानों के साथ साझा किया जाएगा') : tr('Location details', 'स्थान की जानकारी'))}
                 </p>
+                {!data.hideUntilRsvp && data.address && !data.isOnline && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(data.address)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 inline-flex min-h-[36px] items-center rounded-full bg-[#d7ff00] px-3 text-xs font-bold text-[#151515]"
+                  >
+                    {tr('Get directions', 'रास्ता देखें')}
+                  </a>
+                )}
+                {!data.hideUntilRsvp && data.isOnline && data.onlineUrl && (
+                  <a
+                    href={data.onlineUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 inline-flex min-h-[36px] items-center rounded-full bg-[#d7ff00] px-3 text-xs font-bold text-[#151515]"
+                  >
+                    {tr('Join the gathering', 'इवेंट में शामिल हों')}
+                  </a>
+                )}
               </div>
             </div>
           </div>

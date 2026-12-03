@@ -221,7 +221,10 @@ export default function EventDashboardPage() {
               themeConfig?: { themeId?: string; fontId?: string; effectId?: string; accentColor?: string } | null;
               accentColor?: string;
               emojiDecorations?: string[];
+              myRole?: string;
             };
+            const guestView = record.myRole === 'guest' && Boolean(event.invitationToken);
+            const eventHref = guestView ? `/i/${event.invitationToken}` : `/app/events/${event.id}?edit=1`;
             const look = invitePreviewLook({
               themeId: record.themeConfig?.themeId || record.templateId,
               fontId: record.themeConfig?.fontId,
@@ -240,10 +243,16 @@ export default function EventDashboardPage() {
                   onToggle={() => setOpenMenu((current) => (current === event.id ? null : event.id))}
                   label={event.title}
                 >
-                  <Link href={`/app/events/${event.id}?edit=1`} onClick={() => setOpenMenu(null)}>
-                    {dict.dashboard.manage}
-                  </Link>
-                  {event.invitationToken && (
+                  {guestView ? (
+                    <Link href={eventHref} onClick={() => setOpenMenu(null)}>
+                      {dict.dashboard.viewInvite}
+                    </Link>
+                  ) : (
+                    <Link href={eventHref} onClick={() => setOpenMenu(null)}>
+                      {dict.dashboard.manage}
+                    </Link>
+                  )}
+                  {!guestView && event.invitationToken && (
                     <Link href={`/i/${event.invitationToken}`} onClick={() => setOpenMenu(null)}>
                       {dict.dashboard.viewInvite}
                     </Link>
@@ -255,8 +264,8 @@ export default function EventDashboardPage() {
                   description={event.location?.isOnline ? tr('Online Event', 'ऑनलाइन इवेंट') : event.location?.name}
                   startAt={event.startAt}
                   timeZone={event.timeZone}
-                  href={`/app/events/${event.id}?edit=1`}
-                  actionLabel={dict.dashboard.manage}
+                  href={eventHref}
+                  actionLabel={guestView ? dict.dashboard.viewInvite : dict.dashboard.manage}
                   accentColor={look.accentColor}
                   badgeColor={look.badgeColor}
                   effect={look.effect}

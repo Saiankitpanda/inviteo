@@ -73,11 +73,8 @@ export default function ManageEventPage() {
   const [members, setMembers] = useState<any[]>([]);
 
   const requestedTab = searchParams.get('tab');
-  const initialTab =
-    requestedTab === 'guests' || requestedTab === 'space' || requestedTab === 'reminders'
-      ? requestedTab
-      : 'overview';
-  const [activeTab, setActiveTab] = useState<'overview' | 'guests' | 'space' | 'reminders'>(initialTab);
+  const initialTab = requestedTab === 'guests' || requestedTab === 'space' ? requestedTab : 'overview';
+  const [activeTab, setActiveTab] = useState<'overview' | 'guests' | 'space'>(initialTab);
   const [loading, setLoading] = useState(true);
 
   // Invite-out form state + saved contacts autofill
@@ -155,7 +152,6 @@ export default function ManageEventPage() {
     }
   }, []);
 
-  const [statusFilter, setStatusFilter] = useState<'all' | 'going' | 'maybe'>('all');
   const [guestQuery, setGuestQuery] = useState('');
   const [openGuestId, setOpenGuestId] = useState<string | null>(null);
   const [spacePanel, setSpacePanel] = useState<'comments' | 'announce' | 'polls' | 'music' | 'photos'>('comments');
@@ -566,14 +562,6 @@ export default function ManageEventPage() {
     }
   };
 
-  const handlePromoteContactToCohost = async (guest: GuestRecord) => {
-    await handleAddCohost(undefined, {
-      name: guest.displayName,
-      phone: guest.phoneNumber,
-      email: guest.email,
-    });
-  };
-
   const handleRemoveCohost = async (memberId: string) => {
     try {
       const res = await authFetch(`/api/events/${id}/members?memberId=${encodeURIComponent(memberId)}`, {
@@ -590,7 +578,7 @@ export default function ManageEventPage() {
 
   const handleAddContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!contactName.trim()) return;
+    if (!contactName.trim() || !contactEmail.trim()) return;
     try {
       const res = await authFetch(`/api/events/${id}/guests`, {
         method: 'POST',
@@ -926,7 +914,6 @@ export default function ManageEventPage() {
 
   const attendingGuests = guests.filter((g) => g.status === 'going' || g.status === 'maybe');
   const filteredGuests = attendingGuests.filter((g) => {
-    if (statusFilter !== 'all' && g.status !== statusFilter) return false;
     const query = guestQuery.trim().toLowerCase();
     if (!query) return true;
     return [g.displayName, g.email, g.phoneNumber, (g as any).notes]
@@ -1154,7 +1141,6 @@ export default function ManageEventPage() {
           { key: 'overview', label: tr('Overview', 'ओवरव्यू') },
           { key: 'guests', label: tr(`Guest List (${attendingGuests.length})`, `मेहमानों की सूची (${attendingGuests.length})`) },
           { key: 'space', label: tr('Event Space', 'इवेंट स्पेस') },
-          { key: 'reminders', label: tr('Reminders', 'रिमाइंडर') },
         ].map((t) => (
           <button
             key={t.key}
@@ -1181,63 +1167,7 @@ export default function ManageEventPage() {
         </p>
       )}
 
-      {(event.status === 'published' || searchParams.get('published') === '1') && event.invitationToken && (
-        <Card className="p-4 border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="min-w-0 space-y-0.5">
-            <div className="text-xs font-bold text-primary uppercase tracking-wider">
-              {searchParams.get('published') === '1' ? tr('Invitation Published & Ready to Share!', 'निमंत्रण पब्लिश हो गया और शेयर करने के लिए तैयार है!') : tr('Shareable Invitation Link', 'शेयर करने वाला निमंत्रण लिंक')}
-            </div>
-            <p className="text-xs text-foreground font-mono truncate">
-              {typeof window !== 'undefined' ? `${window.location.origin}/i/${event.invitationToken}` : `/i/${event.invitationToken}`}
-            </p>
-            <p className="text-[11px] text-muted">
-              {tr('Host-only view: guest contact details & controls here are private and hidden from invitees.', 'सिर्फ़ होस्ट के लिए: यहां मेहमानों की संपर्क जानकारी और कंट्रोल निजी हैं और आमंत्रितों को नहीं दिखते।')}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                const url = `${window.location.origin}/i/${event.invitationToken}`;
-                navigator.clipboard?.writeText(url);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              }}
-            >
-              <Copy className="w-3.5 h-3.5" />
-              {copied ? tr('Copied!', 'कॉपी हो गया!') : tr('Copy Link', 'लिंक कॉपी करें')}
-            </Button>
-            <a
-              href={`https://wa.me/?text=${encodeURIComponent(tr(`You're invited to ${event.title}! RSVP here: ${typeof window !== 'undefined' ? `${window.location.origin}/i/${event.invitationToken}` : `/i/${event.invitationToken}`}`, `आपको ${event.title} में बुलाया गया है! यहां RSVP करें: ${typeof window !== 'undefined' ? `${window.location.origin}/i/${event.invitationToken}` : `/i/${event.invitationToken}`}`))}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Button type="button" variant="secondary" size="sm">
-                <Share2 className="w-3.5 h-3.5" />
-                WhatsApp
-              </Button>
-            </a>
-            {typeof navigator !== 'undefined' && 'share' in navigator && (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  const url = `${window.location.origin}/i/${event.invitationToken}`;
-                  navigator.share({ title: event.title, text: tr(`You're invited to ${event.title}!`, `आपको ${event.title} में बुलाया गया है!`), url }).catch(() => {});
-                }}
-              >
-                <Share2 className="w-3.5 h-3.5" />
-                {tr('Share', 'शेयर करें')}
-              </Button>
-            )}
-          </div>
-        </Card>
-      )}
-
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <Card className="text-center p-4">
               <span className="text-xs font-semibold text-muted uppercase">{tr('Attending', 'आ रहे हैं')}</span>
               <p className="text-3xl font-serif font-bold text-success mt-1">{event.stats.goingCount}</p>
@@ -1245,10 +1175,6 @@ export default function ManageEventPage() {
             <Card className="text-center p-4">
               <span className="text-xs font-semibold text-muted uppercase">{tr('Maybe', 'शायद')}</span>
               <p className="text-3xl font-serif font-bold text-maybe mt-1">{event.stats.maybeCount}</p>
-            </Card>
-            <Card className="text-center p-4">
-              <span className="text-xs font-semibold text-muted uppercase">{tr('Declined', 'नहीं आ रहे')}</span>
-              <p className="text-3xl font-serif font-bold text-declined mt-1">{event.stats.declinedCount}</p>
             </Card>
           </div>
 
@@ -1424,8 +1350,7 @@ export default function ManageEventPage() {
       {/* TAB 2: GUEST LIST */}
       {activeTab === 'guests' && (
         <Card className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="text-lg font-serif font-bold text-foreground">{tr('Going and maybe', 'आ रहे हैं और शायद')}</h2>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3">
             <input
               type="search"
               value={guestQuery}
@@ -1434,32 +1359,24 @@ export default function ManageEventPage() {
               aria-label={tr('Search guests', 'मेहमान खोजें')}
               className="w-full sm:w-56 min-h-[44px] px-3 rounded-xl border border-border bg-surface text-xs text-foreground"
             />
-            <div className="flex gap-2">
-              {(['all', 'going', 'maybe'] as const).map((filter) => (
-                <button
-                  key={filter}
-                  onClick={() => setStatusFilter(filter)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-colors ${
-                    statusFilter === filter
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-black/5 dark:bg-white/5 text-muted hover:text-foreground'
-                  }`}
-                >
-                  {filter === 'all'
-                    ? tr('Going & maybe', 'आ रहे हैं और शायद')
-                    : filter === 'going'
-                    ? tr('going', 'आ रहे हैं')
-                    : tr('maybe', 'शायद')}
-                </button>
-              ))}
-            </div>
           </div>
 
           {filteredGuests.length === 0 ? (
             <p className="text-xs text-muted py-8 text-center">{tr('No going or maybe guests yet.', 'अभी कोई आ रहे या शायद वाले मेहमान नहीं हैं।')}</p>
           ) : (
-            <div className="space-y-2">
-              {filteredGuests.map((g, index) => {
+            <div className="space-y-5">
+              {(['going', 'maybe'] as const).map((group) => {
+                const groupGuests = filteredGuests.filter((g) => g.status === group);
+                return (
+                  <section key={group} className="space-y-2">
+                    <h3 className="text-sm font-bold text-foreground">
+                      {group === 'going' ? tr('Going', 'आ रहे हैं') : tr('Maybe', 'शायद')}
+                      <span className="ml-2 text-xs font-semibold text-muted">{groupGuests.length}</span>
+                    </h3>
+                    {groupGuests.length === 0 ? (
+                      <p className="text-xs text-muted">{tr('None yet.', 'अभी कोई नहीं।')}</p>
+                    ) : null}
+              {groupGuests.map((g, index) => {
                 const guestKey = g.id || `guest-${index}`;
                 const open = openGuestId === guestKey;
                 const answers = ((g as any).questionnaireAnswers || {}) as Record<string, string>;
@@ -1473,10 +1390,9 @@ export default function ManageEventPage() {
                           <span>{(g as any).avatarEmoji || '👤'}</span>
                           <span className="truncate">{g.displayName}</span>
                         </p>
-                        <p className="text-[11px] text-muted mt-0.5">
-                          {g.status === 'going' ? tr('Going', 'आ रहे हैं') : tr('Maybe', 'शायद')}
-                          {g.plusOnes > 0 ? ` · +${g.plusOnes}` : ''}
-                        </p>
+                        {g.plusOnes > 0 ? (
+                          <p className="text-[11px] text-muted mt-0.5">+{g.plusOnes}</p>
+                        ) : null}
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         <button
@@ -1563,6 +1479,9 @@ export default function ManageEventPage() {
                   </div>
                 );
               })}
+                  </section>
+                );
+              })}
             </div>
           )}
 
@@ -1623,8 +1542,8 @@ export default function ManageEventPage() {
           <Card>
             <div className="flex items-center justify-between mb-1">
               <h2 className="text-base font-serif font-bold text-foreground flex items-center gap-2">
-                <Share2 className="w-4 h-4 text-primary" />
-                {dict.space.inviteTab}
+                <Share2 className="w-4 h-4 text-[#ff3d9a]" />
+                {tr('Invite', 'निमंत्रण')}
               </h2>
               <Button variant="outline" size="sm" onClick={handleSelectSystemContacts}>
                 <Contact className="w-3.5 h-3.5 text-primary" />
@@ -1643,16 +1562,6 @@ export default function ManageEventPage() {
                 <Copy className="w-3.5 h-3.5" />
                 {copied ? tr('✓ Copied', '✓ कॉपी हो गया') : dict.space.copyLink}
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setActiveTab('reminders')}>
-                <Bell className="w-3.5 h-3.5 text-primary" />
-                {tr('Send Reminders', 'रिमाइंडर भेजें')}
-              </Button>
-              <Link href={`/i/${event.invitationToken}`} target="_blank">
-                <Button variant="outline" size="sm">
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  {tr('Preview & RSVP', 'प्रीव्यू और RSVP')}
-                </Button>
-              </Link>
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(tr(`You're invited to ${event.title}! RSVP here: ${inviteUrl}`, `आपको ${event.title} में बुलाया गया है! यहां RSVP करें: ${inviteUrl}`))}`}
                 target="_blank"
@@ -1688,10 +1597,6 @@ export default function ManageEventPage() {
                 {tr('Share…', 'शेयर करें…')}
               </Button>
             </div>
-            <p className="text-[11px] text-muted mb-4 break-all bg-black/5 dark:bg-white/5 p-2 rounded-xl">
-              {inviteUrl}
-            </p>
-
             {savedContacts.length > 0 && (
               <div className="mb-3 space-y-1.5">
                 <span className="text-[11px] font-semibold text-muted uppercase tracking-wider block">
@@ -1716,7 +1621,7 @@ export default function ManageEventPage() {
               </div>
             )}
 
-            <form onSubmit={handleAddContact} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <form onSubmit={handleAddContact} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
               <div>
                 <Input
                   placeholder={dict.space.contactNamePh}
@@ -1747,10 +1652,12 @@ export default function ManageEventPage() {
                 onChange={(e) => setContactPhone(e.target.value)}
               />
               <Input
-                placeholder={dict.space.contactEmailPh}
+                type="email"
+                placeholder={tr('Email', 'ईमेल')}
                 autoComplete="email"
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
+                required
               />
               <div className="sm:col-span-3">
                 <Button variant="primary" size="sm" type="submit">
@@ -1761,94 +1668,6 @@ export default function ManageEventPage() {
             </form>
           </Card>
 
-          <div className="space-y-2">
-            <h3 className="text-xs font-semibold text-muted uppercase tracking-wider">
-              {tr(`Track Responses for Sent Invitations (${guests.length})`, `भेजे गए निमंत्रणों के जवाब ट्रैक करें (${guests.length})`)}
-            </h3>
-            {guests.map((g, index) => {
-              const phone = String((g as any).phoneNumber || '').replace(/[^0-9+]/g, '');
-              const waText = encodeURIComponent(
-                tr(
-                  `Hi ${g.displayName}! You're warmly invited to "${event.title}". Please view the invite & RSVP here: ${inviteUrl}`,
-                  `नमस्ते ${g.displayName}! आपको "${event.title}" में दिल से बुलाया जाता है। निमंत्रण देखने और RSVP करने के लिए यहां क्लिक करें: ${inviteUrl}`
-                )
-              );
-              const emailBody = encodeURIComponent(
-                tr(
-                  `Hi ${g.displayName}!\n\nYou are invited to ${event.title}.\n\nPlease view the details and confirm your RSVP here: ${inviteUrl}\n\nWarm regards!`,
-                  `नमस्ते ${g.displayName}!\n\nआपको ${event.title} में बुलाया गया है।\n\nविवरण देखने और अपना RSVP पक्का करने के लिए यहां जाएं: ${inviteUrl}\n\nसादर, शुभकामनाएं!`
-                )
-              );
-              return (
-                <Card key={g.id || `guest-${index}`} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
-                      <span>{(g as any).avatarEmoji || '💌'}</span>
-                      <span>{g.displayName}</span>
-                      <Badge
-                        variant={
-                          g.status === 'going'
-                            ? 'going'
-                            : g.status === 'maybe'
-                            ? 'maybe'
-                            : g.status === 'declined'
-                            ? 'declined'
-                            : 'muted'
-                        }
-                      >
-                        {g.status === 'going'
-                          ? tr('✓ Accepted', '✓ स्वीकार')
-                          : g.status === 'declined'
-                          ? tr('✕ Rejected', '✕ अस्वीकार')
-                          : g.status === 'maybe'
-                          ? tr('? Maybe', '? शायद')
-                          : tr('Pending Response', 'जवाब का इंतज़ार')}
-                      </Badge>
-                    </p>
-                    <p className="text-xs text-muted mt-1">
-                      {(g as any).phoneNumber || (g as any).email || tr('Direct Link / In-app', 'डायरेक्ट लिंक / ऐप में')}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {g.status === 'going' && (
-                    <button
-                      type="button"
-                      onClick={() => handlePromoteContactToCohost(g)}
-                      className="min-h-[44px] px-3 py-1.5 rounded-xl border border-primary/30 text-primary text-xs font-semibold hover:bg-primary/10 transition-colors flex items-center gap-1"
-                      title={dict.space.cohostPromoteBtn}
-                    >
-                      <Users className="w-3 h-3" />
-                      <span>{dict.space.cohostPromoteBtn}</span>
-                    </button>
-                    )}
-                    {phone && (
-                      <a
-                        href={`https://wa.me/${phone}?text=${waText}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3 py-1.5 rounded-xl bg-success/15 text-success text-xs font-semibold hover:bg-success/25 transition-colors"
-                      >
-                        {dict.space.sendWhatsApp}
-                      </a>
-                    )}
-                    {(g as any).email && (
-                      <a
-                        href={`mailto:${(g as any).email}?subject=${encodeURIComponent(
-                          tr(`Invitation: ${event.title}`, `निमंत्रण: ${event.title}`)
-                        )}&body=${emailBody}`}
-                        className="px-3 py-1.5 rounded-xl bg-black/5 dark:bg-white/5 text-xs font-semibold hover:bg-black/10 transition-colors"
-                      >
-                        {dict.space.sendEmail}
-                      </a>
-                    )}
-                  </div>
-                </Card>
-              );
-            })}
-            {guests.length === 0 && (
-              <p className="text-xs text-muted py-4 text-center">{dict.space.noInvitesSent}</p>
-            )}
-          </div>
         </div>
       )}
 
@@ -2282,8 +2101,7 @@ export default function ManageEventPage() {
         </>
       )}
 
-      {/* TAB 4: REMINDERS & NOTIFICATIONS */}
-      {activeTab === 'reminders' && (
+      {activeTab === 'overview' && (
         <div className="max-w-2xl mx-auto space-y-6">
           <Card>
             <h2 className="text-base font-serif font-bold text-foreground mb-1 flex items-center gap-2">

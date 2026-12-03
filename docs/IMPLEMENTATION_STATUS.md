@@ -4,6 +4,13 @@
 
 ---
 
+## Guest list, invite page, and RSVP on My Events — 2026-12-03
+- Host guest list is two groups, Going and Maybe. Declined guests stay off that list. The Reminders tab is gone; the reminder form lives on Overview. The share block is titled Invite. Email is required, phone stays optional, and the grey invite URL, Preview & RSVP, and Track Responses list are gone.
+- The public invite keeps the full card and drops the duplicate Event details, Location, Your host, About this event, and Guests columns. Get directions sits on the card under the address. The response form drops avatar and mood, adds a comment, and the separate comments block and event-room chat are gone. The page chrome uses paper, ink, lime, and electric pink.
+- When the host hides the address until RSVP, the public invite and maps link stay hidden until the guest answers Going or Maybe. That answer also puts the event on their My Events upcoming list and on the calendar.
+
+---
+
 ## Google unverified warning — 2026-12-03
 - Sign-in asks Google only for name and email, and does not reuse an older Drive or Calendar grant.
 - Creating an event no longer opens Google for Meet or Drive. Hosts paste those links. That is the screen that said “Google hasn’t verified this app”.

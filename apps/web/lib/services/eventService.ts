@@ -9,6 +9,7 @@ import {
   localGetInvitation,
   localListGuests,
   localUpdateEvent,
+  localUpsertRsvp,
 } from '@/lib/server/localEventStore';
 
 /** Cold starts on Vercel need more than a couple seconds. */
@@ -283,6 +284,7 @@ export class EventService {
   ): Promise<any> {
     const eventRef = adminDb.collection('events').doc(eventId);
 
+    try {
     return await adminDb.runTransaction(async (t) => {
       const eventSnap = await t.get(eventRef);
       if (!eventSnap.exists) {
@@ -375,6 +377,25 @@ export class EventService {
 
       return guestRecord;
     });
+    } catch (err) {
+      if (isLocalStoreEnabled()) {
+        const local = localUpsertRsvp(eventId, {
+          guestName: rsvpData.guestName,
+          email: rsvpData.email,
+          phoneNumber: rsvpData.phoneNumber,
+          status: rsvpData.status,
+          plusOnes: rsvpData.plusOnes,
+          plusOneNames: rsvpData.plusOneNames,
+          notes: rsvpData.notes,
+          dietaryPreferences: rsvpData.dietaryPreferences,
+          invitationToken: rsvpData.invitationToken,
+          userId: rsvpData.userId,
+          upiId: rsvpData.upiId,
+        });
+        if (local) return local;
+      }
+      throw err;
+    }
   }
 
   /**
