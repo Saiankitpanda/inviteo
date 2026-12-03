@@ -6,6 +6,7 @@ import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { PageIntro } from '@/components/PageIntro';
 import { Shield, Palette, Globe, Trash2 } from 'lucide-react';
 import { EMOJI_SET } from '@/lib/emoji';
 
@@ -55,8 +56,7 @@ export default function SettingsPage() {
   return (
     <div className="max-w-3xl mx-auto py-8 space-y-8">
       <div>
-        <h1 className="text-3xl font-serif font-bold text-foreground">{dict.settings.title}</h1>
-        <p className="text-sm text-muted mt-1">{dict.settings.subtitle}</p>
+        <PageIntro kicker={tr('Account', 'खाता')} title={dict.settings.title} sub={dict.settings.subtitle} />
       </div>
 
       {/* Profile Details */}

@@ -13,7 +13,7 @@
   padding: 8px 0;
   --rsvp-amber: #f59e0b;
   --rsvp-amber-glow: rgba(245, 158, 11, 0.72);
-  --rsvp-theme-accent: var(--invite-primary, var(--primary, #6d28d9));
+  --rsvp-theme-accent: var(--invite-accent, #d7ff00);
 }
 
 .stage {
@@ -69,11 +69,11 @@
   box-shadow: 0 0 14px rgba(245, 158, 11, 0.35);
 }
 
-.labelBtnConfirmReady {
-  border-color: var(--rsvp-theme-accent);
-  background: var(--rsvp-theme-accent);
-  color: #ffffff;
-  box-shadow: 0 4px 16px rgba(109, 40, 217, 0.35);
+.labelBtn.labelBtnConfirmReady {
+  border-color: #d7ff00;
+  background: #d7ff00;
+  color: #151515;
+  box-shadow: 0 4px 16px rgba(21, 21, 21, 0.12);
 }
 
 .posUp { grid-area: up; }

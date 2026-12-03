@@ -252,6 +252,7 @@ export default function SampleInvitationPage() {
                 accentColor={presetTheme.colors.primary}
                 badgeColor={presetTheme.colors.badgeBg}
                 textColor={presetTheme.colors.onPrimary}
+                effect={p.effectId}
                 hostName={p.hostName}
                 href={`#sample-rsvp`}
                 onSelect={() => selectPreset(p)}

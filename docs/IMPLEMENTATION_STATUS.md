@@ -4,6 +4,13 @@
 
 ---
 
+## Guest list, invite page, and RSVP on My Events — 2026-12-03
+- Host guest list is two groups, Going and Maybe. Declined guests stay off that list. The Reminders tab is gone; the reminder form lives on Overview. The share block is titled Invite. Email is required, phone stays optional, and the grey invite URL, Preview & RSVP, and Track Responses list are gone.
+- The public invite keeps the full card and drops the duplicate Event details, Location, Your host, About this event, and Guests columns. Get directions sits on the card under the address. The response form drops avatar and mood, adds a comment, and the separate comments block and event-room chat are gone. The page chrome uses paper, ink, lime, and electric pink.
+- When the host hides the address until RSVP, the public invite and maps link stay hidden until the guest answers Going or Maybe. That answer also puts the event on their My Events upcoming list and on the calendar.
+
+---
+
 ## Google unverified warning — 2026-12-03
 - Sign-in asks Google only for name and email, and does not reuse an older Drive or Calendar grant.
 - Creating an event no longer opens Google for Meet or Drive. Hosts paste those links. That is the screen that said “Google hasn’t verified this app”.
@@ -303,3 +310,13 @@
 - `previewCardColors` keeps the small 3D preview a light card with ink that clears 4.5:1, so the same card can be read on a day page and a dark page.
 - A near-black theme accent was turning the preview gray with cream text (the Sangeet card). That preview now uses the theme badge colour, peach for Ivory & Ink, with dark text.
 - Home, sample, create, host manage, the guest invite, My Events and Calendar pass the theme badge through.
+
+## Theme cards use the 3D preview shape — 2026-12-03
+- Theme cards draw the same cover effect as the create-invite preview: sparkle rings, glow, gingham, stripes, confetti, hearts, and balloons. The footer keeps the Light/Dark control and no longer has a separate Day / After Hours button.
+- Preview on a theme card opens that theme in Create with its colour, font, and background effect. Invite text is black. The themes-page card, the create-page 3D preview, and the full invite use that same pastel, effect, and display font. The date badge stays above the cover effect.
+- Each theme has its own colour and one of the cover effects (stars, glow, gingham, stripes, confetti, hearts, balloons). Choosing that theme, or pressing Preview, shows the same effect and colour in Create.
+- My Events shows every draft, upcoming, past, and archived invite as the same 3D preview used on Create, with that invite's colour, effect, font, date, and guest count. The draft notice is a charcoal row with that preview. Navigation stays the bottom dock on every page.
+- Create offers the same 13 themes as Theme Studio. Create, Calendar, Profile, and My Events use the Theme Studio heading.
+- A published event's Overview holds the RSVP counts and the invite link. The guest list shows Going and Maybe, with each guest's preferences behind a button. Comments, announcements, polls, music, photos, and reminders each open as their own panel.
+- The top bar is that same pastel with a white pattern from the invite background effects (stripes, gingham, confetti, hearts, balloons, orbs, aurora, grain, starfield, shimmer). `none` uses the stripe pattern.
+- Home, sample, create, host manage, the guest invite, My Events and Calendar pass the theme effect through. Cover photos no longer replace the solid preview colour.

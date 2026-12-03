@@ -9,47 +9,30 @@ import { normalizeExternalUrl, getSpotifyEmbedUrl, buildGoogleCalendarUrl } from
 import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import { getSpotifyRecommendations, isValidSpotifyUrl } from '@/lib/spotifyPlaylists';
 import { authFetch } from '@/lib/authFetch';
-import { getThemeById, getFontById } from '@/lib/themes';
+import { getThemeById } from '@/lib/themes';
 import { getFlipDelta, flipInvertTransform } from '@/lib/flip';
 import { Input } from '@/components/ui/Input';
 import {
   Calendar,
-  MapPin,
   CheckCircle,
-  Clock,
   Share2,
   Download,
-  Users,
-  Heart,
   Music,
-  Link2,
-  Mail,
   Bell,
-  Phone,
-  Globe,
   Upload,
   Video,
-  MessageSquare,
-  Send,
-  CreditCard,
   XCircle,
   Lock,
   ChevronDown,
   ChevronUp,
-  Shirt,
-  Utensils,
-  Car,
-  BedDouble,
   ImagePlus,
 } from 'lucide-react';
 import QRCode from 'qrcode';
-import { EMOJI_SET } from '@/lib/emoji';
 import { clientTimeZone } from '@/lib/dates';
 import { launchConfetti } from '@/lib/confetti';
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { suggestColorFromText } from '@/lib/autoColor';
-import { EventRoomPanel } from '@/components/EventRoomPanel';
 import { DirectionalRsvp, RsvpChoice } from '@/components/rsvp/DirectionalRsvp';
 import { InvitationSkeleton } from '@/components/invite/InvitationSkeleton';
 import { InviteRsvpBar } from '@/components/invite/InviteRsvpBar';
@@ -67,22 +50,6 @@ function themeFromColor(color?: string): 'amethyst' | 'emerald' | 'sapphire' | '
     default:
       return 'amethyst';
   }
-}
-
-function inviteCategoryLabel(
-  invitation: {
-    category?: string;
-    themeConfig?: { themeId?: string } | null;
-  },
-  fallback = 'Gathering'
-): string {
-  const themeId = invitation.themeConfig?.themeId;
-  if (themeId && themeId !== 'plain' && themeId !== 'gathering') {
-    const theme = getThemeById(themeId);
-    if (theme.id === themeId) return theme.name;
-  }
-  if (invitation.category && invitation.category !== 'birthday') return invitation.category;
-  return fallback;
 }
 
 /**
@@ -139,13 +106,11 @@ export default function PublicInvitationPage() {
   const [locked, setLocked] = useState(false);
   const [unlockPassword, setUnlockPassword] = useState('');
   const [unlockError, setUnlockError] = useState<string | null>(null);
-  const [emojiReaction, setEmojiReaction] = useState('🎉');
   const [questionnaireAnswers, setQuestionnaireAnswers] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [links, setLinks] = useState<any[]>([]);
   const [photos, setPhotos] = useState<any[]>([]);
-  const [comments, setComments] = useState<any[]>([]);
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [polls, setPolls] = useState<any[]>([]);
   const [myVotes, setMyVotes] = useState<Record<string, string[]>>({});
@@ -165,7 +130,6 @@ export default function PublicInvitationPage() {
   const [submitting, setSubmitting] = useState(false);
   const [confirmedGuest, setConfirmedGuest] = useState<any>(null);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
-  const [avatarEmoji, setAvatarEmoji] = useState<string>('👋');
   const [uploadName, setUploadName] = useState('');
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadingAlbum, setUploadingAlbum] = useState(false);
@@ -179,8 +143,6 @@ export default function PublicInvitationPage() {
 
   // Comment submission
   const [commentText, setCommentText] = useState('');
-  const [commentAuthor, setCommentAuthor] = useState('');
-  const [postingComment, setPostingComment] = useState(false);
 
   // Playlist suggestion
   const [playlistSuggestUrl, setPlaylistSuggestUrl] = useState('');
@@ -200,18 +162,6 @@ export default function PublicInvitationPage() {
     setToast({ message, kind });
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 2600);
-  };
-
-  const loadComments = async () => {
-    try {
-      const res = await fetch(`/api/invitations/${token}/comments`);
-      const data = await res.json();
-      if (data.success) {
-        setComments(data.comments);
-      }
-    } catch {
-      // best-effort
-    }
   };
 
   const loadUpdates = async () => {
@@ -264,14 +214,17 @@ export default function PublicInvitationPage() {
       }
       setInvitation(data.invitation);
       setCanManage(Boolean(data.canManage));
+      if (data.invitation?.viewerRsvp) {
+        setConfirmedGuest(data.invitation.viewerRsvp);
+        if (data.invitation.location?.address) setRevealedAddress(data.invitation.location.address);
+        if (data.invitation.location?.onlineUrl) setRevealedMeet(data.invitation.location.onlineUrl);
+      }
       if (data.locked) {
         setLocked(true);
         return;
       }
       setLocked(false);
 
-      // Fetch comments, host announcements and polls
-      loadComments();
       loadUpdates();
 
       // Best-effort: fetch event space extras (playlist + public photos)
@@ -327,7 +280,6 @@ export default function PublicInvitationPage() {
       '';
     if (display) {
       setGuestName((prev) => prev || display);
-      setCommentAuthor((prev) => prev || display);
       setUploadName((prev) => prev || display);
     }
     const mail = profile?.email || user?.email || '';
@@ -430,8 +382,6 @@ export default function PublicInvitationPage() {
               : [],
           notes,
           dietaryPreferences: dietary,
-          avatarEmoji,
-          emojiReaction,
           questionnaireAnswers,
           upiId: upiId.trim() || undefined,
           userId: user?.uid,
@@ -477,7 +427,22 @@ export default function PublicInvitationPage() {
       }
 
       // Pre-fill comment author with guest name
-      if (!commentAuthor) setCommentAuthor(guestName);
+      if (commentText.trim()) {
+        try {
+          await fetch(`/api/invitations/${token}/comments`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              authorName: guestName.trim() || 'Guest',
+              message: commentText.trim(),
+              avatarEmoji: '💬',
+            }),
+          });
+          setCommentText('');
+        } catch {
+          // The RSVP itself is already saved.
+        }
+      }
 
       // Trigger 3D full-screen celebration confetti matching theme
       launchConfetti(themeFromColor(invitation.accentColor));
@@ -513,34 +478,6 @@ export default function PublicInvitationPage() {
       setRevealedAddress(null);
     } catch (err: any) {
       alert(err.message);
-    }
-  };
-
-  const handlePostComment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!commentText.trim()) return;
-    setPostingComment(true);
-    try {
-      const res = await fetch(`/api/invitations/${token}/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          authorName: commentAuthor.trim() || guestName.trim() || 'Guest',
-          message: commentText.trim(),
-          avatarEmoji: avatarEmoji || '💬',
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setComments([data.comment, ...comments]);
-        setCommentText('');
-      } else {
-        alert(data.error || tr('Failed to post comment', 'कमेंट पोस्ट नहीं हो सका'));
-      }
-    } catch (err: any) {
-      alert(err.message);
-    } finally {
-      setPostingComment(false);
     }
   };
 
@@ -657,38 +594,30 @@ export default function PublicInvitationPage() {
       invitation.accentColor ||
       (isGenericInviteTheme ? suggestColorFromText(invitation.title, invitation.description) : earlyTheme.colors.primary)
     : earlyTheme.colors.primary;
-  const isDark = Boolean(earlyTheme.isDark);
-  const softBorder = isDark ? 'rgba(245,242,234,0.16)' : 'rgba(21,21,21,0.14)';
-  const successColor = isDark ? '#6ee7b7' : '#047857';
-  const maybeColor = isDark ? '#fcd34d' : '#92400e';
-  const declinedColor = isDark ? '#fda4af' : '#b91c1c';
-
   const pageStyle = {
-    // Invitation-theme-driven surroundings (source of truth: theme config)
-    '--invite-bg': earlyTheme.colors.canvas,
-    '--invite-surface': earlyTheme.colors.surface,
-    '--invite-text': earlyTheme.colors.text,
-    '--invite-muted': earlyTheme.colors.muted,
-    '--invite-accent': accent,
-    '--invite-on-accent': earlyTheme.colors.onPrimary,
-    '--invite-border-soft': softBorder,
-    '--invite-success': successColor,
-    '--invite-maybe': maybeColor,
-    '--invite-declined': declinedColor,
-    // Adapt shared UI primitives (Input, DirectionalRsvp, Tailwind tokens)
-    '--canvas': earlyTheme.colors.canvas,
-    '--solid': earlyTheme.colors.surface,
-    '--text': earlyTheme.colors.text,
-    '--muted': earlyTheme.colors.muted,
-    '--border': softBorder,
-    '--primary': accent,
-    '--on-primary': earlyTheme.colors.onPrimary,
-    '--ink': earlyTheme.colors.text,
-    '--paper': earlyTheme.colors.canvas,
-    '--success': successColor,
-    '--maybe': maybeColor,
-    '--declined': declinedColor,
-    colorScheme: isDark ? 'dark' : 'light',
+    '--invite-bg': '#f5f2ea',
+    '--invite-surface': '#ffffff',
+    '--invite-text': '#151515',
+    '--invite-muted': '#5e5e5e',
+    '--invite-accent': '#d7ff00',
+    '--invite-on-accent': '#151515',
+    '--invite-border-soft': 'rgba(21,21,21,0.12)',
+    '--invite-success': '#151515',
+    '--invite-maybe': '#ff3d9a',
+    '--invite-declined': '#ff3d9a',
+    '--canvas': '#f5f2ea',
+    '--solid': '#ffffff',
+    '--text': '#151515',
+    '--muted': '#5e5e5e',
+    '--border': 'rgba(21,21,21,0.12)',
+    '--primary': '#d7ff00',
+    '--on-primary': '#151515',
+    '--ink': '#151515',
+    '--paper': '#f5f2ea',
+    '--success': '#151515',
+    '--maybe': '#ff3d9a',
+    '--declined': '#ff3d9a',
+    colorScheme: 'light',
   } as React.CSSProperties;
 
   /** Minimal shell for gate/state pages (sign-in, locked, error). */
@@ -753,6 +682,7 @@ export default function PublicInvitationPage() {
             actionLabel={dict.invite.open}
             accentColor={accent}
             badgeColor={earlyTheme.colors.badgeBg}
+            effect={earlyTheme.defaultEffect}
             hostName={invitation.hostName}
             metaText={gateMeta}
             coverImage={invitation.coverPath || undefined}
@@ -828,35 +758,21 @@ export default function PublicInvitationPage() {
   const playlists = links.filter((l: any) => l.category === 'playlist');
   const activities = links.filter((l: any) => l.category !== 'playlist');
   const isOnline = Boolean(invitation.location?.isOnline);
-  const displayFont = getFontById(
-    invitation.themeConfig?.fontId || earlyTheme.defaultFont
-  ).displayFont;
-  const goingCount = Number(invitation.stats?.goingCount || 0);
-  const maybeCount = Number(invitation.stats?.maybeCount || 0);
+  const addressLocked =
+    Boolean(invitation.location?.hideUntilRsvp) &&
+    (!confirmedGuest || confirmedGuest.status === 'declined');
 
   const googleCalendarUrl = buildGoogleCalendarUrl({
     title: invitation.title || 'inviteo Event',
     startAt: invitation.startAt,
     endAt: invitation.endAt,
-    details: [invitation.description, invitation.location?.onlineUrl].filter(Boolean).join('\n'),
-    location: invitation.location?.isOnline
-      ? invitation.location?.onlineUrl || invitation.location?.name || ''
-      : [invitation.location?.name, invitation.location?.address].filter(Boolean).join(', '),
+    details: [invitation.description, addressLocked ? '' : invitation.location?.onlineUrl].filter(Boolean).join('\n'),
+    location: addressLocked
+      ? invitation.location?.name || ''
+      : invitation.location?.isOnline
+        ? invitation.location?.onlineUrl || invitation.location?.name || ''
+        : [invitation.location?.name, invitation.location?.address].filter(Boolean).join(', '),
   });
-
-  const addressLocked =
-    Boolean(invitation.location?.hideUntilRsvp) &&
-    (!confirmedGuest || confirmedGuest.status === 'declined');
-
-  const displayAddress = isOnline
-    ? revealedAddress || invitation.location?.onlineUrl || ''
-    : revealedAddress || invitation.location?.address || '';
-
-  const directionsUrl =
-    invitation.mapsUrl ||
-    (displayAddress
-      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(displayAddress)}`
-      : null);
 
   const cardData = {
     title: invitation.title,
@@ -871,9 +787,10 @@ export default function PublicInvitationPage() {
     startAt: invitation.startAt,
     timeZone: eventTimeZone(invitation.timeZone),
     locationName: invitation.location?.name,
-    address: invitation.location?.address,
+    address: addressLocked ? '' : revealedAddress || invitation.location?.address || '',
+    onlineUrl: addressLocked ? '' : revealedMeet || invitation.location?.onlineUrl || '',
     isOnline,
-    hideUntilRsvp: Boolean(invitation.location?.hideUntilRsvp),
+    hideUntilRsvp: addressLocked,
     dressCode: invitation.dressCode,
     foodSituation: invitation.foodInfo,
     parkingInfo: invitation.parkingInfo,
@@ -960,6 +877,7 @@ export default function PublicInvitationPage() {
                       actionLabel={dict.invite.open}
                       accentColor={accent}
                       badgeColor={earlyTheme.colors.badgeBg}
+                      effect={earlyTheme.defaultEffect}
                       hostName={invitation.hostName}
                       metaText={invitation.location?.name || ''}
                       coverImage={invitation.coverPath || undefined}
@@ -1098,244 +1016,6 @@ export default function PublicInvitationPage() {
                     </div>
                   </section>
                 )}
-
-                {/* Section A — Event information */}
-                <section className={styles.section} aria-labelledby="invite-event-details-title">
-                  <p className={styles.sectionTitle}>{dict.invite.eventDetails}</p>
-                  <h1
-                    id="invite-event-details-title"
-                    className={styles.eventTitle}
-                    style={{ fontFamily: displayFont }}
-                  >
-                    {invitation.title}
-                  </h1>
-                  <ul className={styles.infoList}>
-                    <li className={styles.infoRow}>
-                      <span className={styles.infoIcon} aria-hidden="true">
-                        <Calendar />
-                      </span>
-                      <div>
-                        <span className={styles.infoLabel}>{dict.invite.startsAt}</span>
-                        <span className={styles.infoValue}>
-                          {formatEventDate(invitation.startAt, eventTimeZone(invitation.timeZone), displayLocale)}
-                        </span>{' · '}
-                        <span className={styles.infoSub}>
-                          {formatEventTime(invitation.startAt, eventTimeZone(invitation.timeZone), displayLocale)}
-                          {eventTimeZone(invitation.timeZone) ? ` · ${eventTimeZone(invitation.timeZone)}` : ''}
-                        </span>
-                      </div>
-                    </li>
-                    {invitation.endAt && (
-                      <li className={styles.infoRow}>
-                        <span className={styles.infoIcon} aria-hidden="true">
-                          <Clock />
-                        </span>
-                        <div>
-                          <span className={styles.infoLabel}>{dict.invite.endsAt}</span>
-                          <span className={styles.infoValue}>
-                            {formatEventTime(invitation.endAt, eventTimeZone(invitation.timeZone), displayLocale)}
-                          </span>
-                        </div>
-                      </li>
-                    )}
-                    <li className={styles.infoRow}>
-                      <span className={styles.infoIcon} aria-hidden="true">
-                        {isOnline ? <Video /> : <MapPin />}
-                      </span>
-                      <div>
-                        <span className={styles.infoLabel}>{isOnline ? tr('Online', 'ऑनलाइन') : dict.invite.locationTitle}</span>
-                        <span className={styles.infoValue}>
-                          {invitation.location?.name || (isOnline ? tr('Online Gathering', 'ऑनलाइन आयोजन') : tr('Venue TBA', 'स्थान जल्द बताया जाएगा'))}
-                        </span>
-                      </div>
-                    </li>
-                  </ul>
-                </section>
-
-                {/* Section B — Location */}
-                {!isOnline && (
-                  <section className={styles.section} aria-labelledby="invite-location-title">
-                    <p id="invite-location-title" className={styles.sectionTitle}>
-                      {dict.invite.locationTitle}
-                    </p>
-                    <ul className={styles.infoList}>
-                      <li className={styles.infoRow}>
-                        <span className={styles.infoIcon} aria-hidden="true">
-                          <MapPin />
-                        </span>
-                        <div>
-                          <span className={styles.infoLabel}>{invitation.location?.name || tr('Venue', 'स्थान')}</span>
-                          {addressLocked ? (
-                            <span className={styles.infoValue}>
-                              {tr(
-                                '🔒 Exact venue address and directions are revealed right after you confirm your RSVP.',
-                                '🔒 सही पता और रास्ता आपके RSVP की पुष्टि करते ही दिख जाएगा।'
-                              )}
-                            </span>
-                          ) : displayAddress ? (
-                            <span className={styles.infoValue}>{displayAddress}</span>
-                          ) : null}
-                        </div>
-                      </li>
-                    </ul>
-                    <div className={styles.actionList} style={{ marginTop: 14 }}>
-                      {directionsUrl && (
-                        <a href={directionsUrl} target="_blank" rel="noreferrer" className={styles.actionLink}>
-                          <MapPin />
-                          {dict.invite.directionsLabel}
-                        </a>
-                      )}
-                      {invitation.venuePhone && (
-                        <a href={`tel:${invitation.venuePhone}`} className={styles.actionLink}>
-                          <Phone />
-                          {dict.invite.callVenueLabel}
-                        </a>
-                      )}
-                      {invitation.venueWebsite && (
-                        <a
-                          href={normalizeExternalUrl(invitation.venueWebsite)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className={styles.actionLink}
-                        >
-                          <Globe />
-                          {dict.invite.venueSiteLabel}
-                        </a>
-                      )}
-                    </div>
-                  </section>
-                )}
-
-                {/* Section C — Host */}
-                <section className={styles.section} aria-labelledby="invite-host-title">
-                  <p id="invite-host-title" className={styles.sectionTitle}>
-                    {dict.invite.hostTitle}
-                  </p>
-                  <div className={styles.hostCard}>
-                    <div className={styles.hostCardAvatar} aria-hidden="true">
-                      {invitation.hostAvatarEmoji || '🎉'}
-                    </div>
-                    <div>
-                      <p className={styles.hostCardName}>{invitation.hostName || tr('Your host', 'आपके मेज़बान')}</p>
-                      {invitation.hostBio && (
-                        <p className={styles.hostCardBio}>{invitation.hostBio}</p>
-                      )}
-                      <p className={styles.hostCardMeta}>
-                        {dict.invite.eventsHosted}: {invitation.eventsHosted || 1} · {dict.invite.memberSince}
-                      </p>
-                    </div>
-                    {invitation.hostEmail && (
-                      <a
-                        href={`mailto:${invitation.hostEmail}?subject=${encodeURIComponent(`${tr('Help with:', 'मदद चाहिए:')} ${invitation.title}`)}`}
-                        className={styles.actionLink}
-                        style={{ marginLeft: 'auto', flexShrink: 0 }}
-                      >
-                        <Mail />
-                        {dict.invite.supportLink}
-                      </a>
-                    )}
-                  </div>
-                </section>
-
-                {/* Section D — About the event */}
-                <section className={styles.section} aria-labelledby="invite-about-title">
-                  <p id="invite-about-title" className={styles.sectionTitle}>
-                    {dict.invite.aboutTitle}
-                  </p>
-                  {invitation.description && (
-                    <p className={styles.description}>{invitation.description}</p>
-                  )}
-                  {(invitation.dressCode ||
-                    invitation.foodInfo ||
-                    invitation.parkingInfo ||
-                    invitation.accommodationInfo ||
-                    Number(invitation.costPerPerson || 0) > 0) && (
-                    <ul className={styles.guideList}>
-                      {invitation.dressCode && (
-                        <li className={styles.guideRow}>
-                          <Shirt aria-hidden="true" />
-                          <span>
-                            <strong>{tr('Dress code:', 'ड्रेस कोड:')}</strong> {invitation.dressCode}
-                          </span>
-                        </li>
-                      )}
-                      {invitation.foodInfo && (
-                        <li className={styles.guideRow}>
-                          <Utensils aria-hidden="true" />
-                          <span>
-                            <strong>{tr('Food & drinks:', 'खान-पान:')}</strong> {invitation.foodInfo}
-                          </span>
-                        </li>
-                      )}
-                      {invitation.parkingInfo && (
-                        <li className={styles.guideRow}>
-                          <Car aria-hidden="true" />
-                          <span>
-                            <strong>{tr('Parking:', 'पार्किंग:')}</strong> {invitation.parkingInfo}
-                          </span>
-                        </li>
-                      )}
-                      {invitation.accommodationInfo && (
-                        <li className={styles.guideRow}>
-                          <BedDouble aria-hidden="true" />
-                          <span>
-                            <strong>{tr('Accommodation:', 'ठहरने की व्यवस्था:')}</strong> {invitation.accommodationInfo}
-                          </span>
-                        </li>
-                      )}
-                      {Number(invitation.costPerPerson || 0) > 0 && (
-                        <li className={styles.guideRow}>
-                          <CreditCard aria-hidden="true" />
-                          <span>
-                            <strong>{dict.invite.costLabel}:</strong> ₹{invitation.costPerPerson} / {tr('person', 'व्यक्ति')}
-                            {invitation.paymentHandle ? ` (${invitation.paymentHandle})` : ''}
-                          </span>
-                        </li>
-                      )}
-                    </ul>
-                  )}
-                  {invitation.performers && invitation.performers.length > 0 && (
-                    <ul className={styles.guideList}>
-                      {invitation.performers.map((p: any, idx: number) => (
-                        <li key={idx} className={styles.guideRow}>
-                          <span aria-hidden="true">{p.emoji || '🎭'}</span>
-                          <span>
-                            <strong>{p.name}</strong> · {p.role}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-
-                {/* Section E — Guests (real counts only) */}
-                <section className={styles.section} aria-labelledby="invite-guests-title">
-                  <p id="invite-guests-title" className={styles.sectionTitle}>
-                    {dict.invite.guestsTitle}
-                  </p>
-                  <div className={styles.guestLine}>
-                    <div className={styles.guestStack} aria-hidden="true">
-                      <span className={styles.guestCircle}>{invitation.hostAvatarEmoji || '🎉'}</span>
-                      <span className={styles.guestCircle}>
-                        <Users width={14} height={14} />
-                      </span>
-                      <span className={styles.guestCircle}>
-                        <Users width={14} height={14} />
-                      </span>
-                    </div>
-                    <div className={styles.guestCounts}>
-                      {goingCount > 0 ? (
-                        <strong>
-                          {goingCount}{' '}
-                          {goingCount === 1 ? dict.invite.oneFriendGoing : dict.invite.friendsGoing}
-                        </strong>
-                      ) : (
-                        <strong>{dict.invite.noResponsesYet}</strong>
-                      )}
-                      {maybeCount > 0 && <span>{maybeCount} {dict.invite.friendsMaybe}</span>}
-                    </div>
-                  </div>
-                </section>
 
                 {/* Section F — Additional actions */}
                 <section className={styles.section} aria-labelledby="invite-actions-title">
@@ -1549,9 +1229,6 @@ export default function PublicInvitationPage() {
                                 ? dict.rsvp.maybeSaved
                                 : dict.rsvp.declinedMessage}
                           </h2>
-                          <div className="text-3xl leading-none" aria-hidden="true">
-                            {confirmedGuest.avatarEmoji || avatarEmoji}
-                          </div>
                           <p className={styles.rsvpConfirmedText}>
                             {tr('Thank you,', 'धन्यवाद,')}{' '}
                             <strong style={{ color: 'var(--invite-text)' }}>
@@ -1705,7 +1382,7 @@ export default function PublicInvitationPage() {
                               />
                             )}
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                               <Input
                                 label={dict.rsvp.dietary}
                                 placeholder={tr('e.g. Vegetarian, Nut Allergy', 'जैसे शाकाहारी, मेवे से एलर्जी')}
@@ -1720,53 +1397,18 @@ export default function PublicInvitationPage() {
                               />
                             </div>
 
-                            {/* Emoji Reaction for RSVP */}
-                            <div className="space-y-1.5">
-                              <label className="text-xs font-semibold text-muted uppercase tracking-wider block">
-                                {tr('RSVP Mood / Reaction', 'RSVP मूड / रिएक्शन')}
-                              </label>
-                              <div className="flex flex-wrap gap-2">
-                                {['🎉', '🥂', '🔥', '❤️', '🕺', '🌸', '🙌', '🥳'].map((em) => (
-                                  <button
-                                    key={em}
-                                    type="button"
-                                    aria-pressed={emojiReaction === em}
-                                    onClick={() => setEmojiReaction(em)}
-                                    className={`min-w-[44px] min-h-[44px] rounded-xl border text-lg flex items-center justify-center transition-all ${
-                                      emojiReaction === em
-                                        ? 'border-[var(--invite-accent)] bg-[var(--invite-accent)]/15 scale-105'
-                                        : 'border-[var(--invite-border-soft)] bg-black/5 dark:bg-white/5 hover:border-[var(--invite-accent)]/50'
-                                    }`}
-                                  >
-                                    {em}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-
-                            {/* Guest avatar */}
-                            <div>
-                              <p className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">
-                                {dict.invite.guestAvatar}
-                              </p>
-                              <div className="flex flex-wrap gap-1.5">
-                                {EMOJI_SET.slice(0, 12).map((emoji) => (
-                                  <button
-                                    key={emoji}
-                                    type="button"
-                                    aria-pressed={avatarEmoji === emoji}
-                                    onClick={() => setAvatarEmoji(emoji)}
-                                    className={`text-xl w-9 h-9 rounded-lg flex items-center justify-center transition-all ${
-                                      avatarEmoji === emoji
-                                        ? 'bg-[var(--invite-accent)]/20 ring-2 ring-[var(--invite-accent)]/40 scale-110'
-                                        : 'bg-black/5 dark:bg-white/5 hover:bg-black/10'
-                                    }`}
-                                  >
-                                    {emoji}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
+                            <label className="block space-y-1.5 text-left">
+                              <span className="text-xs font-semibold uppercase tracking-wider text-muted">
+                                {tr('Comment on this event', 'इस इवेंट पर कमेंट')}
+                              </span>
+                              <textarea
+                                rows={3}
+                                value={commentText}
+                                onChange={(e) => setCommentText(e.target.value)}
+                                placeholder={tr('A note for the host and other guests', 'मेज़बान और बाकी मेहमानों के लिए एक नोट')}
+                                className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface text-sm text-foreground"
+                              />
+                            </label>
 
                             {/* Custom Host Questionnaire */}
                             {Array.isArray(invitation.questionnaires) && invitation.questionnaires.length > 0 && (
@@ -1933,86 +1575,6 @@ export default function PublicInvitationPage() {
                   </section>
                 )}
 
-                {/* Guest activity & comments */}
-                <section className={styles.section} id="activity" aria-labelledby="invite-activity-title">
-                  <p id="invite-activity-title" className={styles.sectionTitle}>
-                    {tr('Activity', 'गतिविधि')}
-                  </p>
-                  <form onSubmit={handlePostComment} className="space-y-3 mb-5">
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <Input
-                        placeholder={tr('Your name', 'आपका नाम')}
-                        value={commentAuthor}
-                        onChange={(e) => setCommentAuthor(e.target.value)}
-                        className="w-full sm:min-w-[16rem] sm:w-auto"
-                        required
-                      />
-                      <Input
-                        placeholder={tr('Add a comment for the host…', 'मेज़बान के लिए कमेंट लिखें…')}
-                        value={commentText}
-                        onChange={(e) => setCommentText(e.target.value)}
-                        className="flex-1"
-                        required
-                      />
-                    </div>
-                    <div className="flex justify-between items-center gap-2">
-                      <p className="text-[11px]" style={{ color: 'var(--invite-muted)' }}>
-                        {tr('Visible to invited guests and the host', 'आमंत्रित मेहमानों और मेज़बान को दिखेगा')}
-                      </p>
-                      <button type="submit" className={styles.btnPrimary} disabled={postingComment}>
-                        <Send aria-hidden="true" width={14} height={14} />
-                        {postingComment ? tr('Posting…', 'पोस्ट हो रहा है…') : tr('Post comment', 'कमेंट पोस्ट करें')}
-                      </button>
-                    </div>
-                  </form>
-
-                  {comments.length === 0 ? (
-                    <p className="text-xs text-center py-4" style={{ color: 'var(--invite-muted)' }}>
-                      {tr('No activity yet. RSVP above, then leave the first note!', 'अभी कोई गतिविधि नहीं। ऊपर RSVP करें, फिर पहला संदेश छोड़ें!')}
-                    </p>
-                  ) : (
-                    <div className="space-y-3">
-                      {comments.map((c) => (
-                        <div
-                          key={c.id}
-                          className="p-3 rounded-2xl border border-[var(--invite-border-soft)] flex gap-3"
-                        >
-                          <div
-                            className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
-                            style={{
-                              background: 'color-mix(in srgb, var(--invite-accent) 15%, transparent)',
-                              color: 'var(--invite-accent)',
-                            }}
-                            aria-hidden="true"
-                          >
-                            {(c.authorName || '?').slice(0, 1).toUpperCase()}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-sm font-bold" style={{ color: 'var(--invite-text)' }}>
-                                {c.authorName}{' '}
-                                <span className="font-medium" style={{ color: 'var(--invite-muted)' }}>
-                                  {tr('left a note', 'ने संदेश छोड़ा')}
-                                </span>
-                              </p>
-                              <span className="text-[10px] shrink-0" style={{ color: 'var(--invite-muted)' }}>
-                                {new Date(c.createdAt).toLocaleDateString(displayLocale ?? [], { month: 'short', day: 'numeric' })}
-                              </span>
-                            </div>
-                            <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--invite-text)' }}>
-                              &ldquo;{c.message}&rdquo;
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-
-                {/* Event Room: chat, reactions, picker, mutual matching */}
-                <section className={styles.section} aria-label={tr('Event room', 'इवेंट रूम')}>
-                  <EventRoomPanel eventId={invitation.id} />
-                </section>
               </div>
             )}
           </div>

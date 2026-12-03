@@ -13,7 +13,7 @@ import { MeetLinkField } from '@/components/MeetLinkField';
 import { toLocalInputValue } from '@/lib/dateTimeValue';
 import { clientTimeZone } from '@/lib/dates';
 import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } from '@inviteo/domain';
-import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl, buildGoogleCalendarUrl } from '@/lib/url';
+import { normalizeExternalUrl, isValidDriveUrl, buildGoogleCalendarUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
 import {
   Calendar,
@@ -72,8 +72,9 @@ export default function ManageEventPage() {
   const [photos, setPhotos] = useState<PhotoDoc[]>([]);
   const [members, setMembers] = useState<any[]>([]);
 
-  const initialTab = (searchParams.get('tab') as 'overview' | 'guests' | 'space' | 'reminders' | 'invite') || 'overview';
-  const [activeTab, setActiveTab] = useState<'overview' | 'guests' | 'space' | 'reminders' | 'invite'>(initialTab);
+  const requestedTab = searchParams.get('tab');
+  const initialTab = requestedTab === 'guests' || requestedTab === 'space' ? requestedTab : 'overview';
+  const [activeTab, setActiveTab] = useState<'overview' | 'guests' | 'space'>(initialTab);
   const [loading, setLoading] = useState(true);
 
   // Invite-out form state + saved contacts autofill
@@ -151,8 +152,9 @@ export default function ManageEventPage() {
     }
   }, []);
 
-  const [statusFilter, setStatusFilter] = useState<'all' | 'going' | 'maybe' | 'declined'>('all');
   const [guestQuery, setGuestQuery] = useState('');
+  const [openGuestId, setOpenGuestId] = useState<string | null>(null);
+  const [spacePanel, setSpacePanel] = useState<'comments' | 'announce' | 'polls' | 'music' | 'photos'>('comments');
 
   // Edit event state (PATCH)
   const [editing, setEditing] = useState(false);
@@ -560,14 +562,6 @@ export default function ManageEventPage() {
     }
   };
 
-  const handlePromoteContactToCohost = async (guest: GuestRecord) => {
-    await handleAddCohost(undefined, {
-      name: guest.displayName,
-      phone: guest.phoneNumber,
-      email: guest.email,
-    });
-  };
-
   const handleRemoveCohost = async (memberId: string) => {
     try {
       const res = await authFetch(`/api/events/${id}/members?memberId=${encodeURIComponent(memberId)}`, {
@@ -584,7 +578,7 @@ export default function ManageEventPage() {
 
   const handleAddContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!contactName.trim()) return;
+    if (!contactName.trim() || !contactEmail.trim()) return;
     try {
       const res = await authFetch(`/api/events/${id}/guests`, {
         method: 'POST',
@@ -918,8 +912,8 @@ export default function ManageEventPage() {
     }
   };
 
-  const filteredGuests = guests.filter((g) => {
-    if (statusFilter !== 'all' && g.status !== statusFilter) return false;
+  const attendingGuests = guests.filter((g) => g.status === 'going' || g.status === 'maybe');
+  const filteredGuests = attendingGuests.filter((g) => {
     const query = guestQuery.trim().toLowerCase();
     if (!query) return true;
     return [g.displayName, g.email, g.phoneNumber, (g as any).notes]
@@ -948,6 +942,7 @@ export default function ManageEventPage() {
             actionLabel={tr('View Live Invite', 'लाइव निमंत्रण देखें')}
             accentColor={previewAccent}
             badgeColor={theme.colors.badgeBg}
+            effect={theme.defaultEffect}
             metaText={previewMeta}
             coverImage={event.coverPath || undefined}
             emojis={ev.emojiDecorations}
@@ -1053,69 +1048,6 @@ export default function ManageEventPage() {
         </div>
       </div>
 
-      {/* Published Shareable Link Banner — Cross-Platform Sharing */}
-      {googleNote && (
-        <p className="rounded-2xl border border-[#FF3D9A] bg-[#221f1c] px-4 py-3 text-sm font-semibold text-[#FF3D9A]" role="status">
-          {googleNote} {tr('The invitation is saved. Use Generate Meet link or Auto-create Drive Folder when you are ready.', 'निमंत्रण सेव हो गया है। जब तैयार हों, Meet लिंक बनाएं या Drive फ़ोल्डर अपने आप बनाएं का इस्तेमाल करें।')}
-        </p>
-      )}
-
-      {(event.status === 'published' || searchParams.get('published') === '1') && event.invitationToken && (
-        <Card className="p-4 border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="min-w-0 space-y-0.5">
-            <div className="text-xs font-bold text-primary uppercase tracking-wider">
-              {searchParams.get('published') === '1' ? tr('Invitation Published & Ready to Share!', 'निमंत्रण पब्लिश हो गया और शेयर करने के लिए तैयार है!') : tr('Shareable Invitation Link', 'शेयर करने वाला निमंत्रण लिंक')}
-            </div>
-            <p className="text-xs text-foreground font-mono truncate">
-              {typeof window !== 'undefined' ? `${window.location.origin}/i/${event.invitationToken}` : `/i/${event.invitationToken}`}
-            </p>
-            <p className="text-[11px] text-muted">
-              {tr('Host-only view: guest contact details & controls here are private and hidden from invitees.', 'सिर्फ़ होस्ट के लिए: यहां मेहमानों की संपर्क जानकारी और कंट्रोल निजी हैं और आमंत्रितों को नहीं दिखते।')}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                const url = `${window.location.origin}/i/${event.invitationToken}`;
-                navigator.clipboard?.writeText(url);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              }}
-            >
-              <Copy className="w-3.5 h-3.5" />
-              {copied ? tr('Copied!', 'कॉपी हो गया!') : tr('Copy Link', 'लिंक कॉपी करें')}
-            </Button>
-            <a
-              href={`https://wa.me/?text=${encodeURIComponent(tr(`You're invited to ${event.title}! RSVP here: ${typeof window !== 'undefined' ? `${window.location.origin}/i/${event.invitationToken}` : `/i/${event.invitationToken}`}`, `आपको ${event.title} में बुलाया गया है! यहां RSVP करें: ${typeof window !== 'undefined' ? `${window.location.origin}/i/${event.invitationToken}` : `/i/${event.invitationToken}`}`))}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Button type="button" variant="secondary" size="sm">
-                <Share2 className="w-3.5 h-3.5" />
-                WhatsApp
-              </Button>
-            </a>
-            {typeof navigator !== 'undefined' && 'share' in navigator && (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  const url = `${window.location.origin}/i/${event.invitationToken}`;
-                  navigator.share({ title: event.title, text: tr(`You're invited to ${event.title}!`, `आपको ${event.title} में बुलाया गया है!`), url }).catch(() => {});
-                }}
-              >
-                <Share2 className="w-3.5 h-3.5" />
-                {tr('Share', 'शेयर करें')}
-              </Button>
-            )}
-          </div>
-        </Card>
-      )}
-
       {/* Edit event panel */}
       {editing && (
         <Card className="p-6">
@@ -1206,11 +1138,9 @@ export default function ManageEventPage() {
       {/* Tabs */}
       <div className="flex border-b border-border gap-6 text-sm font-semibold overflow-x-auto">
         {[
-          { key: 'overview', label: tr('Overview & RSVP Stats', 'ओवरव्यू और RSVP आंकड़े') },
-          { key: 'guests', label: tr(`Guest List (${guests.length})`, `मेहमानों की सूची (${guests.length})`) },
-          { key: 'invite', label: dict.space.inviteTab },
-          { key: 'space', label: tr('Collaborative Event Space', 'साझा इवेंट स्पेस') },
-          { key: 'reminders', label: tr('Reminders & Notifications', 'रिमाइंडर और नोटिफ़िकेशन') },
+          { key: 'overview', label: tr('Overview', 'ओवरव्यू') },
+          { key: 'guests', label: tr(`Guest List (${attendingGuests.length})`, `मेहमानों की सूची (${attendingGuests.length})`) },
+          { key: 'space', label: tr('Event Space', 'इवेंट स्पेस') },
         ].map((t) => (
           <button
             key={t.key}
@@ -1230,7 +1160,14 @@ export default function ManageEventPage() {
       {/* TAB 1: OVERVIEW */}
       {activeTab === 'overview' && (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      {/* Published Shareable Link Banner — Cross-Platform Sharing */}
+      {googleNote && (
+        <p className="rounded-2xl border border-[#FF3D9A] bg-[#221f1c] px-4 py-3 text-sm font-semibold text-[#FF3D9A]" role="status">
+          {googleNote} {tr('The invitation is saved. Use Generate Meet link or Auto-create Drive Folder when you are ready.', 'निमंत्रण सेव हो गया है। जब तैयार हों, Meet लिंक बनाएं या Drive फ़ोल्डर अपने आप बनाएं का इस्तेमाल करें।')}
+        </p>
+      )}
+
+          <div className="grid grid-cols-2 gap-3">
             <Card className="text-center p-4">
               <span className="text-xs font-semibold text-muted uppercase">{tr('Attending', 'आ रहे हैं')}</span>
               <p className="text-3xl font-serif font-bold text-success mt-1">{event.stats.goingCount}</p>
@@ -1238,14 +1175,6 @@ export default function ManageEventPage() {
             <Card className="text-center p-4">
               <span className="text-xs font-semibold text-muted uppercase">{tr('Maybe', 'शायद')}</span>
               <p className="text-3xl font-serif font-bold text-maybe mt-1">{event.stats.maybeCount}</p>
-            </Card>
-            <Card className="text-center p-4">
-              <span className="text-xs font-semibold text-muted uppercase">{tr('Declined', 'नहीं आ रहे')}</span>
-              <p className="text-3xl font-serif font-bold text-declined mt-1">{event.stats.declinedCount}</p>
-            </Card>
-            <Card className="text-center p-4">
-              <span className="text-xs font-semibold text-muted uppercase">{tr('Headcount', 'कुल उपस्थिति')}</span>
-              <p className="text-3xl font-serif font-bold text-primary mt-1">{event.stats.totalHeadcount}</p>
             </Card>
           </div>
 
@@ -1286,53 +1215,19 @@ export default function ManageEventPage() {
             </Card>
           )}
 
-          {/* Venue & Google Maps Status */}
-          <Card className="mt-6 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h3 className="text-sm font-serif font-bold text-foreground flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-primary" />
-                {event.location?.isOnline ? tr('Online Event Location', 'ऑनलाइन इवेंट की लोकेशन') : tr('Venue & Google Maps', 'स्थान और Google Maps')}
-              </h3>
-              <p className="text-xs text-foreground font-medium">
-                {event.location?.isOnline
-                  ? event.location?.onlineUrl || tr('Virtual meeting link not set', 'वर्चुअल मीटिंग लिंक सेट नहीं है')
-                  : event.location?.name || tr('Venue TBA', 'स्थान जल्द बताया जाएगा')}
-              </p>
-              {!event.location?.isOnline && event.location?.address && (
-                <p className="text-xs text-muted">{event.location.address}</p>
-              )}
-            </div>
-            {!event.location?.isOnline && (event.location?.address || event.location?.name) && (
-              <a
-                href={(event as any).mapsUrlOverride || buildGoogleMapsSearchUrl(event.location?.address || event.location?.name)}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-primary/40 bg-primary/10 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors shrink-0"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                {tr('Open in Google Maps', 'Google Maps में खोलें')}
-              </a>
-            )}
-          </Card>
-
-          {/* Event Description & Guest Guide */}
-          {(event.description ||
-            (event as any).dressCode ||
+          {((event as any).dressCode ||
             (event as any).foodInfo ||
             (event as any).parkingInfo ||
             (event as any).accommodationInfo) && (
             <Card className="mt-6 p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-serif font-bold text-foreground">
-                  {tr('Event Description & Guest Guide', 'इवेंट का विवरण और मेहमानों की गाइड')}
+                  {tr('Guest guide', 'मेहमानों की गाइड')}
                 </h3>
                 <Button variant="ghost" size="sm" onClick={openEdit}>
                   {tr('Edit Details', 'विवरण एडिट करें')}
                 </Button>
               </div>
-              {event.description && (
-                <p className="text-xs text-muted leading-relaxed whitespace-pre-line">{event.description}</p>
-              )}
               {((event as any).dressCode ||
                 (event as any).foodInfo ||
                 (event as any).parkingInfo ||
@@ -1455,8 +1350,7 @@ export default function ManageEventPage() {
       {/* TAB 2: GUEST LIST */}
       {activeTab === 'guests' && (
         <Card className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="text-lg font-serif font-bold text-foreground">{tr('Registered Guests & Responses', 'रजिस्टर्ड मेहमान और जवाब')}</h2>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3">
             <input
               type="search"
               value={guestQuery}
@@ -1465,143 +1359,129 @@ export default function ManageEventPage() {
               aria-label={tr('Search guests', 'मेहमान खोजें')}
               className="w-full sm:w-56 min-h-[44px] px-3 rounded-xl border border-border bg-surface text-xs text-foreground"
             />
-            <div className="flex gap-2">
-              {(['all', 'going', 'maybe', 'declined'] as const).map((filter) => (
-                <button
-                  key={filter}
-                  onClick={() => setStatusFilter(filter)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-colors ${
-                    statusFilter === filter
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-black/5 dark:bg-white/5 text-muted hover:text-foreground'
-                  }`}
-                >
-                  {filter === 'all'
-                    ? tr('all', 'सभी')
-                    : filter === 'going'
-                    ? tr('going', 'आ रहे हैं')
-                    : filter === 'maybe'
-                    ? tr('maybe', 'शायद')
-                    : tr('declined', 'नहीं आ रहे')}
-                </button>
-              ))}
-            </div>
           </div>
 
           {filteredGuests.length === 0 ? (
-            <p className="text-xs text-muted py-8 text-center">{tr('No guests matched this filter.', 'इस फ़िल्टर से कोई मेहमान नहीं मिला।')}</p>
+            <p className="text-xs text-muted py-8 text-center">{tr('No going or maybe guests yet.', 'अभी कोई आ रहे या शायद वाले मेहमान नहीं हैं।')}</p>
           ) : (
-            <div className="divide-y divide-border overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="text-muted font-semibold uppercase">
-                    <th className="py-3 px-4">{tr('Guest', 'मेहमान')}</th>
-                    <th className="py-3 px-4">{tr('Response Status', 'जवाब की स्थिति')}</th>
-                    <th className="py-3 px-4">{tr('Headcount (+1)', 'कुल संख्या (+1)')}</th>
-                    <th className="py-3 px-4">{tr('+1 Guest Names', '+1 मेहमानों के नाम')}</th>
-                    <th className="py-3 px-4">{tr('Dietary & Notes', 'खान-पान और नोट्स')}</th>
-                    {(event as any).costPerPerson > 0 && (
-                      <th className="py-3 px-4">{dict.space.upiCol} / {dict.space.paidLabel}</th>
-                    )}
-                    <th className="py-3 px-4">{tr('Responded', 'जवाब दिया')}</th>
-                    <th className="py-3 px-4" aria-label={tr('Actions', 'कार्रवाइयां')} />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {filteredGuests.map((g, index) => (
-                    <tr key={g.id || `guest-${index}`} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
-                      <td className="py-3 px-4 font-medium text-foreground">
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg leading-none">{(g as any).avatarEmoji || '👤'}</span>
-                          <span>{g.displayName}</span>
-                        </div>
-                        <div className="text-[11px] text-muted">{g.email || g.phoneNumber || tr('Anonymous Guest', 'अनाम मेहमान')}</div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <Badge
-                          variant={
-                            g.status === 'going'
-                              ? 'going'
-                              : g.status === 'maybe'
-                              ? 'maybe'
-                              : g.status === 'declined'
-                              ? 'declined'
-                              : 'muted'
-                          }
+            <div className="space-y-5">
+              {(['going', 'maybe'] as const).map((group) => {
+                const groupGuests = filteredGuests.filter((g) => g.status === group);
+                return (
+                  <section key={group} className="space-y-2">
+                    <h3 className="text-sm font-bold text-foreground">
+                      {group === 'going' ? tr('Going', 'आ रहे हैं') : tr('Maybe', 'शायद')}
+                      <span className="ml-2 text-xs font-semibold text-muted">{groupGuests.length}</span>
+                    </h3>
+                    {groupGuests.length === 0 ? (
+                      <p className="text-xs text-muted">{tr('None yet.', 'अभी कोई नहीं।')}</p>
+                    ) : null}
+              {groupGuests.map((g, index) => {
+                const guestKey = g.id || `guest-${index}`;
+                const open = openGuestId === guestKey;
+                const answers = ((g as any).questionnaireAnswers || {}) as Record<string, string>;
+                const questions = (((event as any).questionnaires || []) as { id: string; prompt: string }[]);
+                const answerRows = Object.entries(answers).filter(([, value]) => String(value || '').trim());
+                return (
+                  <div key={guestKey} className="rounded-2xl border border-border px-4 py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-foreground flex items-center gap-2">
+                          <span>{(g as any).avatarEmoji || '👤'}</span>
+                          <span className="truncate">{g.displayName}</span>
+                        </p>
+                        {g.plusOnes > 0 ? (
+                          <p className="text-[11px] text-muted mt-0.5">+{g.plusOnes}</p>
+                        ) : null}
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          onClick={() => setOpenGuestId(open ? null : guestKey)}
+                          className="min-h-[36px] px-3 rounded-full border border-border text-xs font-semibold text-foreground hover:border-primary/50"
                         >
-                          {g.status === 'going'
-                            ? tr('Accepted (Going)', 'स्वीकार (आ रहे हैं)')
-                            : g.status === 'declined'
-                            ? tr('Rejected (Declined)', 'अस्वीकार (नहीं आ रहे)')
-                            : g.status === 'maybe'
-                            ? tr('Tentative (Maybe)', 'अनिश्चित (शायद)')
-                            : tr('Invited (Pending)', 'आमंत्रित (प्रतीक्षारत)')}
-                        </Badge>
-                      </td>
-                      <td className="py-3 px-4 font-semibold text-foreground">
-                        1 {g.plusOnes > 0 && `+ ${g.plusOnes}`}
-                      </td>
-                      <td className="py-3 px-4 text-foreground font-medium">
-                        {((g as any).plusOneNames || []).length > 0 ? (
-                          <div className="flex flex-wrap gap-1">
-                            {(g as any).plusOneNames.map((name: string, i: number) => (
-                              <span key={i} className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px]">
-                                {name}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-muted">—</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-muted">
-                        {g.dietaryPreferences && <div className="text-foreground">🍽️ {g.dietaryPreferences}</div>}
-                        {g.notes && <div>&quot;{g.notes}&quot;</div>}
-                        {!g.dietaryPreferences && !g.notes && '—'}
-                      </td>
-                      {(event as any).costPerPerson > 0 && (
-                        <td className="py-3 px-4">
-                          <div className="text-[11px] text-muted">
-                            ₹{(event as any).costPerPerson} × {g.plusOnes + 1}
-                          </div>
-                          {(g as any).upiId && <div className="text-[11px] font-mono text-foreground">{(g as any).upiId}</div>}
-                          <button
-                            onClick={() => handleTogglePaid(g.id, !(g as any).paid)}
-                            className={`mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full transition-colors ${
-                              (g as any).paid
-                                ? 'bg-success/20 text-success'
-                                : 'bg-black/5 dark:bg-white/5 text-muted hover:text-foreground'
-                            }`}
-                          >
-                            {(g as any).paid ? `✓ ${dict.space.paidLabel}` : dict.space.markPaid}
-                          </button>
-                        </td>
-                      )}
-                      <td className="py-3 px-4 text-muted">
-                        {g.respondedAt ? new Date(g.respondedAt).toLocaleDateString(dateLocale) : '—'}
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            onClick={() => beginEditGuest(g)}
-                            title={tr('Edit guest details', 'मेहमान की जानकारी एडिट करें')}
-                            className="p-1.5 rounded-lg text-muted hover:text-primary hover:bg-primary/10 transition-colors"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleRemoveGuest(g.id)}
-                            title={tr('Remove guest', 'मेहमान को हटाएं')}
-                            className="p-1.5 rounded-lg text-muted hover:text-declined hover:bg-declined/10 transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {open ? tr('Hide preferences', 'पसंद छिपाएं') : tr('Preferences', 'पसंद')}
+                        </button>
+                        <button
+                          onClick={() => beginEditGuest(g)}
+                          title={tr('Edit guest details', 'मेहमान की जानकारी एडिट करें')}
+                          className="p-1.5 rounded-lg text-muted hover:text-primary hover:bg-primary/10 transition-colors"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleRemoveGuest(g.id)}
+                          title={tr('Remove guest', 'मेहमान को हटाएं')}
+                          className="p-1.5 rounded-lg text-muted hover:text-declined hover:bg-declined/10 transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                    {open && (
+                      <dl className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <div>
+                          <dt className="font-semibold text-muted uppercase tracking-wider text-[10px]">{tr('Contact', 'संपर्क')}</dt>
+                          <dd className="text-foreground mt-0.5">{g.phoneNumber || g.email || tr('No contact shared', 'कोई संपर्क नहीं')}</dd>
+                          {g.phoneNumber && g.email ? <dd className="text-muted">{g.email}</dd> : null}
                         </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        <div>
+                          <dt className="font-semibold text-muted uppercase tracking-wider text-[10px]">{tr('Party', 'साथ वाले')}</dt>
+                          <dd className="text-foreground mt-0.5">
+                            {g.plusOnes > 0
+                              ? ((g as any).plusOneNames || []).join(', ') || tr(`${g.plusOnes} extra`, `${g.plusOnes} अतिरिक्त`)
+                              : tr('Just them', 'सिर्फ़ वही')}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="font-semibold text-muted uppercase tracking-wider text-[10px]">{tr('Dietary', 'खान-पान')}</dt>
+                          <dd className="text-foreground mt-0.5">{g.dietaryPreferences || '—'}</dd>
+                        </div>
+                        <div>
+                          <dt className="font-semibold text-muted uppercase tracking-wider text-[10px]">{tr('Notes', 'नोट्स')}</dt>
+                          <dd className="text-foreground mt-0.5">{g.notes || '—'}</dd>
+                        </div>
+                        {(g as any).emojiReaction && (
+                          <div>
+                            <dt className="font-semibold text-muted uppercase tracking-wider text-[10px]">{tr('Reaction', 'प्रतिक्रिया')}</dt>
+                            <dd className="text-foreground mt-0.5">{(g as any).emojiReaction}</dd>
+                          </div>
+                        )}
+                        {answerRows.map(([key, value]) => (
+                          <div key={key}>
+                            <dt className="font-semibold text-muted uppercase tracking-wider text-[10px]">
+                              {questions.find((q) => q.id === key)?.prompt || tr('Answer', 'जवाब')}
+                            </dt>
+                            <dd className="text-foreground mt-0.5">{value}</dd>
+                          </div>
+                        ))}
+                        {(event as any).costPerPerson > 0 && (
+                          <div>
+                            <dt className="font-semibold text-muted uppercase tracking-wider text-[10px]">{dict.space.upiCol}</dt>
+                            <dd className="text-foreground mt-0.5">
+                              {(g as any).upiId || '—'} · {(g as any).paid ? dict.space.paidLabel : dict.space.markPaid}
+                            </dd>
+                            <button
+                              onClick={() => handleTogglePaid(g.id, !(g as any).paid)}
+                              className="mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 text-muted"
+                            >
+                              {(g as any).paid ? `✓ ${dict.space.paidLabel}` : dict.space.markPaid}
+                            </button>
+                          </div>
+                        )}
+                        <div>
+                          <dt className="font-semibold text-muted uppercase tracking-wider text-[10px]">{tr('Responded', 'जवाब दिया')}</dt>
+                          <dd className="text-foreground mt-0.5">{g.respondedAt ? new Date(g.respondedAt).toLocaleDateString(dateLocale) : '—'}</dd>
+                        </div>
+                      </dl>
+                    )}
+                  </div>
+                );
+              })}
+                  </section>
+                );
+              })}
             </div>
           )}
 
@@ -1657,13 +1537,13 @@ export default function ManageEventPage() {
       )}
 
       {/* TAB: INVITE & SHARE */}
-      {activeTab === 'invite' && (
+      {activeTab === 'overview' && (
         <div className="space-y-6">
           <Card>
             <div className="flex items-center justify-between mb-1">
               <h2 className="text-base font-serif font-bold text-foreground flex items-center gap-2">
-                <Share2 className="w-4 h-4 text-primary" />
-                {dict.space.inviteTab}
+                <Share2 className="w-4 h-4 text-[#ff3d9a]" />
+                {tr('Invite', 'निमंत्रण')}
               </h2>
               <Button variant="outline" size="sm" onClick={handleSelectSystemContacts}>
                 <Contact className="w-3.5 h-3.5 text-primary" />
@@ -1682,16 +1562,6 @@ export default function ManageEventPage() {
                 <Copy className="w-3.5 h-3.5" />
                 {copied ? tr('✓ Copied', '✓ कॉपी हो गया') : dict.space.copyLink}
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setActiveTab('reminders')}>
-                <Bell className="w-3.5 h-3.5 text-primary" />
-                {tr('Send Reminders', 'रिमाइंडर भेजें')}
-              </Button>
-              <Link href={`/i/${event.invitationToken}`} target="_blank">
-                <Button variant="outline" size="sm">
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  {tr('Preview & RSVP', 'प्रीव्यू और RSVP')}
-                </Button>
-              </Link>
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(tr(`You're invited to ${event.title}! RSVP here: ${inviteUrl}`, `आपको ${event.title} में बुलाया गया है! यहां RSVP करें: ${inviteUrl}`))}`}
                 target="_blank"
@@ -1727,10 +1597,6 @@ export default function ManageEventPage() {
                 {tr('Share…', 'शेयर करें…')}
               </Button>
             </div>
-            <p className="text-[11px] text-muted mb-4 break-all bg-black/5 dark:bg-white/5 p-2 rounded-xl">
-              {inviteUrl}
-            </p>
-
             {savedContacts.length > 0 && (
               <div className="mb-3 space-y-1.5">
                 <span className="text-[11px] font-semibold text-muted uppercase tracking-wider block">
@@ -1755,7 +1621,7 @@ export default function ManageEventPage() {
               </div>
             )}
 
-            <form onSubmit={handleAddContact} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <form onSubmit={handleAddContact} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
               <div>
                 <Input
                   placeholder={dict.space.contactNamePh}
@@ -1786,10 +1652,12 @@ export default function ManageEventPage() {
                 onChange={(e) => setContactPhone(e.target.value)}
               />
               <Input
-                placeholder={dict.space.contactEmailPh}
+                type="email"
+                placeholder={tr('Email', 'ईमेल')}
                 autoComplete="email"
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
+                required
               />
               <div className="sm:col-span-3">
                 <Button variant="primary" size="sm" type="submit">
@@ -1800,100 +1668,35 @@ export default function ManageEventPage() {
             </form>
           </Card>
 
-          <div className="space-y-2">
-            <h3 className="text-xs font-semibold text-muted uppercase tracking-wider">
-              {tr(`Track Responses for Sent Invitations (${guests.length})`, `भेजे गए निमंत्रणों के जवाब ट्रैक करें (${guests.length})`)}
-            </h3>
-            {guests.map((g, index) => {
-              const phone = String((g as any).phoneNumber || '').replace(/[^0-9+]/g, '');
-              const waText = encodeURIComponent(
-                tr(
-                  `Hi ${g.displayName}! You're warmly invited to "${event.title}". Please view the invite & RSVP here: ${inviteUrl}`,
-                  `नमस्ते ${g.displayName}! आपको "${event.title}" में दिल से बुलाया जाता है। निमंत्रण देखने और RSVP करने के लिए यहां क्लिक करें: ${inviteUrl}`
-                )
-              );
-              const emailBody = encodeURIComponent(
-                tr(
-                  `Hi ${g.displayName}!\n\nYou are invited to ${event.title}.\n\nPlease view the details and confirm your RSVP here: ${inviteUrl}\n\nWarm regards!`,
-                  `नमस्ते ${g.displayName}!\n\nआपको ${event.title} में बुलाया गया है।\n\nविवरण देखने और अपना RSVP पक्का करने के लिए यहां जाएं: ${inviteUrl}\n\nसादर, शुभकामनाएं!`
-                )
-              );
-              return (
-                <Card key={g.id || `guest-${index}`} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
-                      <span>{(g as any).avatarEmoji || '💌'}</span>
-                      <span>{g.displayName}</span>
-                      <Badge
-                        variant={
-                          g.status === 'going'
-                            ? 'going'
-                            : g.status === 'maybe'
-                            ? 'maybe'
-                            : g.status === 'declined'
-                            ? 'declined'
-                            : 'muted'
-                        }
-                      >
-                        {g.status === 'going'
-                          ? tr('✓ Accepted', '✓ स्वीकार')
-                          : g.status === 'declined'
-                          ? tr('✕ Rejected', '✕ अस्वीकार')
-                          : g.status === 'maybe'
-                          ? tr('? Maybe', '? शायद')
-                          : tr('Pending Response', 'जवाब का इंतज़ार')}
-                      </Badge>
-                    </p>
-                    <p className="text-xs text-muted mt-1">
-                      {(g as any).phoneNumber || (g as any).email || tr('Direct Link / In-app', 'डायरेक्ट लिंक / ऐप में')}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {g.status === 'going' && (
-                    <button
-                      type="button"
-                      onClick={() => handlePromoteContactToCohost(g)}
-                      className="min-h-[44px] px-3 py-1.5 rounded-xl border border-primary/30 text-primary text-xs font-semibold hover:bg-primary/10 transition-colors flex items-center gap-1"
-                      title={dict.space.cohostPromoteBtn}
-                    >
-                      <Users className="w-3 h-3" />
-                      <span>{dict.space.cohostPromoteBtn}</span>
-                    </button>
-                    )}
-                    {phone && (
-                      <a
-                        href={`https://wa.me/${phone}?text=${waText}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3 py-1.5 rounded-xl bg-success/15 text-success text-xs font-semibold hover:bg-success/25 transition-colors"
-                      >
-                        {dict.space.sendWhatsApp}
-                      </a>
-                    )}
-                    {(g as any).email && (
-                      <a
-                        href={`mailto:${(g as any).email}?subject=${encodeURIComponent(
-                          tr(`Invitation: ${event.title}`, `निमंत्रण: ${event.title}`)
-                        )}&body=${emailBody}`}
-                        className="px-3 py-1.5 rounded-xl bg-black/5 dark:bg-white/5 text-xs font-semibold hover:bg-black/10 transition-colors"
-                      >
-                        {dict.space.sendEmail}
-                      </a>
-                    )}
-                  </div>
-                </Card>
-              );
-            })}
-            {guests.length === 0 && (
-              <p className="text-xs text-muted py-4 text-center">{dict.space.noInvitesSent}</p>
-            )}
-          </div>
         </div>
       )}
 
       {/* TAB 3: COLLABORATIVE EVENT SPACE */}
       {activeTab === 'space' && (
         <>
+          <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={tr('Event space', 'इवेंट स्पेस')}>
+            {([
+              ['comments', tr('Comments', 'टिप्पणियां')],
+              ['announce', tr('Announcements', 'घोषणाएं')],
+              ['polls', tr('Polls', 'पोल')],
+              ['music', tr('Music', 'संगीत')],
+              ['photos', tr('Photos', 'फ़ोटो')],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={spacePanel === key}
+                onClick={() => setSpacePanel(key)}
+                className={`shrink-0 min-h-[40px] px-4 rounded-full text-xs font-bold ${
+                  spacePanel === key ? 'bg-[#d7ff00] text-[#151515]' : 'bg-black/5 dark:bg-white/5 text-muted'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {spacePanel === 'comments' && (
           <Card className="mb-6">
             <h2 className="text-base font-serif font-bold text-foreground mb-2 flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-primary" />
@@ -1920,9 +1723,9 @@ export default function ManageEventPage() {
               </div>
             )}
           </Card>
+          )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Announcements */}
+          {spacePanel === 'announce' && (
             <div className="space-y-4">
               <Card>
                 <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
@@ -1975,8 +1778,9 @@ export default function ManageEventPage() {
                 ))}
               </div>
             </div>
+          )}
 
-            {/* Interactive Polls */}
+          {spacePanel === 'polls' && (
             <div className="space-y-4">
               <Card>
                 <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
@@ -2041,11 +1845,9 @@ export default function ManageEventPage() {
                 ))}
               </div>
             </div>
-          </div>
+          )}
 
-          {/* Music & Playlist + Photo Album */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-            {/* Music & Playlist */}
+          {spacePanel === 'music' && (
             <div className="space-y-4">
               <Card>
                 <h2 className="text-base font-serif font-bold text-foreground mb-3 flex items-center gap-2">
@@ -2135,8 +1937,9 @@ export default function ManageEventPage() {
                 ))}
               </div>
             </div>
+          )}
 
-            {/* Photo Album with Public / Hidden toggle & Shared Google Drive Album */}
+          {spacePanel === 'photos' && (
             <div className="space-y-4">
               {/* Google Drive Album Section */}
               <Card>
@@ -2294,12 +2097,11 @@ export default function ManageEventPage() {
                 </div>
               )}
             </div>
-          </div>
+          )}
         </>
       )}
 
-      {/* TAB 4: REMINDERS & NOTIFICATIONS */}
-      {activeTab === 'reminders' && (
+      {activeTab === 'overview' && (
         <div className="max-w-2xl mx-auto space-y-6">
           <Card>
             <h2 className="text-base font-serif font-bold text-foreground mb-1 flex items-center gap-2">
@@ -2307,7 +2109,7 @@ export default function ManageEventPage() {
               {tr('Schedule Event Reminder', 'इवेंट रिमाइंडर शेड्यूल करें')}
             </h2>
             <p className="text-xs text-muted mb-3">
-              {tr('Trigger email and web notifications together, then offer Google Calendar for guests who want the date locked in.', 'ईमेल और वेब नोटिफ़िकेशन एक साथ भेजें, और जो मेहमान तारीख़ पक्की रखना चाहें उन्हें Google Calendar का विकल्प दें।')}
+              {tr('Write it, choose who gets it, then send now or keep it queued.', 'लिखें, किसे भेजना है चुनें, फिर अभी भेजें या कतार में रखें।')}
             </p>
             {event && (
               <a
@@ -2335,17 +2137,27 @@ export default function ManageEventPage() {
                 required
               />
               <div className="flex flex-col gap-1.5 text-left">
-                <label className="text-xs font-semibold text-muted uppercase">{tr('Audience', 'किसे भेजना है')}</label>
-                <select
-                  value={reminderAudience}
-                  onChange={(e) => setReminderAudience(e.target.value as any)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-border bg-surface text-foreground text-xs"
-                >
-                  <option value="all">{tr('All Guests (Entire Guest List)', 'सभी मेहमान (पूरी मेहमान सूची)')}</option>
-                  <option value="going">{tr("Only Confirmed 'Going' Guests", 'सिर्फ़ पक्के \'आ रहे हैं\' वाले मेहमान')}</option>
-                  <option value="maybe">{tr("Tentative 'Maybe' Guests", 'अनिश्चित \'शायद\' वाले मेहमान')}</option>
-                  <option value="pending">{tr('Unresponded Guests', 'जवाब न देने वाले मेहमान')}</option>
-                </select>
+                <span className="text-xs font-semibold text-muted uppercase">{tr('Audience', 'किसे भेजना है')}</span>
+                <div className="flex flex-wrap gap-2">
+                  {([
+                    ['all', tr('Everyone', 'सभी')],
+                    ['going', tr('Going', 'आ रहे हैं')],
+                    ['maybe', tr('Maybe', 'शायद')],
+                    ['pending', tr('No reply', 'जवाब नहीं')],
+                  ] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={reminderAudience === value}
+                      onClick={() => setReminderAudience(value)}
+                      className={`min-h-[36px] px-3 rounded-full text-xs font-bold ${
+                        reminderAudience === value ? 'bg-[#d7ff00] text-[#151515]' : 'bg-black/5 dark:bg-white/5 text-muted'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <textarea
                 rows={3}

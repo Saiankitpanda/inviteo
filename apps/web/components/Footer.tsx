@@ -1,28 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Globe, Moon, Sun } from 'lucide-react';
 
 export const Footer: React.FC<{ flush?: boolean }> = ({ flush = false }) => {
   const { locale, setLocale, appearance, setAppearance, tr } = useAppTheme();
-  const [systemDark, setSystemDark] = useState(false);
-
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const apply = () => setSystemDark(media.matches);
-    apply();
-    media.addEventListener('change', apply);
-    return () => media.removeEventListener('change', apply);
-  }, []);
-
-  const isAfterHours = appearance === 'dark' || (appearance === 'system' && systemDark);
-  const modeLabel = isAfterHours ? tr('After Hours', 'रात') : tr('Day', 'दिन');
-
-  const toggleMode = () => {
-    setAppearance(isAfterHours ? 'light' : 'dark');
-  };
 
   const legalLinks = [
     { href: '/help', label: tr('Help', 'मदद') },
@@ -63,20 +47,6 @@ export const Footer: React.FC<{ flush?: boolean }> = ({ flush = false }) => {
           </nav>
 
           <div className="flex items-center justify-center lg:justify-end gap-2">
-            <button
-              type="button"
-              onClick={toggleMode}
-              title={`${tr('Colour mode', 'कलर मोड')}: ${modeLabel}`}
-              aria-pressed={isAfterHours}
-              className="min-h-[44px] px-2.5 rounded-xl border border-border bg-surface flex items-center gap-1.5 text-xs font-medium text-foreground hover:border-foreground transition-colors"
-            >
-              <span
-                className="w-3.5 h-3.5 rounded-full shrink-0 border border-ink"
-                style={{ backgroundColor: isAfterHours ? '#FF3D9A' : '#D7FF00' }}
-              />
-              <span>{modeLabel}</span>
-            </button>
-
             <button
               type="button"
               onClick={() => setLocale(locale === 'en' ? 'hi' : 'en')}

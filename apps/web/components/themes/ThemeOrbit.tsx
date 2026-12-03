@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import type { InviteThemeConfig } from '@/lib/themes';
 import { placeOnOrbit } from '@/lib/orbit';
@@ -13,9 +13,7 @@ interface ThemeOrbitProps {
   themes: InviteThemeConfig[];
   selectedThemeId?: string;
   onPreview: (theme: InviteThemeConfig) => void;
-  onUse: (theme: InviteThemeConfig) => void;
   previewHref?: (theme: InviteThemeConfig) => string;
-  themeUseHref?: (theme: InviteThemeConfig) => string;
 }
 
 const SPEED = 0.18;
@@ -24,9 +22,7 @@ export function ThemeOrbit({
   themes,
   selectedThemeId,
   onPreview,
-  onUse,
   previewHref,
-  themeUseHref,
 }: ThemeOrbitProps) {
   const { locale, tr } = useAppTheme();
   const stageRef = useRef<HTMLDivElement>(null);
@@ -42,8 +38,6 @@ export function ThemeOrbit({
   const heldRef = useRef<number | null>(null);
   const growRef = useRef<number[]>([]);
   const themesKey = themes.map((theme) => theme.id).join('|');
-  const frontRef = useRef(0);
-  const [frontIndex, setFrontIndex] = useState(0);
 
   const easeGrow = (dt: number) => {
     const count = themes.length;
@@ -82,16 +76,14 @@ export function ThemeOrbit({
       const grow = growRef.current[index] ?? 0;
       const hidden = compact && spot.depth < 0.42 && grow < 0.2;
       const scale = spot.scale * (1 + grow * 0.1);
-      node.style.transform = `translate(-50%, -50%) translate(${spot.x}px, ${spot.y}px) rotate(${spot.tilt}deg) scale(${scale})`;
+      const depth = (spot.depth - 0.5) * 90;
+      node.style.transform = `translate(-50%, -50%) translate3d(${spot.x}px, ${spot.y}px, ${depth}px) rotateY(${spot.tilt}deg) scale(${scale})`;
+      node.style.transformStyle = 'preserve-3d';
       node.style.opacity = hidden ? '0' : '1';
       node.style.zIndex = String(Math.round(spot.z + grow * 120) + (index === frontIndex ? 1 : 0));
       node.dataset.front = index === frontIndex ? 'true' : 'false';
       node.style.pointerEvents = hidden ? 'none' : 'auto';
     });
-    if (frontRef.current !== frontIndex) {
-      frontRef.current = frontIndex;
-      setFrontIndex(frontIndex);
-    }
   };
 
   const tick = (time: number) => {
@@ -242,7 +234,6 @@ export function ThemeOrbit({
         {themes.map((theme, index) => {
           const previewTo = previewHref?.(theme);
           const displayName = themeName(theme, locale);
-          const useTo = themeUseHref?.(theme);
           const face = (
             <>
               <ThemePreviewCard theme={theme} />
@@ -297,28 +288,6 @@ export function ThemeOrbit({
                   {face}
                 </button>
               )}
-              {useTo ? (
-                <Link
-                  href={useTo}
-                  className={styles.use}
-                  aria-label={tr(`Use ${theme.name}`, `${displayName} इस्तेमाल करें`)}
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  {tr('Use →', 'इस्तेमाल करें →')}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  className={styles.use}
-                  aria-label={tr(`Use ${theme.name}`, `${displayName} इस्तेमाल करें`)}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onUse(theme);
-                  }}
-                >
-                  {selectedThemeId === theme.id ? tr('Selected', 'चुनी हुई') : tr('Use →', 'इस्तेमाल करें →')}
-                </button>
-              )}
             </div>
           );
         })}
@@ -343,21 +312,6 @@ export function ThemeOrbit({
           →
         </button>
       </div>
-      {themes[frontIndex] &&
-        (themeUseHref ? (
-          <Link
-            href={themeUseHref(themes[frontIndex])}
-            className={styles.useBar}
-          >
-            {tr(`Use ${themeName(themes[frontIndex], locale)}`, `${themeName(themes[frontIndex], locale)} इस्तेमाल करें`)}
-          </Link>
-        ) : (
-          <button type="button" className={styles.useBar} onClick={() => onUse(themes[frontIndex])}>
-            {selectedThemeId === themes[frontIndex].id
-              ? tr('Selected', 'चुनी हुई')
-              : tr(`Use ${themeName(themes[frontIndex], locale)}`, `${themeName(themes[frontIndex], locale)} इस्तेमाल करें`)}
-          </button>
-        ))}
     </div>
   );
 }

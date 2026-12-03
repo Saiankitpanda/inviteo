@@ -89,13 +89,7 @@ export function ThemeStudioSection({
             themes={filtered}
             selectedThemeId={selectedThemeId}
             onPreview={select}
-            onUse={select}
-            previewHref={
-              onSelectTheme ? undefined : (theme) => `/sample?theme=${theme.id}`
-            }
-            themeUseHref={
-              onSelectTheme ? undefined : (theme) => `/app/events/new?template=${theme.id}`
-            }
+            previewHref={onSelectTheme ? undefined : (theme) => `/app/events/new?template=${theme.id}`}
           />
         </div>
       </div>

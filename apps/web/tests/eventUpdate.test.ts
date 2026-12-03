@@ -98,7 +98,7 @@ describe('invite card palette', () => {
   });
 
   it('keeps ink text when the accent is neon on a light card', () => {
-    const palette = cardPalette(colors('dinner'));
+    const palette = cardPalette({ ...colors('dinner'), primary: '#d7ff00', badgeBg: '#d7ff00' });
     expect(palette.title).toBe('#151515');
     expect(palette.pillText).toBe('#151515');
   });

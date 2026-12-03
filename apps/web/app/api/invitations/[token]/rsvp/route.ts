@@ -67,14 +67,18 @@ export async function POST(
     if (body.questionnaireAnswers && typeof body.questionnaireAnswers === 'object') {
       extraRsvpFields.questionnaireAnswers = body.questionnaireAnswers;
     }
-    if (Object.keys(extraRsvpFields).length > 0) {
-      await adminDb
-        .collection('events')
-        .doc(event.id)
-        .collection('guests')
-        .doc(guestRecord.id)
-        .update(extraRsvpFields);
-      Object.assign(guestRecord, extraRsvpFields);
+    if (Object.keys(extraRsvpFields).length > 0 && !guestRecord._localStore) {
+      try {
+        await adminDb
+          .collection('events')
+          .doc(event.id)
+          .collection('guests')
+          .doc(guestRecord.id)
+          .update(extraRsvpFields);
+        Object.assign(guestRecord, extraRsvpFields);
+      } catch (err) {
+        console.warn('[RSVP] extra fields skipped:', (err as Error).message);
+      }
     }
 
     // Hidden venue details open for Going and Maybe. A decline stays locked.

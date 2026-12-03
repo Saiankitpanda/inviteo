@@ -260,8 +260,9 @@
 
 @media (min-width: 900px) {
   .contentGrid {
-    grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
-    gap: 48px;
+    grid-template-columns: minmax(280px, 420px) minmax(320px, 1fr);
+    gap: 32px;
+    align-items: start;
   }
 }
 
@@ -586,7 +587,7 @@
 }
 
 .actionLink:hover {
-  border-color: var(--invite-accent);
+  border-color: #ff3d9a;
 }
 
 .actionLink:focus-visible {
@@ -597,7 +598,7 @@
 .actionLink svg {
   width: 15px;
   height: 15px;
-  color: var(--invite-accent);
+  color: #ff3d9a;
   flex-shrink: 0;
 }
 

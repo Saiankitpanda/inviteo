@@ -6,12 +6,12 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
+import { PageIntro } from '@/components/PageIntro';
 import { getThemeById } from '@/lib/themes';
 import { useMyEvents } from '@/lib/hooks/useMyEvents';
 import { isPastDay } from '@/lib/dateTimeValue';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import {
-  CalendarDays,
   Download,
   ExternalLink,
   ChevronLeft,
@@ -179,18 +179,14 @@ export default function CalendarPage() {
   return (
     <div className="max-w-5xl mx-auto py-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-serif font-bold text-foreground flex items-center gap-2">
-            <CalendarDays className="w-7 h-7 text-primary" />
-            {tr('Event Calendar', 'इवेंट कैलेंडर')}
-          </h1>
-          <p className="text-sm text-muted">
-            {tr(
-              'Your events appear on the days they start — tap a day to open them.',
-              'आपके इवेंट उनके शुरू होने वाले दिन पर दिखते हैं — खोलने के लिए किसी दिन पर टैप करें।',
-            )}
-          </p>
-        </div>
+        <PageIntro
+          kicker={tr('Schedule', 'समय')}
+          title={tr('Event Calendar', 'इवेंट कैलेंडर')}
+          sub={tr(
+            'Your events appear on the days they start — tap a day to open them.',
+            'आपके इवेंट उनके शुरू होने वाले दिन पर दिखते हैं — खोलने के लिए किसी दिन पर टैप करें।',
+          )}
+        />
         <div className="flex items-center gap-2">
           {events.length > 0 && (
             <Button variant="secondary" size="sm" onClick={exportAllICS}>
@@ -389,11 +385,16 @@ export default function CalendarPage() {
                     title={ev.title}
                     description={ev.description}
                     startAt={ev.startAt}
-                    href={`/app/events/${ev.id}`}
+                    href={(ev as { myRole?: string }).myRole === 'guest' && ev.invitationToken ? `/i/${ev.invitationToken}` : `/app/events/${ev.id}`}
                     accentColor={ev.themeConfig?.accentColor || ev.accentColor || '#6d28d9'}
                     badgeColor={
                       ev.themeConfig?.themeId || ev.templateId
                         ? getThemeById(ev.themeConfig?.themeId || ev.templateId).colors.badgeBg
+                        : undefined
+                    }
+                    effect={
+                      ev.themeConfig?.themeId || ev.templateId
+                        ? getThemeById(ev.themeConfig?.themeId || ev.templateId).defaultEffect
                         : undefined
                     }
                     metaText={ev.status === 'draft' ? tr('Draft', 'ड्राफ़्ट') : undefined}

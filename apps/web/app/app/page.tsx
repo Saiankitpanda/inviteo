@@ -1,34 +1,57 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Button } from '@/components/ui/Button';
 import { EventModel } from '@inviteo/domain';
-import { Plus, Search, CalendarDays, Trash2 } from 'lucide-react';
+import { CalendarDays, MoreHorizontal, Plus, Search } from 'lucide-react';
 import { AdBanner } from '@/components/AdBanner';
 import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
-import { getThemeById } from '@/lib/themes';
 import { useMyEvents } from '@/lib/hooks/useMyEvents';
-import { listEventDrafts, removeEventDraft, type StoredEventDraft } from '@/lib/createEventDraft';
+import { draftSavedLabel, listEventDrafts, removeEventDraft, type StoredEventDraft } from '@/lib/createEventDraft';
+import { invitePreviewLook } from '@/lib/invitePreviewLook';
+import { PageIntro } from '@/components/PageIntro';
+import styles from './events-dashboard.module.css';
+
+type EventTab = 'upcoming' | 'drafts' | 'past' | 'archived' | 'all';
+
+function eventKind(event: EventModel, now: number): 'draft' | 'archived' | 'past' | 'upcoming' {
+  if (event.status === 'archived') return 'archived';
+  if (event.status === 'draft') return 'draft';
+  if (new Date(event.startAt).getTime() < now) return 'past';
+  return 'upcoming';
+}
 
 export default function EventDashboardPage() {
-  const { dict, tr } = useAppTheme();
+  const { dict, tr, locale, dateLocale } = useAppTheme();
   const { events, loading, error, reload } = useMyEvents();
 
   const [search, setSearch] = useState('');
-  const [tab, setTab] = useState<'upcoming' | 'drafts' | 'past' | 'archived' | 'all'>('all');
+  const [tab, setTab] = useState<EventTab>('all');
   const [localDrafts, setLocalDrafts] = useState<StoredEventDraft[]>([]);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setLocalDrafts(listEventDrafts());
   }, []);
 
+  useEffect(() => {
+    if (!openMenu) return;
+    const close = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setOpenMenu(null);
+    };
+    window.addEventListener('pointerdown', close);
+    return () => window.removeEventListener('pointerdown', close);
+  }, [openMenu]);
+
   const deleteLocalDraft = (id: string) => {
     if (!window.confirm(dict.dashboard.deleteDraftConfirm)) return;
     removeEventDraft(id);
     setLocalDrafts(listEventDrafts());
+    setOpenMenu(null);
   };
 
   const visibleDrafts = useMemo(() => {
@@ -39,95 +62,110 @@ export default function EventDashboardPage() {
 
   const filteredEvents = useMemo(() => {
     const now = Date.now();
-    return (events as EventModel[]).filter((e) => {
-      const matchesSearch = (e.title || '').toLowerCase().includes(search.toLowerCase());
+    return (events as EventModel[]).filter((event) => {
+      const matchesSearch = (event.title || '').toLowerCase().includes(search.toLowerCase());
       if (!matchesSearch) return false;
-      if (tab === 'all') return e.status !== 'archived';
-      if (tab === 'drafts') return e.status === 'draft';
-      if (tab === 'archived') return e.status === 'archived';
+      if (tab === 'all') return event.status !== 'archived';
+      if (tab === 'drafts') return event.status === 'draft';
+      if (tab === 'archived') return event.status === 'archived';
       if (tab === 'past') {
-        return e.status !== 'archived' && e.status !== 'draft' && new Date(e.startAt).getTime() < now;
+        return event.status !== 'archived' && event.status !== 'draft' && new Date(event.startAt).getTime() < now;
       }
-      // upcoming: published/non-draft future-or-ongoing, plus drafts so new creates stay visible
       return (
-        e.status !== 'archived' &&
-        (e.status === 'draft' || new Date(e.startAt).getTime() >= now - 6 * 60 * 60 * 1000)
+        event.status !== 'archived' &&
+        (event.status === 'draft' || new Date(event.startAt).getTime() >= now - 6 * 60 * 60 * 1000)
       );
     });
   }, [events, search, tab]);
 
-  return (
-    <div className="max-w-7xl mx-auto pt-2 pb-10 sm:py-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4 sm:mb-8">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-serif font-bold tracking-tight text-foreground">
-            {dict.nav.events}
-          </h1>
-          <p className="text-sm text-muted mt-1">{dict.dashboard.subtitle}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/app/calendar">
-            <Button variant="secondary" size="md">
-              <CalendarDays className="w-4 h-4" />
-              {dict.dashboard.calendar}
-            </Button>
-          </Link>
-          <Link href="/app/events/new">
-            <Button variant="primary" size="md">
-              <Plus className="w-4 h-4" />
-              {dict.nav.create}
-            </Button>
-          </Link>
-        </div>
-      </div>
+  const latestDraft = localDrafts[0];
+  const tabs = [
+    ['all', dict.dashboard.all],
+    ['upcoming', dict.dashboard.upcoming],
+    ['drafts', dict.dashboard.drafts],
+    ['past', dict.dashboard.past],
+    ['archived', dict.dashboard.archived],
+  ] as const;
 
-      {localDrafts.length > 0 && (
-        <div className="mb-4 sm:mb-6 rounded-2xl border border-[#151515] bg-[#D7FF00] text-[#151515] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-semibold">
-            {dict.dashboard.draftSaved}: {localDrafts[0].title}
-            {localDrafts.length > 1 ? ` +${localDrafts.length - 1}` : ''}
-          </p>
-          <Link href={`/app/events/new?draft=${localDrafts[0].id}`}>
-            <Button variant="secondary" size="sm">{dict.dashboard.continueDraft}</Button>
+  const kindLabel = {
+    draft: dict.dashboard.draftBadge || tr('Draft', 'ड्राफ़्ट'),
+    upcoming: tr('Upcoming', 'आने वाला'),
+    past: tr('Past', 'बीता हुआ'),
+    archived: tr('Archived', 'संग्रहित'),
+  };
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <PageIntro
+          kicker={tr('Host', 'होस्ट')}
+          title={dict.nav.events}
+          sub={dict.dashboard.subtitle}
+        />
+        <div className={styles.actions}>
+          <Link href="/app/calendar" className={styles.calendar}>
+            <CalendarDays className="w-4 h-4" />
+            {dict.dashboard.calendar}
+          </Link>
+          <Link href="/app/events/new" className={styles.create}>
+            <Plus className="w-4 h-4" />
+            {dict.nav.create}
           </Link>
         </div>
+      </header>
+
+      {latestDraft && (
+        <section className={styles.draft} aria-label={dict.dashboard.draftSaved}>
+          <DraftPreview draft={latestDraft} actionLabel={dict.dashboard.continueDraft} />
+          <div className={styles.draftCopy}>
+            <p className={styles.draftKicker}>
+              <span className={styles.lime} aria-hidden="true" />
+              {dict.dashboard.draftSaved}
+              {localDrafts.length > 1 ? ` +${localDrafts.length - 1}` : ''}
+            </p>
+            <h2 className={styles.draftTitle}>{latestDraft.title || tr('Untitled draft', 'बिना नाम का ड्राफ़्ट')}</h2>
+            <p className={styles.draftWhen}>
+              {locale === 'en'
+                ? draftSavedLabel(latestDraft.updatedAt)
+                : new Date(latestDraft.updatedAt).toLocaleString(dateLocale, {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })}
+            </p>
+            <Link href={`/app/events/new?draft=${latestDraft.id}`} className={styles.continue}>
+              {dict.dashboard.continueDraft}
+            </Link>
+          </div>
+        </section>
       )}
 
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4 sm:mb-6">
-        <div className="flex w-full items-center gap-2 overflow-x-auto p-1 bg-black/5 dark:bg-white/5 rounded-2xl border border-border sm:w-auto sm:flex-wrap [scrollbar-width:none]">
-          {(
-            [
-              ['all', dict.dashboard.all],
-              ['upcoming', dict.dashboard.upcoming],
-              ['drafts', dict.dashboard.drafts],
-              ['past', dict.dashboard.past],
-              ['archived', dict.dashboard.archived],
-            ] as const
-          ).map(([key, label]) => (
+      <div className={styles.toolbar}>
+        <div className={styles.tabs} role="tablist" aria-label={dict.nav.events}>
+          {tabs.map(([key, label]) => (
             <button
               key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
               onClick={() => setTab(key)}
-              className={`shrink-0 min-h-11 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-                tab === key
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted hover:text-foreground'
-              }`}
+              className={styles.tab}
             >
               {label}
             </button>
           ))}
         </div>
-
-        <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+        <label className={styles.search}>
+          <Search className="w-4 h-4" aria-hidden="true" />
           <input
-            type="text"
+            type="search"
             placeholder={dict.dashboard.search}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full min-h-11 pl-9 pr-4 py-2 rounded-xl border border-border bg-surface/50 text-sm text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+            onChange={(event) => setSearch(event.target.value)}
+            aria-label={dict.dashboard.search}
           />
-        </div>
+        </label>
       </div>
 
       {error && (
@@ -158,55 +196,165 @@ export default function EventDashboardPage() {
           actionLabel={dict.nav.create}
         />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1 sm:gap-6 justify-items-center">
+        <div className={styles.grid}>
           {visibleDrafts.map((draft) => (
-            <div key={draft.id} className="w-full flex flex-col items-center gap-1.5">
-              <EventPreview3D
-                wide
-                title={draft.title || tr('Untitled draft', 'बिना नाम का ड्राफ़्ट')}
-                description={draft.values.locationName || draft.values.description}
-                startAt={draft.values.startAt || undefined}
-                href={`/app/events/new?draft=${draft.id}`}
-                actionLabel={dict.dashboard.continueDraft}
-                metaText={dict.dashboard.draftBadge}
-              />
-              <button
-                type="button"
-                onClick={() => deleteLocalDraft(draft.id)}
-                className="inline-flex min-h-[44px] items-center gap-1 px-3 text-xs font-semibold text-[#FF3D9A]"
+            <article key={draft.id} className={styles.card}>
+              <CardMenu
+                id={draft.id}
+                open={openMenu === draft.id}
+                menuRef={openMenu === draft.id ? menuRef : undefined}
+                onToggle={() => setOpenMenu((current) => (current === draft.id ? null : draft.id))}
+                label={draft.title || tr('Untitled draft', 'बिना नाम का ड्राफ़्ट')}
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                {dict.dashboard.deleteDraft}
-              </button>
-            </div>
+                <Link href={`/app/events/new?draft=${draft.id}`} onClick={() => setOpenMenu(null)}>
+                  {dict.dashboard.continueDraft}
+                </Link>
+                <button type="button" className={styles.danger} onClick={() => deleteLocalDraft(draft.id)}>
+                  {dict.dashboard.deleteDraft}
+                </button>
+              </CardMenu>
+              <DraftPreview draft={draft} actionLabel={dict.dashboard.continueDraft} wide />
+            </article>
           ))}
-          {filteredEvents.map((event) => (
-            <div key={event.id} className="w-full flex flex-col items-center gap-1.5">
-              <EventPreview3D
-                wide
-                title={event.title}
-                description={event.location?.isOnline ? tr('Online Event', 'ऑनलाइन इवेंट') : event.location?.name}
-                startAt={event.startAt}
-                href={`/app/events/${event.id}?edit=1`}
-                actionLabel={dict.dashboard.manage}
-                accentColor={
-                  (event as any).themeConfig?.accentColor || (event as any).accentColor || '#6d28d9'
-                }
-                badgeColor={
-                  (event as any).themeConfig?.themeId || (event as any).templateId
-                    ? getThemeById((event as any).themeConfig?.themeId || (event as any).templateId).colors.badgeBg
-                    : undefined
-                }
-                metaText={`${event.stats?.goingCount || 0} ${dict.dashboard.going} • ${
-                  event.stats?.totalHeadcount || 0
-                } ${tr('total', 'कुल')}${event.status === 'draft' ? ` • ${tr('Draft', 'ड्राफ़्ट')}` : ''}`}
-              />
-            </div>
-          ))}
+          {filteredEvents.map((event) => {
+            const record = event as EventModel & {
+              themeConfig?: { themeId?: string; fontId?: string; effectId?: string; accentColor?: string } | null;
+              accentColor?: string;
+              emojiDecorations?: string[];
+              myRole?: string;
+            };
+            const guestView = record.myRole === 'guest' && Boolean(event.invitationToken);
+            const eventHref = guestView ? `/i/${event.invitationToken}` : `/app/events/${event.id}?edit=1`;
+            const look = invitePreviewLook({
+              themeId: record.themeConfig?.themeId || record.templateId,
+              fontId: record.themeConfig?.fontId,
+              effectId: record.themeConfig?.effectId,
+              accentColor: record.themeConfig?.accentColor || record.accentColor,
+            });
+            const kind = eventKind(event, Date.now());
+            const going = event.stats?.goingCount || 0;
+            const guests = event.stats?.totalHeadcount || 0;
+            return (
+              <article key={event.id} className={styles.card}>
+                <CardMenu
+                  id={event.id}
+                  open={openMenu === event.id}
+                  menuRef={openMenu === event.id ? menuRef : undefined}
+                  onToggle={() => setOpenMenu((current) => (current === event.id ? null : event.id))}
+                  label={event.title}
+                >
+                  {guestView ? (
+                    <Link href={eventHref} onClick={() => setOpenMenu(null)}>
+                      {dict.dashboard.viewInvite}
+                    </Link>
+                  ) : (
+                    <Link href={eventHref} onClick={() => setOpenMenu(null)}>
+                      {dict.dashboard.manage}
+                    </Link>
+                  )}
+                  {!guestView && event.invitationToken && (
+                    <Link href={`/i/${event.invitationToken}`} onClick={() => setOpenMenu(null)}>
+                      {dict.dashboard.viewInvite}
+                    </Link>
+                  )}
+                </CardMenu>
+                <EventPreview3D
+                  wide
+                  title={event.title}
+                  description={event.location?.isOnline ? tr('Online Event', 'ऑनलाइन इवेंट') : event.location?.name}
+                  startAt={event.startAt}
+                  timeZone={event.timeZone}
+                  href={eventHref}
+                  actionLabel={guestView ? dict.dashboard.viewInvite : dict.dashboard.manage}
+                  accentColor={look.accentColor}
+                  badgeColor={look.badgeColor}
+                  effect={look.effect}
+                  titleFont={look.titleFont}
+                  inkColor="#151515"
+                  emojis={record.emojiDecorations}
+                  statusLabel={`${kindLabel[kind]} · ${going} ${dict.dashboard.going} · ${guests} ${tr('total', 'कुल')}`}
+                />
+              </article>
+            );
+          })}
         </div>
       )}
 
       <AdBanner slotId="dashboard-bottom-banner" format="horizontal" />
+    </div>
+  );
+}
+
+function DraftPreview({
+  draft,
+  actionLabel,
+  wide = false,
+}: {
+  draft: StoredEventDraft;
+  actionLabel: string;
+  wide?: boolean;
+}) {
+  const { tr } = useAppTheme();
+  const look = invitePreviewLook({
+    themeId: draft.values.themeId,
+    fontId: draft.values.fontId,
+    effectId: draft.values.effectId,
+    accentColor: draft.values.accentColor,
+    styleMode: draft.values.styleMode,
+  });
+  return (
+    <EventPreview3D
+      wide={wide}
+      title={draft.title || tr('Untitled draft', 'बिना नाम का ड्राफ़्ट')}
+      description={draft.values.locationName || draft.values.description}
+      startAt={draft.values.startAt || undefined}
+      href={`/app/events/new?draft=${draft.id}`}
+      actionLabel={actionLabel}
+      accentColor={look.accentColor}
+      badgeColor={look.badgeColor}
+      effect={look.effect}
+      titleFont={look.titleFont}
+      inkColor="#151515"
+      emojis={draft.values.emojiDecorations}
+      statusLabel={wide ? tr('Draft', 'ड्राफ़्ट') : undefined}
+    />
+  );
+}
+
+function CardMenu({
+  id,
+  open,
+  onToggle,
+  label,
+  menuRef,
+  children,
+}: {
+  id: string;
+  open: boolean;
+  onToggle: () => void;
+  label: string;
+  menuRef?: React.RefObject<HTMLDivElement | null>;
+  children: React.ReactNode;
+}) {
+  const { tr } = useAppTheme();
+  return (
+    <div className={styles.menu} ref={menuRef}>
+      <button
+        type="button"
+        className={styles.menuButton}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={`event-menu-${id}`}
+        aria-label={tr(`Actions for ${label}`, `${label} के विकल्प`)}
+        onClick={onToggle}
+      >
+        <MoreHorizontal className="w-4 h-4" />
+      </button>
+      {open && (
+        <div id={`event-menu-${id}`} role="menu" className={styles.menuList}>
+          {children}
+        </div>
+      )}
     </div>
   );
 }

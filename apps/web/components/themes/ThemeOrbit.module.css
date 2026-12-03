@@ -5,15 +5,17 @@
 }
 
 .stage {
-  --radius: 250px;
-  --card-w: 176px;
-  --card-h: 248px;
+  --radius: 280px;
+  --card-w: 220px;
+  --card-h: 210px;
   position: relative;
   z-index: 0;
-  height: 340px;
-  overflow: hidden;
+  height: 380px;
+  overflow: visible;
   touch-action: pan-y;
   isolation: isolate;
+  perspective: 1200px;
+  transform-style: preserve-3d;
 }
 
 .card {
@@ -24,6 +26,7 @@
   height: var(--card-h);
   transform: translate(-50%, -50%);
   transform-origin: center center;
+  transform-style: preserve-3d;
 }
 
 .card:focus-within {
@@ -37,7 +40,9 @@
 }
 
 .face {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 100%;
   color: inherit;
@@ -116,10 +121,10 @@
 
 @media (max-width: 767px) {
   .stage {
-    --radius: 96px;
+    --radius: 120px;
     --card-w: 168px;
-    --card-h: 232px;
-    height: 280px;
+    --card-h: 200px;
+    height: 250px;
   }
 
   .use {
