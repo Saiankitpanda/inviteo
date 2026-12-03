@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
@@ -24,7 +24,8 @@ import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
 import { clientTimeZone } from '@/lib/dates';
-import { isEmojiToken } from '@/lib/emojiToken';
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
+import { splitEmojiTokens } from '@/lib/emojiToken';
 import {
   createGoogleMeetLink,
   createGoogleMeetLinkWithToken,
@@ -378,6 +379,8 @@ export default function NewEventPage() {
   const [googleConnected, setGoogleConnected] = useState(false);
   const [missedField, setMissedField] = useState<string | null>(null);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
+  const closePreviewModal = useCallback(() => setPreviewModalOpen(false), []);
+  useEscapeKey(previewModalOpen, closePreviewModal);
   const [plusOnesChoice, setPlusOnesChoice] = useState<YesNo>('');
   const [maxPlusOnes, setMaxPlusOnes] = useState<number | ''>('');
   const [capacity, setCapacity] = useState<number | ''>('');
@@ -1684,8 +1687,15 @@ export default function NewEventPage() {
                                 if (e.key === 'Enter') {
                                   e.preventDefault();
                                   const val = e.currentTarget.value.trim();
-                                  if (val && isEmojiToken(val)) {
-                                    toggleEmoji(val);
+                                  const tokens = val ? splitEmojiTokens(val, MAX_EMOJI_DECORATIONS) : null;
+                                  if (tokens) {
+                                    setEmojiDecorations((current) => {
+                                      const next = [...current];
+                                      for (const token of tokens) {
+                                        if (!next.includes(token) && next.length < MAX_EMOJI_DECORATIONS) next.push(token);
+                                      }
+                                      return next;
+                                    });
                                     e.currentTarget.value = '';
                                     setEmojiHint(false);
                                   } else if (val) {
@@ -1896,19 +1906,19 @@ export default function NewEventPage() {
 
       {previewModalOpen && (
         <div
-          className="fixed inset-0 z-[110] flex justify-center bg-black/70 backdrop-blur-sm px-4 pb-4 pt-20 overflow-y-auto"
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4 pb-4 pt-20"
           role="dialog"
           aria-modal="true"
           aria-label={tr('Full invitation preview', 'पूरे निमंत्रण का पूर्वावलोकन')}
           onClick={() => setPreviewModalOpen(false)}
         >
-          <div className="relative w-full max-w-2xl my-auto space-y-3" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-end">
+          <div className="relative flex max-h-full w-full max-w-2xl flex-col gap-3" onClick={(e) => e.stopPropagation()}>
+            <div className="flex shrink-0 justify-end">
               <Button type="button" variant="secondary" size="sm" onClick={() => setPreviewModalOpen(false)}>
                 {tr('Close Preview', 'पूर्वावलोकन बंद करें')}
               </Button>
             </div>
-            {fullInvite}
+            <div className="min-h-0 overflow-y-auto overscroll-contain rounded-3xl">{fullInvite}</div>
           </div>
         </div>
       )}

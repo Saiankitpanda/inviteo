@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { readableInk } from '@/lib/contrast';
 import { Calendar, MapPin, Video, Shirt, Utensils, Car, BedDouble, Lock } from 'lucide-react';
 import {
   getThemeById,
@@ -190,6 +191,8 @@ export function InviteCardRenderer({
       ? new Intl.DateTimeFormat('en', { day: 'numeric', timeZone: cardTimeZone }).format(parsedStart)
       : null;
 
+  const pillStyle = { backgroundColor: theme.colors.badgeBg, color: readableInk(theme.colors.badgeBg) };
+
   const radiusClass =
     theme.buttonStyle === 'pill'
       ? 'rounded-full'
@@ -372,31 +375,31 @@ export function InviteCardRenderer({
           {(data.dressCode || data.foodSituation || data.parkingInfo || data.accommodationInfo || (data.costPerPerson ?? 0) > 0) && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t" style={{ borderColor: theme.colors.border }}>
               {data.dressCode && (
-                <div className="flex items-start gap-2 text-xs p-2 rounded-xl" style={{ backgroundColor: theme.colors.badgeBg }}>
-                  <Shirt className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: primary }} />
+                <div className="flex items-start gap-2 text-xs p-2 rounded-xl" style={pillStyle}>
+                  <Shirt className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                   <span><strong>{tr('Dress:', 'ड्रेस कोड:')}</strong> {data.dressCode}</span>
                 </div>
               )}
               {data.foodSituation && (
-                <div className="flex items-start gap-2 text-xs p-2 rounded-xl" style={{ backgroundColor: theme.colors.badgeBg }}>
-                  <Utensils className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: primary }} />
+                <div className="flex items-start gap-2 text-xs p-2 rounded-xl" style={pillStyle}>
+                  <Utensils className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                   <span><strong>{tr('Food:', 'खाना:')}</strong> {data.foodSituation}</span>
                 </div>
               )}
               {data.parkingInfo && (
-                <div className="flex items-start gap-2 text-xs p-2 rounded-xl" style={{ backgroundColor: theme.colors.badgeBg }}>
-                  <Car className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: primary }} />
+                <div className="flex items-start gap-2 text-xs p-2 rounded-xl" style={pillStyle}>
+                  <Car className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                   <span><strong>{tr('Parking:', 'पार्किंग:')}</strong> {data.parkingInfo}</span>
                 </div>
               )}
               {data.accommodationInfo && (
-                <div className="flex items-start gap-2 text-xs p-2 rounded-xl" style={{ backgroundColor: theme.colors.badgeBg }}>
-                  <BedDouble className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: primary }} />
+                <div className="flex items-start gap-2 text-xs p-2 rounded-xl" style={pillStyle}>
+                  <BedDouble className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                   <span><strong>{tr('Stay:', 'ठहरने की व्यवस्था:')}</strong> {data.accommodationInfo}</span>
                 </div>
               )}
               {(data.costPerPerson ?? 0) > 0 && (
-                <div className="flex items-center gap-2 text-xs p-2 rounded-xl font-semibold" style={{ backgroundColor: theme.colors.badgeBg }}>
+                <div className="flex items-center gap-2 text-xs p-2 rounded-xl font-semibold" style={pillStyle}>
                   <span>{`${tr('Contribution', 'योगदान')}: ₹${data.costPerPerson} / ${tr('person', 'व्यक्ति')}`}</span>
                 </div>
               )}

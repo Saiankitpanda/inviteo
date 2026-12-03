@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { X, ZoomIn, ZoomOut, Check, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useAppTheme } from '@/lib/context/ThemeContext';
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
 
 interface ImageCropperModalProps {
   isOpen: boolean;
@@ -26,6 +27,8 @@ export function ImageCropperModal({ isOpen, onClose, onSave }: ImageCropperModal
       setError(null);
     }
   }, [isOpen]);
+
+  useEscapeKey(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -84,9 +87,9 @@ export function ImageCropperModal({ isOpen, onClose, onSave }: ImageCropperModal
       role="dialog"
       aria-modal="true"
       aria-label={tr('Upload and crop cover image', 'कवर इमेज अपलोड और क्रॉप करें')}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4"
     >
-      <div className="w-full sm:max-w-lg bg-surface border border-border rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl">
+      <div className="w-full sm:max-w-lg max-h-[calc(100dvh-5rem)] overflow-y-auto bg-surface border border-border rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-bold text-foreground">{tr('Custom Cover Image', 'अपनी कवर इमेज')}</h3>
           <button

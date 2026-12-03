@@ -267,3 +267,12 @@
 - Custom decoration input accepts emoji only (`lib/emojiToken.ts`), on create, on PATCH, and when rendering saved events, so text such as "abc" no longer repeats over the cover.
 - Host announcements and polls now show on `/i/[token]` (new `GET`/`POST /api/invitations/[token]/updates`; honours the password unlock). Signed-in guests vote once per option set; results appear after voting or when a poll is closed.
 - Event announcement and poll routes now require a co-host or owner for GET, create and delete, and take the author or voter from the verified caller.
+
+## Modals, sample page, owner row and landing polish — 2026-12-03
+- Event Details (sample), Full invitation preview (create) and the cover cropper now sit at `z-[110]`, above the sticky header (`z-[80]`). The card scrolls inside the dialog with the close button pinned, and Escape closes all three (`lib/hooks/useEscapeKey.ts`).
+- Custom emoji input validates with `Intl.Segmenter` (`lib/emojiToken.ts`): every grapheme must be an emoji, so "abc" is rejected with an inline message on `/sample` and on create. Pasting several emoji adds each one.
+- The four sample invites have their own dates (Dec 19, Dec 26, Jan 9, Jan 16 IST); the 1:00 AM / Dec 13 placeholder is gone and the calendar link matches the card.
+- Guide pills choose dark or white ink by WCAG contrast against the pill colour (`lib/contrast.ts`). The sample details modal no longer repeats the same guide list under the pills.
+- Owner row under Co-hosts shows the owner's name, email and phone: `GET /members` fills them from the Firebase account (or the signed-in owner) when the stored member has none.
+- Invite & Share tab uses the full content width. Theme orbit "Use" links show on the front and hovered card and are only clickable there, so a neighbouring card's Preview no longer steals the click.
+- Home "A few ways an invite can look" band follows dark mode.

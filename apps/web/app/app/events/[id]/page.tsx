@@ -1422,11 +1422,11 @@ export default function ManageEventPage() {
                 <div key={m.id} className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full bg-primary/15 text-primary flex items-center justify-center text-xs font-bold uppercase">
-                      {(m.displayName || '?').slice(0, 1)}
+                      {(m.displayName || m.email || tr('Owner', 'मालिक')).slice(0, 1)}
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-foreground">
-                        {m.displayName}
+                        {m.displayName || m.email || (m.role === 'owner' ? tr('Event owner', 'कार्यक्रम के मालिक') : '')}
                         {m.role === 'owner' && <span className="ml-2 text-[10px] uppercase text-muted">{tr('owner', 'मालिक')}</span>}
                       </p>
                       <p className="text-xs text-muted">
@@ -1507,8 +1507,8 @@ export default function ManageEventPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {filteredGuests.map((g) => (
-                    <tr key={g.id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                  {filteredGuests.map((g, index) => (
+                    <tr key={g.id || `guest-${index}`} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
                       <td className="py-3 px-4 font-medium text-foreground">
                         <div className="flex items-center gap-2">
                           <span className="text-lg leading-none">{(g as any).avatarEmoji || '👤'}</span>
@@ -1657,7 +1657,7 @@ export default function ManageEventPage() {
 
       {/* TAB: INVITE & SHARE */}
       {activeTab === 'invite' && (
-        <div className="max-w-2xl space-y-6">
+        <div className="space-y-6">
           <Card>
             <div className="flex items-center justify-between mb-1">
               <h2 className="text-base font-serif font-bold text-foreground flex items-center gap-2">
@@ -1736,9 +1736,9 @@ export default function ManageEventPage() {
                   {tr('Quick Autofill from Saved Contacts', 'सेव किए कॉन्टैक्ट से झटपट भरें')}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {savedContacts.slice(0, 6).map((c) => (
+                  {savedContacts.slice(0, 6).map((c, index) => (
                     <button
-                      key={`${c.name}-${c.phone}`}
+                      key={`${c.name}-${c.phone}-${index}`}
                       type="button"
                       onClick={() => {
                         setContactName(c.name);
@@ -1773,8 +1773,8 @@ export default function ManageEventPage() {
                   required
                 />
                 <datalist id="inviteo-saved-contacts">
-                  {savedContacts.map((c) => (
-                    <option key={`${c.name}-${c.phone}`} value={c.name} />
+                  {savedContacts.map((c, index) => (
+                    <option key={`${c.name}-${c.phone}-${index}`} value={c.name} />
                   ))}
                 </datalist>
               </div>
@@ -1803,7 +1803,7 @@ export default function ManageEventPage() {
             <h3 className="text-xs font-semibold text-muted uppercase tracking-wider">
               {tr(`Track Responses for Sent Invitations (${guests.length})`, `भेजे गए निमंत्रणों के जवाब ट्रैक करें (${guests.length})`)}
             </h3>
-            {guests.map((g) => {
+            {guests.map((g, index) => {
               const phone = String((g as any).phoneNumber || '').replace(/[^0-9+]/g, '');
               const waText = encodeURIComponent(
                 tr(
@@ -1818,7 +1818,7 @@ export default function ManageEventPage() {
                 )
               );
               return (
-                <Card key={g.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <Card key={g.id || `guest-${index}`} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
                       <span>{(g as any).avatarEmoji || '💌'}</span>

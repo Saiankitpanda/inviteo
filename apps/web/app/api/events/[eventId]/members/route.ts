@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminDb } from '@/lib/firebase/admin';
-import { requireEventRole } from '@/lib/server/auth';
+import { adminAuth, adminDb } from '@/lib/firebase/admin';
+import { requireEventRole, type VerifiedCaller } from '@/lib/server/auth';
 
 // Co-host membership for an event. The owner (role 'owner') is created by
 // EventService. Co-hosts can edit event details, guests and reminders;
@@ -19,6 +19,44 @@ function memberDocId(email?: string, phoneNumber?: string): string {
   return adminDb.collection('events').doc().id;
 }
 
+function nameFromEmail(email?: string | null): string {
+  const local = (email || '').split('@')[0].replace(/[._-]+/g, ' ').trim();
+  return local ? local.replace(/\b\w/g, (c) => c.toUpperCase()) : '';
+}
+
+// The owner member is written before profile details are known, so fill the
+// name, email and phone from the account at read time.
+async function withOwnerProfile(
+  member: Record<string, any>,
+  caller: VerifiedCaller
+): Promise<Record<string, any>> {
+  if (member.role !== 'owner' || (member.displayName && (member.email || member.phoneNumber))) return member;
+  const uid = String(member.userId || member.id || '');
+  let name: string = member.displayName || '';
+  let email: string | null = member.email || null;
+  let phone: string | null = member.phoneNumber || null;
+  if (uid) {
+    try {
+      const user = await adminAuth.getUser(uid);
+      name = name || user.displayName || '';
+      email = email || user.email || null;
+      phone = phone || user.phoneNumber || null;
+    } catch {
+      // Account lookup is best effort; fall back to the signed-in caller below.
+    }
+  }
+  if (caller.uid === uid) {
+    email = email || caller.email;
+    phone = phone || caller.phoneNumber;
+  }
+  return {
+    ...member,
+    displayName: name || nameFromEmail(email) || member.displayName || '',
+    ...(email ? { email } : {}),
+    ...(phone ? { phoneNumber: phone } : {}),
+  };
+}
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ eventId: string }> }
@@ -33,7 +71,7 @@ export async function GET(
       .collection('members')
       .orderBy('addedAt', 'asc')
       .get();
-    const members = snap.docs.map((d) => d.data());
+    const members = await Promise.all(snap.docs.map((d) => withOwnerProfile(d.data(), authCheck.caller)));
     return NextResponse.json({ success: true, members });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

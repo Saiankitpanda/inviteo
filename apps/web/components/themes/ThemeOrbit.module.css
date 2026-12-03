@@ -64,12 +64,16 @@
   font-weight: 700;
   text-decoration: none;
   opacity: 0;
+  pointer-events: none;
   cursor: pointer;
+  white-space: nowrap;
 }
 
+.card[data-front='true'] .use,
 .card:hover .use,
 .card:focus-within .use {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .selected {

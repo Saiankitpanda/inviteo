@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { updateEventSchema } from '@inviteo/domain';
 import { mergeEventUpdate } from '../lib/server/mergeEventUpdate';
-import { isEmojiToken, onlyEmojiTokens } from '../lib/emojiToken';
+import { isEmojiToken, onlyEmojiTokens, splitEmojiTokens } from '../lib/emojiToken';
+import { readableInk } from '../lib/contrast';
 
 describe('updateEventSchema', () => {
   it('does not inject defaults for fields the edit did not send', () => {
@@ -54,5 +55,28 @@ describe('emoji tokens', () => {
     expect(onlyEmojiTokens(['🎉', 'abc', '🥂'], 6)).toEqual(['🎉', '🥂']);
     expect(onlyEmojiTokens(['🎉', '🥂', '🎂'], 2)).toEqual(['🎉', '🥂']);
     expect(onlyEmojiTokens('nope')).toEqual([]);
+  });
+});
+
+describe('emoji input splitting', () => {
+  it('splits pasted emoji and rejects any text', () => {
+    expect(splitEmojiTokens('🎉🎊 🥂')).toEqual(['🎉', '🎊', '🥂']);
+    expect(splitEmojiTokens('👍🏽')).toEqual(['👍🏽']);
+    expect(splitEmojiTokens('1️⃣')).toEqual(['1️⃣']);
+    expect(splitEmojiTokens('🎉abc')).toBeNull();
+    expect(splitEmojiTokens('abc')).toBeNull();
+    expect(splitEmojiTokens('<script>')).toBeNull();
+    expect(splitEmojiTokens('   ')).toBeNull();
+    expect(isEmojiToken('🎉🎊')).toBe(false);
+  });
+});
+
+describe('readableInk', () => {
+  it('picks dark ink on bright pills and white ink on dark ones', () => {
+    expect(readableInk('#d7ff00')).toBe('#151515');
+    expect(readableInk('#ff764a')).toBe('#151515');
+    expect(readableInk('#8cffcb')).toBe('#151515');
+    expect(readableInk('#151515')).toBe('#ffffff');
+    expect(readableInk('not-a-colour')).toBe('#151515');
   });
 });

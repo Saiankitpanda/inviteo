@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   getThemeById,
@@ -14,7 +14,9 @@ import { DirectionalRsvp, RsvpChoice } from '@/components/rsvp/DirectionalRsvp';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { useAppTheme } from '@/lib/context/ThemeContext';
-import { Sparkles, ArrowLeft, Calendar, CheckCircle2, Maximize2, X, MapPin, Shirt, Utensils, Car, BedDouble } from 'lucide-react';
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
+import { splitEmojiTokens } from '@/lib/emojiToken';
+import { Sparkles, ArrowLeft, Calendar, CheckCircle2, Maximize2, X } from 'lucide-react';
 
 interface SamplePreset {
   id: string;
@@ -33,7 +35,10 @@ interface SamplePreset {
   parkingInfo: string;
   accommodationInfo: string;
   emojis: string[];
+  startAt: string;
 }
+
+const SAMPLE_TIME_ZONE = 'Asia/Kolkata';
 
 const SAMPLE_PRESETS: SamplePreset[] = [
   {
@@ -54,6 +59,7 @@ const SAMPLE_PRESETS: SamplePreset[] = [
     parkingInfo: 'Valet parking at main gate',
     accommodationInfo: 'Nearby stays on 12th Main',
     emojis: ['🥂', '🎶', '✨', '🍕'],
+    startAt: '2026-12-19T18:30:00+05:30',
   },
   {
     id: 'disco',
@@ -73,6 +79,7 @@ const SAMPLE_PRESETS: SamplePreset[] = [
     parkingInfo: 'Street parking on 16th Road',
     accommodationInfo: 'Guest rooms available on request',
     emojis: ['🪩', '🎧', '🔥', '🍸'],
+    startAt: '2026-12-26T22:00:00+05:30',
   },
   {
     id: 'wedding',
@@ -92,6 +99,7 @@ const SAMPLE_PRESETS: SamplePreset[] = [
     parkingInfo: 'Complimentary valet at East Pavilion',
     accommodationInfo: 'Group block at Lakeview Heritage Hotel',
     emojis: ['💐', '🪔', '💃', '🥂'],
+    startAt: '2027-01-09T19:00:00+05:30',
   },
   {
     id: 'beach',
@@ -111,6 +119,7 @@ const SAMPLE_PRESETS: SamplePreset[] = [
     parkingInfo: 'Beachfront lot next to shack',
     accommodationInfo: 'Cottages reserved 2 mins walk away',
     emojis: ['🌊', '🔥', '🎸', '🥥'],
+    startAt: '2027-01-16T17:30:00+05:30',
   },
 ];
 
@@ -132,9 +141,12 @@ export default function SampleInvitationPage() {
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [selectedEmojis, setSelectedEmojis] = useState<string[]>(SAMPLE_PRESETS[0].emojis);
   const [customEmojiInput, setCustomEmojiInput] = useState('');
+  const [emojiError, setEmojiError] = useState(false);
+  const closeDetailsModal = useCallback(() => setDetailsModalOpen(false), []);
+  useEscapeKey(detailsModalOpen, closeDetailsModal);
 
   const activePreset = SAMPLE_PRESETS.find((p) => p.id === presetId) || SAMPLE_PRESETS[0];
-  const sampleStart = '2026-12-12T13:30:00.000Z';
+  const sampleStart = activePreset.startAt;
   const sampleCalendarUrl = buildGoogleCalendarUrl({
     title,
     startAt: sampleStart,
@@ -167,6 +179,7 @@ export default function SampleInvitationPage() {
       setHostName(presetMatch.hostName);
       setTitle(presetMatch.title);
       setDescription(presetMatch.description);
+      setSelectedEmojis(presetMatch.emojis);
       return;
     }
     setPresetId('');
@@ -234,8 +247,8 @@ export default function SampleInvitationPage() {
                 key={p.id}
                 title={p.title}
                 description={`${p.locationName}`}
-                startAt="2026-12-12T19:30:00.000Z"
-                timeZone="Asia/Kolkata"
+                startAt={p.startAt}
+                timeZone={SAMPLE_TIME_ZONE}
                 accentColor={presetTheme.colors.primary}
                 textColor={presetTheme.colors.onPrimary}
                 hostName={p.hostName}
@@ -357,9 +370,17 @@ export default function SampleInvitationPage() {
                 e.preventDefault();
                 const val = customEmojiInput.trim();
                 if (!val) return;
-                if (!selectedEmojis.includes(val)) {
-                  setSelectedEmojis((prev) => [...prev.slice(-5), val]);
+                const tokens = splitEmojiTokens(val);
+                if (!tokens) {
+                  setEmojiError(true);
+                  return;
                 }
+                setEmojiError(false);
+                setSelectedEmojis((prev) => {
+                  const next = [...prev];
+                  for (const token of tokens) if (!next.includes(token)) next.push(token);
+                  return next.slice(-6);
+                });
                 setCustomEmojiInput('');
               }}
               className="inline-flex items-center gap-1 ml-auto"
@@ -367,7 +388,11 @@ export default function SampleInvitationPage() {
               <input
                 type="text"
                 value={customEmojiInput}
-                onChange={(e) => setCustomEmojiInput(e.target.value)}
+                onChange={(e) => {
+                  setCustomEmojiInput(e.target.value);
+                  setEmojiError(false);
+                }}
+                aria-invalid={emojiError}
                 placeholder={tr('Add emoji...', 'इमोजी जोड़ें...')}
                 aria-label={tr('Add custom emoji', 'अपनी इमोजी जोड़ें')}
                 className="w-24 h-8 px-2.5 rounded-full border border-border bg-canvas text-xs text-foreground"
@@ -379,6 +404,11 @@ export default function SampleInvitationPage() {
                 {tr('Add', 'जोड़ें')}
               </button>
             </form>
+            {emojiError && (
+              <p role="alert" className="basis-full text-right text-[11px] text-red-500">
+                {tr('Only emoji can be added here, not text.', 'यहां सिर्फ़ इमोजी जोड़े जा सकते हैं, टेक्स्ट नहीं।')}
+              </p>
+            )}
           </div>
 
           <div className={showFullInline ? 'space-y-6' : 'grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch'}>
@@ -405,8 +435,8 @@ export default function SampleInvitationPage() {
                     effectId,
                     accentColor: activeTheme.colors.primary,
                     coverPath,
-                    startAt: '2026-12-12T19:30:00.000Z',
-                    timeZone: 'Asia/Kolkata',
+                    startAt: activePreset.startAt,
+                    timeZone: SAMPLE_TIME_ZONE,
                     locationName: activePreset.locationName,
                     address: activePreset.address,
                     dressCode: activePreset.dressCode,
@@ -475,17 +505,17 @@ export default function SampleInvitationPage() {
       {/* Full Event Details Modal when clicking the 3D preview card */}
       {detailsModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto"
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4 pb-4 pt-20"
           role="dialog"
           aria-modal="true"
           aria-label={tr(`Event details for ${title}`, `${title} की जानकारी`)}
           onClick={() => setDetailsModalOpen(false)}
         >
           <div
-            className="relative w-full max-w-2xl my-8 space-y-4"
+            className="relative flex max-h-full w-full max-w-2xl flex-col gap-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex justify-end">
+            <div className="flex shrink-0 justify-end">
               <button
                 type="button"
                 onClick={() => setDetailsModalOpen(false)}
@@ -495,6 +525,7 @@ export default function SampleInvitationPage() {
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <div className="min-h-0 overflow-y-auto overscroll-contain rounded-3xl">
             <InviteCardRenderer
               data={{
                 title,
@@ -504,8 +535,8 @@ export default function SampleInvitationPage() {
                 effectId,
                 accentColor: activeTheme.colors.primary,
                 coverPath,
-                startAt: '2026-12-12T19:30:00.000Z',
-                timeZone: 'Asia/Kolkata',
+                startAt: activePreset.startAt,
+                timeZone: SAMPLE_TIME_ZONE,
                 locationName: activePreset.locationName,
                 address: activePreset.address,
                 dressCode: activePreset.dressCode,
@@ -515,15 +546,8 @@ export default function SampleInvitationPage() {
                 emojiDecorations: selectedEmojis,
                 hostName,
               }}
-            >
-              <div className="pt-3 border-t border-current/15 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs opacity-90">
-                <div className="flex items-center gap-2"><MapPin className="w-3.5 h-3.5 shrink-0" /> {activePreset.address}</div>
-                <div className="flex items-center gap-2"><Shirt className="w-3.5 h-3.5 shrink-0" /> {activePreset.dressCode}</div>
-                <div className="flex items-center gap-2"><Utensils className="w-3.5 h-3.5 shrink-0" /> {activePreset.foodSituation}</div>
-                <div className="flex items-center gap-2"><Car className="w-3.5 h-3.5 shrink-0" /> {activePreset.parkingInfo}</div>
-                <div className="flex items-center gap-2 sm:col-span-2"><BedDouble className="w-3.5 h-3.5 shrink-0" /> {activePreset.accommodationInfo}</div>
-              </div>
-            </InviteCardRenderer>
+            />
+            </div>
           </div>
         </div>
       )}

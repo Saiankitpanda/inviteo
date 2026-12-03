@@ -132,6 +132,16 @@
   padding-bottom: 64px;
 }
 
+:global(.dark) .gallery {
+  background: #1d1d1d;
+  color: #f5f2ea;
+  --muted: #a6a6a6;
+  --text: #f5f2ea;
+  --focus: #d7ff00;
+  border-top: 1px solid #2c2c2c;
+  border-bottom: 1px solid #2c2c2c;
+}
+
 .galleryHead,
 .journeyHead {
   display: flex;
