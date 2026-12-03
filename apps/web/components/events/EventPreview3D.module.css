@@ -43,6 +43,8 @@
   z-index: 0;
   border-radius: 16px;
   overflow: hidden;
+  transform: translateZ(-1px);
+  transform-style: flat;
   background-color: var(--event-card-bg, #c9d4f8);
   box-shadow: 0 22px 25px -14px rgba(40, 40, 50, 0.45);
 }
@@ -147,7 +149,7 @@
 
 .previewDate {
   position: absolute;
-  z-index: 3;
+  z-index: 6;
   top: 8px;
   right: 10px;
   width: 44px;

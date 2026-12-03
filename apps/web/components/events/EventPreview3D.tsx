@@ -22,6 +22,10 @@ interface EventPreview3DProps {
   /** Theme badge colour, used when the accent itself turns the card gray. */
   badgeColor?: string;
   textColor?: string;
+  /** Invite ink. Used as-is so theme text stays black on the pastel card. */
+  inkColor?: string;
+  /** Display font shared with the full invite title. */
+  titleFont?: string;
   /** Same background effect the create-invite cover draws. */
   effect?: BackgroundEffectId | '';
   hostName?: string;
@@ -53,6 +57,8 @@ export function EventPreview3D({
   accentColor = '#151515',
   badgeColor,
   textColor = '#ffffff',
+  inkColor,
+  titleFont,
   effect = 'none',
   hostName,
   metaText,
@@ -69,7 +75,8 @@ export function EventPreview3D({
   const { tr, locale } = useAppTheme();
   const resolvedActionLabel = actionLabel ?? tr('Open Event', 'इवेंट खोलें');
   const isFeature = featureStep !== undefined;
-  const { fill, fg } = previewCardColors(accentColor, { text: textColor, badge: badgeColor });
+  const { fill, fg: contrastFg } = previewCardColors(accentColor, { text: textColor, badge: badgeColor });
+  const fg = inkColor || contrastFg;
   const month = badgeTop ?? (isFeature ? tr('STEP', 'स्टेप') : localizeMonthBadge(badgeMonth(startAt, timeZone), locale) ?? tr('TBA', 'तय नहीं'));
   const day = badgeBottom ?? (isFeature ? String(featureStep).padStart(2, '0') : badgeDay(startAt, timeZone) ?? '--');
 
@@ -102,11 +109,13 @@ export function EventPreview3D({
         </div>
         <div className={styles.previewContent}>
           {isFeature ? (
-            <h3 className={styles.previewTitle}>
+            <h3 className={styles.previewTitle} style={titleFont ? { fontFamily: titleFont } : undefined}>
               {featureStep}. {title}
             </h3>
           ) : (
-            <span className={styles.previewTitle}>{title || tr('Untitled Event', 'बिना शीर्षक का इवेंट')}</span>
+            <span className={styles.previewTitle} style={titleFont ? { fontFamily: titleFont } : undefined}>
+              {title || tr('Untitled Event', 'बिना शीर्षक का इवेंट')}
+            </span>
           )}
           <p className={styles.previewDescription}>
             {description || metaText || tr('Tap to view event details and RSVP.', 'इवेंट की जानकारी देखने और RSVP करने के लिए टैप करें।')}

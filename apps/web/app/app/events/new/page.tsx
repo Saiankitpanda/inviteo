@@ -39,7 +39,9 @@ import {
   FontOptionId,
   BackgroundEffectId,
   getThemeById,
+  getFontById,
 } from '@/lib/themes';
+import { previewCardColors } from '@/lib/pastel';
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { CollaboratorInvite, type CollaboratorDraft } from '@/components/events/CollaboratorInvite';
@@ -1087,7 +1089,13 @@ export default function NewEventPage() {
                 aria-pressed={themeId === theme.id}
                 onClick={() => applyTheme(theme.id)}
                 className={`rounded-xl border p-2.5 min-h-[76px] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${themeId === theme.id ? 'border-[#D7FF00]' : 'border-[#3a3a3a]'}`}
-                style={{ backgroundColor: theme.colors.canvas, color: theme.colors.text }}
+                style={{
+                  backgroundColor: previewCardColors(theme.colors.primary, {
+                    badge: theme.colors.badgeBg,
+                    text: '#151515',
+                  }).fill,
+                  color: '#151515',
+                }}
               >
                 <span className="block text-[10px] uppercase tracking-wider opacity-70">{hindi ? THEME_CATEGORY_HI[theme.category] ?? theme.category : theme.category}</span>
                 <span className="block text-xs font-bold mt-2">{themeName(theme.id, theme.name)}</span>
@@ -1305,6 +1313,8 @@ export default function NewEventPage() {
       accentColor={previewAccent}
       badgeColor={styleMode === 'predefined' && themeId ? previewTheme.colors.badgeBg : undefined}
       textColor={previewInk}
+      inkColor="#151515"
+      titleFont={getFontById(previewFont).displayFont}
       effect={previewEffect}
       metaText={previewLocation}
       coverImage={styleMode === 'custom' ? customCoverUrl || undefined : undefined}

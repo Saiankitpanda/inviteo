@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { cardPalette } from '@/lib/contrast';
+import { cardPalette, contrastRatio } from '@/lib/contrast';
+import { previewCardColors } from '@/lib/pastel';
 import { Calendar, MapPin, Video, Shirt, Utensils, Car, BedDouble, Lock } from 'lucide-react';
 import {
   getThemeById,
@@ -62,7 +63,7 @@ export function InviteCardRenderer({
   const autoColor = suggestColorFromText(data.title, data.description);
   const primary = data.accentColor || (isGenericTheme ? autoColor : theme.colors.primary);
 
-  const rawCoverSrc = data.coverPath || theme.coverPath;
+  const rawCoverSrc = data.coverPath || undefined;
   const [coverFailed, setCoverFailed] = React.useState(false);
   React.useEffect(() => {
     setCoverFailed(false);
@@ -84,10 +85,14 @@ export function InviteCardRenderer({
       : null;
 
   const palette = cardPalette({ ...theme.colors, primary });
+  const ink = '#151515';
+  const cardFill = previewCardColors(primary, { badge: theme.colors.badgeBg, text: ink }).fill;
+  const surfaceBg = contrastRatio(ink, theme.colors.surface) >= 4.5 ? theme.colors.surface : '#ffffff';
+  const pillBg = contrastRatio(ink, palette.pillBg) >= 4.5 ? palette.pillBg : '#f4f1ea';
   const pillStyle = {
-    backgroundColor: palette.pillBg,
-    color: palette.pillText,
-    border: `1px solid ${palette.rule}`,
+    backgroundColor: pillBg,
+    color: ink,
+    border: `1px solid ${contrastRatio(ink, palette.rule) >= 3 ? palette.rule : '#e4e0d8'}`,
   };
 
   const radiusClass =
@@ -119,9 +124,9 @@ export function InviteCardRenderer({
       <div
         className={`relative rounded-3xl border overflow-hidden ${styles.card3dInner}`}
         style={{
-          backgroundColor: theme.colors.canvas,
+          backgroundColor: coverSrc || solidCover ? theme.colors.canvas : cardFill,
           borderColor: theme.colors.border,
-          color: theme.colors.text,
+          color: ink,
           fontFamily: '"Nunito", system-ui, sans-serif',
           ['--invite-primary' as string]: primary,
           ['--invite-on-primary' as string]: theme.colors.onPrimary,
@@ -140,9 +145,7 @@ export function InviteCardRenderer({
           <div
             className="w-full h-full"
             style={{
-              background: solidCover
-                ? primary
-                : `linear-gradient(155deg, ${primary} 0%, color-mix(in srgb, ${primary} 45%, ${theme.colors.canvas}) 52%, ${theme.colors.canvas} 100%)`,
+              background: solidCover ? primary : cardFill,
             }}
           />
         )}
@@ -151,7 +154,7 @@ export function InviteCardRenderer({
             className="absolute top-3.5 left-3.5 z-[4] flex flex-col items-center justify-center rounded-2xl bg-white/95 px-3 py-1.5 shadow-md border border-black/10"
             aria-hidden="true"
           >
-            <span className="text-[10px] font-extrabold tracking-wider uppercase leading-none" style={{ color: palette.accent }}>
+            <span className="text-[10px] font-extrabold tracking-wider uppercase leading-none" style={{ color: ink }}>
               {badgeMonth}
             </span>
             <span className="text-lg font-black leading-tight text-[#151515]">
@@ -162,14 +165,12 @@ export function InviteCardRenderer({
         {data.emojiDecorations && data.emojiDecorations.length > 0 && (
           <EmojiWallpaper emojis={data.emojiDecorations} variant="cover" />
         )}
-        <div
-          className="absolute inset-0"
-          style={{
-            background: solidCover
-              ? `linear-gradient(to top, ${theme.colors.canvas} 0%, transparent 18%)`
-              : `linear-gradient(to top, ${theme.colors.canvas} 6%, transparent 65%)`,
-          }}
-        />
+        {coverSrc && (
+          <div
+            className="absolute inset-0"
+            style={{ background: `linear-gradient(to top, ${theme.colors.canvas} 6%, transparent 65%)` }}
+          />
+        )}
         <CoverEffect effect={effect} primary={primary} />
       </div>
 
@@ -198,9 +199,9 @@ export function InviteCardRenderer({
           <span
             className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium backdrop-blur-md border ${radiusClass}`}
             style={{
-              backgroundColor: theme.colors.surface,
+              backgroundColor: surfaceBg,
               borderColor: theme.colors.border,
-              color: theme.colors.text,
+              color: ink,
             }}
           >
             <Lock className="w-3 h-3" />
@@ -214,18 +215,19 @@ export function InviteCardRenderer({
         <div
           className="p-4 sm:p-6 rounded-2xl border-0 space-y-4"
           style={{
-            backgroundColor: theme.colors.surface,
+            backgroundColor: surfaceBg,
+            color: ink,
           }}
         >
           <div className="space-y-1.5">
             {data.hostName && (
-              <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: palette.kicker }}>
+              <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: ink }}>
                 {tr('Hosted by', 'मेज़बान:')} {data.hostName}
               </p>
             )}
             <h2
               className={`${data.compact ? 'text-xl' : 'text-2xl'} font-bold leading-tight break-words`}
-              style={{ fontFamily: font.displayFont, color: palette.title }}
+              style={{ fontFamily: font.displayFont, color: ink }}
             >
               {data.title || tr('Your Event Title', 'आपके कार्यक्रम का शीर्षक')}
             </h2>
@@ -234,26 +236,26 @@ export function InviteCardRenderer({
           {/* Date & Location */}
           <div className={`grid gap-3 text-sm ${data.compact ? 'grid-cols-1' : 'grid-cols-2'}`}>
             <div className="flex items-start gap-2.5">
-              <Calendar className="w-4 h-4 mt-0.5 shrink-0" style={{ color: palette.accent }} />
+              <Calendar className="w-4 h-4 mt-0.5 shrink-0" style={{ color: ink }} />
               <div className="min-w-0">
                 <p className="font-medium break-words">{formattedDate}</p>
                 {data.timeZone && (
-                  <p className="text-xs" style={{ color: palette.quiet }}>{data.timeZone}</p>
+                  <p className="text-xs" style={{ color: ink }}>{data.timeZone}</p>
                 )}
               </div>
             </div>
 
             <div className="flex items-start gap-2.5">
               {data.isOnline ? (
-                <Video className="w-4 h-4 mt-0.5 shrink-0" style={{ color: palette.accent }} />
+                <Video className="w-4 h-4 mt-0.5 shrink-0" style={{ color: ink }} />
               ) : (
-                <MapPin className="w-4 h-4 mt-0.5 shrink-0" style={{ color: palette.accent }} />
+                <MapPin className="w-4 h-4 mt-0.5 shrink-0" style={{ color: ink }} />
               )}
               <div className="min-w-0">
                 <p className="font-medium break-words">
                   {data.locationName || (data.isOnline ? tr('Online Gathering', 'ऑनलाइन आयोजन') : tr('Venue TBA', 'स्थान जल्द बताया जाएगा'))}
                 </p>
-                <p className="text-xs break-words" style={{ color: palette.quiet }}>
+                <p className="text-xs break-words" style={{ color: ink }}>
                   {data.hideUntilRsvp
                     ? tr('Exact address revealed after RSVP', 'सही पता RSVP के बाद दिखेगा')
                     : data.address || (data.isOnline ? tr('Link shared with guests', 'लिंक मेहमानों के साथ साझा किया जाएगा') : tr('Location details', 'स्थान की जानकारी'))}
@@ -263,7 +265,7 @@ export function InviteCardRenderer({
           </div>
 
           {data.description && (
-            <p className="text-sm leading-relaxed whitespace-pre-line break-words" style={{ color: palette.quiet }}>
+            <p className="text-sm leading-relaxed whitespace-pre-line break-words" style={{ color: ink }}>
               {data.description}
             </p>
           )}
