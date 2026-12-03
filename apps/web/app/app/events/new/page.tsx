@@ -27,20 +27,6 @@ import { clientTimeZone } from '@/lib/dates';
 import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
 import { splitEmojiTokens } from '@/lib/emojiToken';
 import {
-  createGoogleMeetLink,
-  createGoogleMeetLinkWithToken,
-  isValidMeetUrl,
-} from '@/lib/googleMeet';
-import {
-  createSharedPhotoAlbumFolder,
-  createSharedPhotoAlbumFolderWithToken,
-} from '@/lib/googleDriveAlbum';
-import {
-  cacheGoogleAccessToken,
-  getGoogleAccessToken,
-  hasCachedGoogleAccessToken,
-} from '@/lib/googleOAuth';
-import {
   getSpotifyRecommendations,
   getTopOfTheWeekSpotify,
   isValidSpotifyUrl,
@@ -379,11 +365,6 @@ export default function NewEventPage() {
   >([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [showDriveHelp, setShowDriveHelp] = useState(false);
-  const [driveBusy, setDriveBusy] = useState(false);
-  const [driveNote, setDriveNote] = useState('');
-  const [meetBusy, setMeetBusy] = useState(false);
-  const [meetNote, setMeetNote] = useState('');
-  const [googleConnected, setGoogleConnected] = useState(false);
   const [missedField, setMissedField] = useState<string | null>(null);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const closePreviewModal = useCallback(() => setPreviewModalOpen(false), []);
@@ -609,38 +590,6 @@ export default function NewEventPage() {
     return () => clearTimeout(timer);
   }, [address, locationName, isOnline, showSuggestions]);
 
-  useEffect(() => {
-    setGoogleConnected(hasCachedGoogleAccessToken());
-  }, [user]);
-
-  const handleAutoCreateDriveFolder = async () => {
-    setDriveBusy(true);
-    setDriveNote(
-      googleConnected
-        ? tr('Creating shared Google Drive folder automatically...', 'शेयर्ड Google Drive फ़ोल्डर अपने आप बनाया जा रहा है...')
-        : tr('Connecting Google once to create your shared Drive folder...', 'आपका शेयर्ड Drive फ़ोल्डर बनाने के लिए एक बार Google कनेक्ट किया जा रहा है...')
-    );
-    try {
-      const created = await createSharedPhotoAlbumFolder(
-        title.trim() || 'inviteo Event',
-        user
-      );
-      setDriveAlbumUrl(created.url);
-      setShowPhotos(true);
-      setGoogleConnected(true);
-      setDriveNote(tr('Shared Google Drive folder created & linked automatically.', 'शेयर्ड Google Drive फ़ोल्डर बन गया और अपने आप जुड़ गया।'));
-    } catch (err) {
-      setDriveNote(
-        err instanceof Error
-          ? err.message
-          : tr('Could not auto-create Drive folder. You can still paste a Drive link below.', 'Drive फ़ोल्डर अपने आप नहीं बन सका। आप नीचे Drive लिंक पेस्ट कर सकते हैं।')
-      );
-      setShowDriveHelp(true);
-    } finally {
-      setDriveBusy(false);
-    }
-  };
-
   const toggleEmoji = (emoji: string) => {
     setEmojiDecorations((current) =>
       current.includes(emoji)
@@ -752,7 +701,7 @@ export default function NewEventPage() {
         return;
       }
       if (formatChoice === 'online' && !onlineUrl.trim()) {
-        pointToMissedField('onlineUrl', 'essentials', 'Missing step (Essentials): Add or generate a Google Meet link.');
+        pointToMissedField('onlineUrl', 'essentials', 'Missing step (Essentials): Add a meeting link.');
         return;
       }
       if (startAt) {
@@ -788,38 +737,9 @@ export default function NewEventPage() {
     setError(null);
     setLoading(true);
     try {
-      let meet = onlineUrl.trim();
-      let album = driveAlbumUrl.trim();
-      let photos = showPhotos;
-      let googleWarning = '';
-      const needMeet = isOnline && !isValidMeetUrl(meet);
-      const needDrive = photos && !isValidDriveUrl(album);
-      if (needMeet || needDrive) {
-        try {
-          const token = await getGoogleAccessToken(user);
-          cacheGoogleAccessToken(token, user?.email);
-          if (needMeet) {
-            const created = await createGoogleMeetLinkWithToken(token, {
-              title,
-              startAt,
-              timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-            });
-            meet = created.meetUrl;
-            setOnlineUrl(meet);
-          }
-          if (needDrive) {
-            const created = await createSharedPhotoAlbumFolderWithToken(
-              token,
-              `${title.trim() || 'Event'} — Photos`,
-            );
-            album = created.url;
-            setDriveAlbumUrl(album);
-          }
-          setGoogleConnected(true);
-        } catch (err) {
-          googleWarning = err instanceof Error ? err.message : tr('Google Drive or Meet could not be created.', 'Google Drive या Meet नहीं बन सके।');
-        }
-      }
+      const meet = onlineUrl.trim();
+      const album = driveAlbumUrl.trim();
+      const photos = showPhotos;
       const usingPreset = styleMode === 'predefined' && Boolean(themeId);
       const usingCustom = styleMode === 'custom';
       const chosen = usingPreset ? getThemeById(themeId) : null;
@@ -912,13 +832,6 @@ export default function NewEventPage() {
             }).catch(() => null),
           ),
         );
-      }
-      if (googleWarning) {
-        try {
-          sessionStorage.setItem('inviteo-google-note', googleWarning);
-        } catch {
-          // ignore
-        }
       }
       router.push(`/app/events/${data.event.id}${publishNow ? '?published=1' : ''}`);
     } catch (err: unknown) {
@@ -1120,52 +1033,6 @@ export default function NewEventPage() {
               if (missedField === 'onlineUrl') setMissedField(null);
             }}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              isLoading={meetBusy}
-              onClick={async () => {
-                setMeetNote(
-                  googleConnected
-                    ? tr('Generating Google Meet link automatically...', 'Google Meet लिंक अपने आप बनाया जा रहा है...')
-                    : tr('Connecting Google once to create your Meet link...', 'आपका Meet लिंक बनाने के लिए एक बार Google कनेक्ट किया जा रहा है...')
-                );
-                setMeetBusy(true);
-                try {
-                  const created = await createGoogleMeetLink(
-                    {
-                      title: title.trim() || 'inviteo gathering',
-                      startAt: startAt || undefined,
-                      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-                    },
-                    user
-                  );
-                  setOnlineUrl(created.meetUrl);
-                  setGoogleConnected(true);
-                  if (missedField === 'onlineUrl') setMissedField(null);
-                  setMeetNote(tr('Google Meet link added automatically.', 'Google Meet लिंक अपने आप जुड़ गया।'));
-                } catch (err) {
-                  setMeetNote(err instanceof Error ? err.message : tr('Could not create a Google Meet link.', 'Google Meet लिंक नहीं बन सका।'));
-                } finally {
-                  setMeetBusy(false);
-                }
-              }}
-            >
-              <Video className="w-3.5 h-3.5" /> {tr('Auto-create Google Meet', 'Google Meet अपने आप बनाएं')}
-            </Button>
-            {googleConnected && (
-              <span className="text-[11px] font-semibold text-[#D7FF00]">
-                {tr('✓ Google connected — Meet & Drive automated', '✓ Google कनेक्ट है — Meet और Drive अपने आप')}
-              </span>
-            )}
-          </div>
-          {meetNote && (
-            <p role="status" className="text-xs text-[#FF3D9A]">
-              {meetNote}
-            </p>
-          )}
         </div>
       )}
     </div>
@@ -1784,17 +1651,7 @@ export default function NewEventPage() {
                                 if (missedField === 'driveAlbumUrl') setMissedField(null);
                               }}
                             />
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              type="button"
-                              isLoading={driveBusy}
-                              onClick={handleAutoCreateDriveFolder}
-                            >
-                              {tr('Auto-create Drive Folder', 'Drive फ़ोल्डर अपने आप बनाएं')}
-                            </Button>
                           </div>
-                          {driveNote && <p role="status" className="text-xs text-[#D7FF00]">{driveNote}</p>}
                           {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && <p className="text-xs text-[#FF3D9A]">{tr('Use a Google Drive link.', 'Google Drive लिंक का उपयोग करें।')}</p>}
                           <button type="button" className="text-xs text-[#FF3D9A]" onClick={() => setShowDriveHelp((open) => !open)}>{showDriveHelp ? tr('Hide instructions', 'निर्देश छिपाएं') : dict.event.driveHelpToggle}</button>
                           {showDriveHelp && (

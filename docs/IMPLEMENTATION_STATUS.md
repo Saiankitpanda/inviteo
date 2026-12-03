@@ -4,6 +4,10 @@
 
 ---
 
+## Google unverified warning — 2026-12-03
+- Sign-in asks Google only for name and email, and does not reuse an older Drive or Calendar grant.
+- Creating an event no longer opens Google for Meet or Drive. Hosts paste those links. That is the screen that said “Google hasn’t verified this app”.
+
 ## Homepage steps grid and footer gap — 2026-12-02
 - **Misaligned grid**: on wide screens the "Create → Share → Celebrate" steps started at the viewport edge while the heading was centred (80px apart at 1440px). `.steps { margin: 0 }` overrode the `margin-inline: auto` from `.bleed > *`; it is now `margin: 0 auto`, so heading and steps share the same left edge at every width.
 - **Blank gap above the footer**: `<main>` kept `pb-32` and the footer `mt-16` below the full-bleed dark band (about 190px of paper colour). `AppChrome` now drops the bottom padding on `/` and passes `flush` to `Footer` (no top margin), so the footer starts where the band ends. Other pages are unchanged; the footer's own `pb-36` still clears the dock.

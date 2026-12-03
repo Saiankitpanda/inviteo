@@ -16,12 +16,12 @@ export function GoogleConnectionNote() {
     <p className="text-xs font-semibold text-[#f5f2ea]">
       {connected
         ? tr(
-            'Google stays connected on this device for Drive, Meet, and Calendar.',
-            'Drive, Meet और Calendar के लिए Google इस डिवाइस पर कनेक्टेड रहेगा।'
+            'Paste a Meet or Drive link. inviteo does not ask Google for extra access.',
+            'Meet या Drive लिंक पेस्ट करें। inviteo Google से अतिरिक्त अनुमति नहीं माँगता।'
           )
         : tr(
-            'Drive, Meet, and Calendar share one Google permission. After the first allow, inviteo reuses it.',
-            'Drive, Meet और Calendar एक ही Google परमिशन इस्तेमाल करते हैं। पहली बार अनुमति देने के बाद inviteo उसे दोबारा इस्तेमाल करता है।'
+            'Paste a Meet or Drive link. inviteo does not ask Google for extra access.',
+            'Meet या Drive लिंक पेस्ट करें। inviteo Google से अतिरिक्त अनुमति नहीं माँगता।'
           )}
     </p>
   );

@@ -25,7 +25,11 @@ const GRANTED_KEY = 'inviteo-google-scopes-granted';
 const GOOGLE_EMAIL_KEY = 'inviteo-google-email';
 const GSI_SRC = 'https://accounts.google.com/gsi/client';
 const LOGIN_SCOPES = 'openid email profile';
-const FEATURE_SCOPES = `${DRIVE_SCOPE} ${CALENDAR_EVENTS_SCOPE}`;
+
+/** Sign-in consent. Extra Drive or Calendar scopes make Google show the unverified-app warning. */
+export function googleLoginConsent(): { scope: string; include_granted_scopes: false } {
+  return { scope: LOGIN_SCOPES, include_granted_scopes: false };
+}
 const TOKEN_TTL_MS = 50 * 60 * 1000;
 
 const SILENT_RETRY = new Set([
@@ -106,15 +110,10 @@ export function readGoogleLoginHint(): string | null {
 
 export function buildInviteoGoogleProvider(loginHint?: string | null): GoogleAuthProvider {
   const provider = new GoogleAuthProvider();
-  provider.addScope(DRIVE_SCOPE);
-  provider.addScope(CALENDAR_EVENTS_SCOPE);
   provider.addScope('email');
   provider.addScope('profile');
   const hint = (loginHint || readGoogleLoginHint() || '').trim();
-  provider.setCustomParameters({
-    include_granted_scopes: 'true',
-    ...(hint ? { login_hint: hint } : {}),
-  });
+  provider.setCustomParameters(hint ? { login_hint: hint } : { prompt: 'select_account' });
   return provider;
 }
 
@@ -357,9 +356,11 @@ export function requestGoogleLoginAccessToken(): Promise<string> {
       settled = true;
       run();
     };
+    const consent = googleLoginConsent();
     const client = oauth.initTokenClient({
       client_id: GOOGLE_OAUTH_CLIENT_ID,
-      scope: LOGIN_SCOPES,
+      scope: consent.scope,
+      include_granted_scopes: consent.include_granted_scopes,
       callback: (response) => {
         finish(() => {
           if (response.error || !response.access_token) {
@@ -391,111 +392,11 @@ export function requestGoogleLoginAccessToken(): Promise<string> {
   });
 }
 
-function loadGoogleIdentity(): Promise<void> {
-  if (typeof window === 'undefined') {
-    return Promise.reject(new Error('Google sign-in is only available in the browser.'));
-  }
-  if (window.google?.accounts?.oauth2) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const finish = () => {
-      if (window.google?.accounts?.oauth2) resolve();
-      else reject(new Error('Google sign-in could not load.'));
-    };
-    const existing = document.querySelector<HTMLScriptElement>(`script[src="${GSI_SRC}"]`);
-    if (existing) {
-      if (window.google?.accounts?.oauth2) {
-        resolve();
-        return;
-      }
-      existing.addEventListener('load', finish, { once: true });
-      existing.addEventListener('error', () => reject(new Error('Google sign-in could not load.')), { once: true });
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = GSI_SRC;
-    script.async = true;
-    script.onload = finish;
-    script.onerror = () => reject(new Error('Google sign-in could not load.'));
-    document.head.appendChild(script);
-  });
-}
-
-function requestIdentityToken(prompt: '' | 'consent'): Promise<{ token: string; expiresInMs: number }> {
-  return new Promise((resolve, reject) => {
-    const oauth = window.google?.accounts?.oauth2;
-    if (!oauth) {
-      reject(new Error('Google sign-in could not load.'));
-      return;
-    }
-    const client = oauth.initTokenClient({
-      client_id: GOOGLE_OAUTH_CLIENT_ID,
-      scope: FEATURE_SCOPES,
-      include_granted_scopes: true,
-      callback: (response) => {
-        if (response.error || !response.access_token) {
-          reject(Object.assign(new Error(response.error || 'Google did not return an access token.'), {
-            code: response.error || 'missing_token',
-          }));
-          return;
-        }
-        resolve({
-          token: response.access_token,
-          expiresInMs: Math.max(60, Number(response.expires_in || 3600)) * 1000,
-        });
-      },
-      error_callback: (error) => {
-        reject(Object.assign(new Error(error.message || error.type || 'Google sign-in was interrupted.'), {
-          code: error.type || 'google_error',
-        }));
-      },
-    });
-    client.requestAccessToken({ prompt });
-  });
-}
-
-async function tokenFromFirebasePopup(user?: User | null): Promise<string> {
-  const hint = user?.email || readGoogleLoginHint();
-  if (hint) saveGoogleLoginHint(hint);
-  const provider = buildInviteoGoogleProvider(hint);
-  let result: UserCredential;
-  try {
-    result = await signInWithPopup(auth, provider);
-  } catch (err: unknown) {
-    const code = googleErrorCode(err);
-    if (code === 'auth/popup-blocked') {
-      throw new Error('Allow popups for inviteo, then try again.');
-    }
-    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-      throw new Error('The Google window closed before inviteo could finish. Open it again and finish signing in.');
-    }
-    throw err;
-  }
-  const token = accessTokenFromCredential(result);
-  if (!token) {
-    throw new Error('Google did not return an access token. Try again in a moment.');
-  }
-  cacheGoogleAccessToken(token, result.user?.email || hint);
-  return token;
-}
-
 export async function getGoogleAccessToken(user?: User | null): Promise<string> {
+  if (user?.email) saveGoogleLoginHint(user.email);
   const cached = readCachedGoogleAccessToken();
   if (cached) return cached;
-  try {
-    await loadGoogleIdentity();
-    return await acquireGoogleAccessToken(requestIdentityToken);
-  } catch (err) {
-    const code = googleErrorCode(err);
-    if (
-      canRetryGoogleConsent(err) ||
-      code === 'popup_closed' ||
-      code === 'popup_closed_by_user' ||
-      code === 'access_denied'
-    ) {
-      throw new Error('The Google window closed before inviteo could finish. Open it again and finish signing in.');
-    }
-    return tokenFromFirebasePopup(user);
-  }
+  throw new Error('Paste a Meet or Drive link. inviteo does not ask Google for Drive or Calendar access.');
 }
 
 export async function signInWithGooglePopupOrRedirect(): Promise<{
