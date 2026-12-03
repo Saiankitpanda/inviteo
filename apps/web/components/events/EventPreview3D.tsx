@@ -46,6 +46,8 @@ interface EventPreview3DProps {
   timeZone?: string;
   /** Phone list card: use the full column instead of the tiny two-up size. */
   wide?: boolean;
+  /** Status and guest count, shown under the description. */
+  statusLabel?: string;
 }
 
 export function EventPreview3D({
@@ -71,6 +73,7 @@ export function EventPreview3D({
   /** Explicit IANA zone for the corner date badge (defaults to UTC). */
   timeZone,
   wide = false,
+  statusLabel,
 }: EventPreview3DProps) {
   const { tr, locale } = useAppTheme();
   const resolvedActionLabel = actionLabel ?? tr('Open Event', 'इवेंट खोलें');
@@ -121,6 +124,7 @@ export function EventPreview3D({
             {description || metaText || tr('Tap to view event details and RSVP.', 'इवेंट की जानकारी देखने और RSVP करने के लिए टैप करें।')}
           </p>
           {hostName && <p className={styles.previewMeta}>{tr('By', 'होस्ट:')} {hostName}</p>}
+          {statusLabel && <p className={styles.previewMeta}>{statusLabel}</p>}
           {onSelect ? (
             <button
               type="button"

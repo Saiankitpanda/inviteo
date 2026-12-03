@@ -1,0 +1,300 @@
+.page {
+  padding-bottom: 1.5rem;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 22px;
+}
+
+.heading {
+  margin: 0;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  color: var(--text, #151515);
+}
+
+.sub {
+  margin: 8px 0 0;
+  max-width: 36rem;
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--muted, #777);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.create,
+.calendar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+
+.create {
+  background: #d7ff00;
+  color: #151515;
+}
+
+.calendar {
+  background: transparent;
+  color: var(--text, #151515);
+  border: 1.5px solid currentColor;
+}
+
+.create:hover,
+.calendar:hover {
+  transform: translateY(-1px);
+}
+
+.create:focus-visible,
+.calendar:focus-visible,
+.tab:focus-visible,
+.search input:focus-visible,
+.continue:focus-visible,
+.menuButton:focus-visible,
+.menuList a:focus-visible,
+.menuList button:focus-visible {
+  outline: 3px solid #151515;
+  outline-offset: 2px;
+}
+
+.draft {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 16px;
+  align-items: center;
+  margin-bottom: 22px;
+  padding: 12px 14px;
+  border-radius: 22px;
+  background: #221f1c;
+  color: #f5f2ea;
+}
+
+.draftCopy {
+  min-width: 0;
+}
+
+.draftKicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lime {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #d7ff00;
+  flex: none;
+}
+
+.draftTitle {
+  margin: 6px 0 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.draftWhen {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  color: #bdb7ae;
+}
+
+.continue {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px;
+  color: #d7ff00;
+  font-size: 0.84rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.tabs {
+  display: flex;
+  flex: 1 1 280px;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 4px;
+  border-radius: 16px;
+  background: #221f1c;
+  scrollbar-width: none;
+}
+
+.tab {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #c8c2b8;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  background: #d7ff00;
+  color: #151515;
+}
+
+.search {
+  position: relative;
+  flex: 1 1 200px;
+  max-width: 280px;
+}
+
+.search svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #8a847c;
+}
+
+.search input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px 0 36px;
+  border: 0;
+  border-radius: 16px;
+  background: #221f1c;
+  color: #f5f2ea;
+  font-size: 0.88rem;
+}
+
+.search input::placeholder {
+  color: #8a847c;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 18px 12px;
+  align-items: start;
+  justify-items: center;
+}
+
+.card {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+}
+
+.menu {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 6;
+}
+
+.menuButton {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #151515;
+  cursor: pointer;
+}
+
+.menuList {
+  position: absolute;
+  top: 42px;
+  left: 0;
+  min-width: 168px;
+  padding: 6px;
+  border-radius: 14px;
+  background: #221f1c;
+  color: #f5f2ea;
+  box-shadow: 0 16px 30px -18px rgba(0, 0, 0, 0.7);
+}
+
+.menuList a,
+.menuList button {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menuList a:hover,
+.menuList button:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.danger {
+  color: #ff8ab8;
+}
+
+@media (max-width: 640px) {
+  .search {
+    max-width: none;
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .create,
+  .calendar,
+  .tab,
+  .menuButton {
+    transition: none;
+  }
+
+  .create:hover,
+  .calendar:hover {
+    transform: none;
+  }
+}

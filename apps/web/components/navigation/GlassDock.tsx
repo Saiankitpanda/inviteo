@@ -76,7 +76,10 @@ export function GlassDock() {
   const activeId = mounted ? activeDockItem(pathname, Boolean(user)) : null;
 
   return (
-    <nav aria-label={tr('Primary application dock', 'मुख्य ऐप डॉक')} className={styles.dockWrap}>
+    <nav
+      aria-label={tr('Primary application dock', 'मुख्य ऐप डॉक')}
+      className={`${styles.dockWrap} ${pathname.startsWith('/app') ? styles.workspace : ''}`}
+    >
       <div className={styles.dock}>
         {dockItems.map((item) => {
           const Icon = item.icon;
