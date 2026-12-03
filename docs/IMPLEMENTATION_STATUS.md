@@ -260,6 +260,19 @@
 - Production HTML now always emits the full Search Console token `ZNm_nHBZSkquCi20E9iP8qFZELDGvSKCDo1cdd7oLJU`.
 - A truncated Vercel env value can no longer override it. DNS TXT for a Domain property is the same string with the `google-site-verification=` prefix.
 
+## Phone pass — 2026-12-03
+- Theme Studio on a phone keeps the ring still and shows a full-width Use button for the card in front. The in-card Use chips no longer sit invisible under a fingertip.
+- The My Events search field, footer links, help jumps, sample emoji add, and the full-setup switch are 44px touch targets.
+- A focused field scrolls clear of the bottom dock. Dock labels stay on one line. Calendar and date days use the full phone width.
+
+## Phone event cards — 2026-12-03
+- My Events on a phone shows one full-width card at a time, with the title, place, and Manage button readable above the dock. Filters stay on one scrolling row so the first card starts higher.
+
+## Phone create preview — 2026-12-03
+- On a phone, the create page no longer pins a short two-column preview. 3D invite and Full invite are separate full-width views, and the page scrolls in one layer.
+- Larger full invite covers the screen with the close button fixed above the card, and the card scrolls underneath it.
+- Desktop still shows both previews; each card is laid out at a readable width and scaled as a whole, so words are not broken one letter per line.
+
 ## Event time zone, preview modal, announcements and polls on the invite — 2026-12-02
 - Editing an event no longer resets its time zone, theme, category, capacity, plus-ones or visibility. `updateEventSchema` is an explicit all-optional object with no defaults (Zod 4 applied `.default()` values through `.partial()`), and `mergeEventUpdate` deep-merges `location` and `rsvpSettings`.
 - The create preview and the host edit form send the browser's IANA time zone. The invite page uses the stored zone; events saved earlier as `UTC` are shown in the viewer's zone because the original zone cannot be recovered.

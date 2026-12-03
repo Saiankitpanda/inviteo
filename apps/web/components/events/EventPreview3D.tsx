@@ -34,6 +34,8 @@ interface EventPreview3DProps {
   emojis?: string[];
   /** Explicit IANA zone for the corner date badge (defaults to UTC). */
   timeZone?: string;
+  /** Phone list card: use the full column instead of the tiny two-up size. */
+  wide?: boolean;
 }
 
 export function EventPreview3D({
@@ -55,6 +57,7 @@ export function EventPreview3D({
   emojis,
   /** Explicit IANA zone for the corner date badge (defaults to UTC). */
   timeZone,
+  wide = false,
 }: EventPreview3DProps) {
   const { tr, locale } = useAppTheme();
   const resolvedActionLabel = actionLabel ?? tr('Open Event', 'इवेंट खोलें');
@@ -69,7 +72,13 @@ export function EventPreview3D({
 
   return (
     <div
-      className={isFeature ? `${styles.previewShell} ${styles.featureShell}` : styles.previewShell}
+      className={
+        isFeature
+          ? `${styles.previewShell} ${styles.featureShell}`
+          : wide
+            ? `${styles.previewShell} ${styles.wideShell}`
+            : styles.previewShell
+      }
       style={
         {
           '--event-card-bg': fill,

@@ -269,9 +269,11 @@ function inkForAccent(hex: string): string {
 function FitBox({
   watch,
   children,
+  layoutWidth = 360,
 }: {
   watch: string;
   children: React.ReactNode;
+  layoutWidth?: number;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const naturalRef = useRef<HTMLDivElement>(null);
@@ -282,10 +284,13 @@ function FitBox({
     const natural = naturalRef.current;
     if (!frame || !natural) return;
     const measure = () => {
-      const available = frame.clientHeight;
+      const availableH = frame.clientHeight;
+      const availableW = frame.clientWidth;
       const height = natural.offsetHeight;
-      if (!available || !height) return;
-      const scale = Math.min(1, (available / height) * 0.98);
+      if (!availableH || !availableW || !height) return;
+      // Lay the card out at a readable width, then scale the whole card.
+      // Scaling only the height left the words wrapping one letter per line.
+      const scale = Math.min(1, availableW / layoutWidth, (availableH / height) * 0.98);
       const nextHeight = Math.ceil(height * scale);
       setFit((current) =>
         Math.abs(current.scale - scale) < 0.01 && Math.abs(current.height - nextHeight) < 2
@@ -298,12 +303,14 @@ function FitBox({
     observer.observe(frame);
     observer.observe(natural);
     return () => observer.disconnect();
-  }, [watch]);
+  }, [watch, layoutWidth]);
+
+  const scaledWidth = Math.max(1, Math.round(layoutWidth * fit.scale));
 
   return (
     <div ref={frameRef} className="min-h-0 flex-1 overflow-hidden">
-      <div className="w-full" style={{ height: fit.height || undefined }}>
-        <div style={{ transform: `scale(${fit.scale})`, transformOrigin: 'top center' }}>
+      <div className="mx-auto" style={{ height: fit.height || undefined, width: scaledWidth }}>
+        <div style={{ width: layoutWidth, transform: `scale(${fit.scale})`, transformOrigin: 'top left' }}>
           <div ref={naturalRef}>{children}</div>
         </div>
       </div>
@@ -381,6 +388,7 @@ export default function NewEventPage() {
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const closePreviewModal = useCallback(() => setPreviewModalOpen(false), []);
   useEscapeKey(previewModalOpen, closePreviewModal);
+  const [phonePreview, setPhonePreview] = useState<'card' | 'invite'>('card');
   const [plusOnesChoice, setPlusOnesChoice] = useState<YesNo>('');
   const [maxPlusOnes, setMaxPlusOnes] = useState<number | ''>('');
   const [capacity, setCapacity] = useState<number | ''>('');
@@ -459,6 +467,20 @@ export default function NewEventPage() {
 
   const errors = essentialsErrors(values);
   const ready = essentialsComplete(values);
+
+  useEffect(() => {
+    if (!previewModalOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPreviewModalOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [previewModalOpen]);
 
   useEffect(() => {
     if (!coverComplete(values)) return;
@@ -1360,7 +1382,7 @@ export default function NewEventPage() {
     coverMode,
   ].join('|');
 
-  const fullInvite = (
+  const renderFullInvite = (compact = false) => (
     <InviteCardRenderer
       data={{
         title: title || tr('Your Event Title', 'आपके इवेंट का शीर्षक'),
@@ -1383,6 +1405,7 @@ export default function NewEventPage() {
         costPerPerson: costPerPerson === '' ? 0 : Number(costPerPerson),
         emojiDecorations,
         stickerId,
+        compact,
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-3 text-xs">
@@ -1405,45 +1428,75 @@ export default function NewEventPage() {
     </InviteCardRenderer>
   );
 
+  const previewCard = (
+    <EventPreview3D
+      title={title || tr('Your Event Title', 'आपके इवेंट का शीर्षक')}
+      description={description || tr('Your invitation, as guests first see it.', 'आपका निमंत्रण, जैसा मेहमान उसे पहली बार देखते हैं।')}
+      startAt={startAt}
+      href="#preview"
+      actionLabel={tr('Open Preview', 'पूर्वावलोकन खोलें')}
+      accentColor={previewAccent}
+      textColor={previewInk}
+      metaText={previewLocation}
+      coverImage={styleMode === 'custom' ? customCoverUrl || undefined : undefined}
+      emojis={emojiDecorations}
+      onSelect={() => setPreviewModalOpen(true)}
+      timeZone={clientTimeZone()}
+    />
+  );
+
   const livePreview = (
-    <div className="h-full min-h-0 rounded-3xl border border-[#3a3a3a] bg-[#151515] p-3 flex flex-col">
-      <div className="w-full flex items-center justify-between mb-2 shrink-0">
+    <div className="rounded-3xl border border-[#3a3a3a] bg-[#151515] p-3 lg:flex lg:h-full lg:min-h-0 lg:flex-col">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] flex items-center gap-1.5">
           <Eye className="w-3.5 h-3.5 text-[#D7FF00]" /> {tr('Live preview', 'लाइव पूर्वावलोकन')}
         </p>
         <button
           type="button"
           onClick={() => setPreviewModalOpen(true)}
-          className="text-xs font-semibold text-[#D7FF00] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00]"
+          className="min-h-11 text-xs font-semibold text-[#D7FF00] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00]"
         >
           {tr('Larger full invite', 'पूरा निमंत्रण बड़ा देखें')}
         </button>
       </div>
-      <div className="min-h-0 flex-1 grid grid-cols-2 gap-2">
-        <div className="min-h-0 min-w-0 flex flex-col">
-          <p className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-[#777777] mb-1">{tr('3D invite', '3D निमंत्रण')}</p>
-          <FitBox watch={previewWatch}>
-            <EventPreview3D
-              title={title || tr('Your Event Title', 'आपके इवेंट का शीर्षक')}
-              description={description || tr('Your invitation, as guests first see it.', 'आपका निमंत्रण, जैसा मेहमान उसे पहली बार देखते हैं।')}
-              startAt={startAt}
-              href="#preview"
-              actionLabel={tr('Open Preview', 'पूर्वावलोकन खोलें')}
-              accentColor={previewAccent}
-              textColor={previewInk}
-              metaText={previewLocation}
-              coverImage={styleMode === 'custom' ? customCoverUrl || undefined : undefined}
-              emojis={emojiDecorations}
-              onSelect={() => setPreviewModalOpen(true)}
-              timeZone={clientTimeZone()}
-            />
-          </FitBox>
+      <div className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-[#221f1c] p-1 lg:hidden" role="tablist" aria-label={tr('Preview', 'पूर्वावलोकन')}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={phonePreview === 'card'}
+          onClick={() => setPhonePreview('card')}
+          className={`min-h-11 rounded-full px-3 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${phonePreview === 'card' ? 'bg-[#D7FF00] text-[#151515]' : 'text-[#f5f2ea]'}`}
+        >
+          {tr('3D invite', '3D निमंत्रण')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={phonePreview === 'invite'}
+          onClick={() => setPhonePreview('invite')}
+          className={`min-h-11 rounded-full px-3 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${phonePreview === 'invite' ? 'bg-[#D7FF00] text-[#151515]' : 'text-[#f5f2ea]'}`}
+        >
+          {tr('Full invite', 'पूरा निमंत्रण')}
+        </button>
+      </div>
+      <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:gap-3">
+        <div className={`${phonePreview === 'invite' ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-col lg:items-stretch`}>
+          <p className="mb-1 hidden text-[10px] font-bold uppercase tracking-wider text-[#777777] lg:block">{tr('3D invite', '3D निमंत्रण')}</p>
+          <div className="flex w-full justify-center py-1 lg:hidden">{previewCard}</div>
+          <div className="hidden min-h-0 w-full flex-1 lg:flex">
+            <FitBox watch={previewWatch} layoutWidth={220}>
+              {previewCard}
+            </FitBox>
+          </div>
         </div>
-        <div className="min-h-0 min-w-0 flex flex-col">
-          <p className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-[#777777] mb-1">{tr('Full invite', 'पूरा निमंत्रण')}</p>
-          <FitBox watch={previewWatch}>
-            {fullInvite}
-          </FitBox>
+        <div className={`${phonePreview === 'card' ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-col`}>
+          <p className="mb-1 hidden text-[10px] font-bold uppercase tracking-wider text-[#777777] lg:block">{tr('Full invite', 'पूरा निमंत्रण')}</p>
+          <div className="w-full lg:hidden">{renderFullInvite(true)}</div>
+          <div className="hidden min-h-0 w-full flex-1 lg:flex">
+            <FitBox watch={previewWatch} layoutWidth={360}>
+              {renderFullInvite(false)}
+            </FitBox>
+          </div>
         </div>
       </div>
     </div>
@@ -1512,7 +1565,7 @@ export default function NewEventPage() {
         <div className="rounded-3xl bg-[#151515] border border-[#3a3a3a] p-4 sm:p-6 space-y-5">
           {essentialsFields}
           {themePicker}
-          <button type="button" className="text-sm text-[#FF3D9A] underline-offset-2 hover:underline" onClick={() => setMode('full')}>
+          <button type="button" className="min-h-11 w-full text-left text-sm text-[#FF3D9A] underline-offset-2 hover:underline" onClick={() => setMode('full')}>
             {tr('Want more details? Switch to Full setup', 'और जानकारी जोड़नी है? पूरे सेटअप पर जाएं')}
           </button>
         </div>
@@ -1896,7 +1949,7 @@ export default function NewEventPage() {
           </div>
         </div>
           </div>
-          <div className="order-1 lg:order-2 lg:col-span-6 sticky top-16 z-30 h-[min(42dvh,320px)] lg:h-[calc(100dvh-10.75rem)]">
+          <div className="order-1 min-w-0 lg:sticky lg:top-20 lg:z-30 lg:order-2 lg:col-span-6 lg:h-[calc(100dvh-14rem)]">
             {livePreview}
           </div>
         </div>
@@ -1906,19 +1959,21 @@ export default function NewEventPage() {
 
       {previewModalOpen && (
         <div
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4 pb-4 pt-20"
+          className="fixed inset-0 z-[120] flex justify-center bg-[#101010]"
           role="dialog"
           aria-modal="true"
           aria-label={tr('Full invitation preview', 'पूरे निमंत्रण का पूर्वावलोकन')}
-          onClick={() => setPreviewModalOpen(false)}
         >
-          <div className="relative flex max-h-full w-full max-w-2xl flex-col gap-3" onClick={(e) => e.stopPropagation()}>
-            <div className="flex shrink-0 justify-end">
+          <div className="flex h-full w-full max-w-lg flex-col bg-[#151515]">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#3a3a3a] px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+              <p className="text-sm font-semibold text-[#f5f2ea]">{tr('Full invite', 'पूरा निमंत्रण')}</p>
               <Button type="button" variant="secondary" size="sm" onClick={() => setPreviewModalOpen(false)}>
                 {tr('Close Preview', 'पूर्वावलोकन बंद करें')}
               </Button>
             </div>
-            <div className="min-h-0 overflow-y-auto overscroll-contain rounded-3xl">{fullInvite}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+              {renderFullInvite(false)}
+            </div>
           </div>
         </div>
       )}

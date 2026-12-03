@@ -335,7 +335,7 @@ export function InviteCardRenderer({
           </div>
 
           {/* Date & Location */}
-          <div className="grid grid-cols-2 gap-3 text-sm">
+          <div className={`grid gap-3 text-sm ${data.compact ? 'grid-cols-1' : 'grid-cols-2'}`}>
             <div className="flex items-start gap-2.5">
               <Calendar className="w-4 h-4 mt-0.5 shrink-0" style={{ color: primary }} />
               <div className="min-w-0">

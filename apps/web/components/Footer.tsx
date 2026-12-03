@@ -55,7 +55,7 @@ export const Footer: React.FC<{ flush?: boolean }> = ({ flush = false }) => {
               <Link
                 key={link.href}
                 href={link.href}
-                className="hover:text-foreground transition-colors whitespace-nowrap inline-flex items-center min-h-[32px] px-0.5"
+                className="hover:text-foreground transition-colors whitespace-nowrap inline-flex items-center min-h-11 px-1"
               >
                 {link.label}
               </Link>

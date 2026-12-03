@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { InviteThemeConfig } from '@/lib/themes';
 import { placeOnOrbit } from '@/lib/orbit';
@@ -42,6 +42,8 @@ export function ThemeOrbit({
   const heldRef = useRef<number | null>(null);
   const growRef = useRef<number[]>([]);
   const themesKey = themes.map((theme) => theme.id).join('|');
+  const frontRef = useRef(0);
+  const [frontIndex, setFrontIndex] = useState(0);
 
   const easeGrow = (dt: number) => {
     const count = themes.length;
@@ -86,6 +88,10 @@ export function ThemeOrbit({
       node.dataset.front = index === frontIndex ? 'true' : 'false';
       node.style.pointerEvents = hidden ? 'none' : 'auto';
     });
+    if (frontRef.current !== frontIndex) {
+      frontRef.current = frontIndex;
+      setFrontIndex(frontIndex);
+    }
   };
 
   const tick = (time: number) => {
@@ -143,12 +149,15 @@ export function ThemeOrbit({
     apply(0);
     const node = stageRef.current;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const coarse = window.matchMedia('(pointer: coarse)');
     const onReduce = () => {
       reducedRef.current = reduce.matches;
-      if (!reduce.matches) start();
+      if (coarse.matches) pausedRef.current = true;
+      if (!reduce.matches && !coarse.matches) start();
     };
     onReduce();
     reduce.addEventListener('change', onReduce);
+    coarse.addEventListener('change', onReduce);
     const observer = new IntersectionObserver(
       ([entry]) => {
         visibleRef.current = entry.isIntersecting;
@@ -157,9 +166,10 @@ export function ThemeOrbit({
       { threshold: 0.15 },
     );
     if (node) observer.observe(node);
-    if (!reducedRef.current) start();
+    if (!reducedRef.current && !coarse.matches) start();
     return () => {
       reduce.removeEventListener('change', onReduce);
+      coarse.removeEventListener('change', onReduce);
       observer.disconnect();
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       rafRef.current = 0;
@@ -333,6 +343,21 @@ export function ThemeOrbit({
           →
         </button>
       </div>
+      {themes[frontIndex] &&
+        (themeUseHref ? (
+          <Link
+            href={themeUseHref(themes[frontIndex])}
+            className={styles.useBar}
+          >
+            {tr(`Use ${themeName(themes[frontIndex], locale)}`, `${themeName(themes[frontIndex], locale)} इस्तेमाल करें`)}
+          </Link>
+        ) : (
+          <button type="button" className={styles.useBar} onClick={() => onUse(themes[frontIndex])}>
+            {selectedThemeId === themes[frontIndex].id
+              ? tr('Selected', 'चुनी हुई')
+              : tr(`Use ${themeName(themes[frontIndex], locale)}`, `${themeName(themes[frontIndex], locale)} इस्तेमाल करें`)}
+          </button>
+        ))}
     </div>
   );
 }
