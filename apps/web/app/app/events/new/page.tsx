@@ -33,6 +33,7 @@ import {
 } from '@/lib/spotifyPlaylists';
 import {
   INVITE_THEMES,
+  STUDIO_THEME_IDS,
   FONT_OPTIONS,
   BACKGROUND_EFFECTS,
   pickRandomThemeSelection,
@@ -45,6 +46,7 @@ import { previewCardColors } from '@/lib/pastel';
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { CollaboratorInvite, type CollaboratorDraft } from '@/components/events/CollaboratorInvite';
+import { PageIntro } from '@/components/PageIntro';
 import { DateTimeField } from '@/components/DateTimeField';
 import { isPastDay } from '@/lib/dateTimeValue';
 import { suggestColorFromText } from '@/lib/autoColor';
@@ -220,7 +222,6 @@ function draftSavedLabelHi(updatedAt: string, now: number): string {
   return `ड्राफ्ट सहेजा गया, ${minutes} मिनट पहले`;
 }
 
-const SHORT_THEME_IDS = ['birthday', 'dinner', 'house-party', 'birthday-party'];
 
 const PASTEL_ACCENTS = [
   '#E4D4F7',
@@ -322,7 +323,6 @@ export default function NewEventPage() {
   const [mode, setMode] = useState<'quick' | 'full' | null>(null);
   const [openSection, setOpenSection] = useState('essentials');
   const [showErrors, setShowErrors] = useState(false);
-  const [showAllThemes, setShowAllThemes] = useState(false);
   const [styleMode, setStyleMode] = useState<'custom' | 'predefined' | null>(null);
   const [askingQuestion, setAskingQuestion] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -880,9 +880,13 @@ export default function NewEventPage() {
     openAndSave(prev.id);
   };
 
-  const themes = showAllThemes
-    ? INVITE_THEMES
-    : SHORT_THEME_IDS.map((id) => INVITE_THEMES.find((theme) => theme.id === id)).filter(Boolean);
+  const themes = STUDIO_THEME_IDS.map((id) => INVITE_THEMES.find((theme) => theme.id === id)).filter(
+    (theme): theme is NonNullable<typeof theme> => Boolean(theme),
+  );
+  const chosenOutsideStudio =
+    themeId && !themes.some((theme) => theme.id === themeId)
+      ? INVITE_THEMES.find((theme) => theme.id === themeId)
+      : undefined;
 
   const choiceButton = (on: boolean) =>
     `min-h-[44px] rounded-full border px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D7FF00] ${
@@ -1076,13 +1080,8 @@ export default function NewEventPage() {
       </div>
       {styleMode === 'predefined' && (
         <div className="space-y-3">
-          <div className="flex justify-end">
-            <button type="button" className="text-xs font-semibold text-[#FF3D9A] underline-offset-2 hover:underline" onClick={() => setShowAllThemes((open) => !open)}>
-              {showAllThemes ? tr('Show fewer', 'कम दिखाएं') : tr('See all', 'सभी देखें')}
-            </button>
-          </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {themes.map((theme) => theme && (
+            {[...(chosenOutsideStudio ? [chosenOutsideStudio] : []), ...themes].map((theme) => theme && (
               <button
                 key={theme.id}
                 type="button"
@@ -1397,8 +1396,11 @@ export default function NewEventPage() {
   const pageIntro = (
     <>
       <div className="mb-6">
-        <h1 className="text-3xl font-serif font-bold tracking-tight text-foreground">{dict.event.createTitle}</h1>
-        <p className="text-sm text-[#777777] mt-1">{tr('Start fast, or open every section. Nothing is filled in for you.', 'जल्दी शुरू करें, या हर सेक्शन खोलें। आपके लिए कुछ भी पहले से भरा नहीं है।')}</p>
+        <PageIntro
+          kicker={tr('New invite', 'नया निमंत्रण')}
+          title={dict.event.createTitle}
+          sub={tr('Start fast, or open every section. Nothing is filled in for you.', 'जल्दी शुरू करें, या हर सेक्शन खोलें। आपके लिए कुछ भी पहले से भरा नहीं है।')}
+        />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6" role="group" aria-label={tr('Create mode', 'बनाने का तरीका')}>

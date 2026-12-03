@@ -12,6 +12,7 @@ import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { useMyEvents } from '@/lib/hooks/useMyEvents';
 import { draftSavedLabel, listEventDrafts, removeEventDraft, type StoredEventDraft } from '@/lib/createEventDraft';
 import { invitePreviewLook } from '@/lib/invitePreviewLook';
+import { PageIntro } from '@/components/PageIntro';
 import styles from './events-dashboard.module.css';
 
 type EventTab = 'upcoming' | 'drafts' | 'past' | 'archived' | 'all';
@@ -96,10 +97,11 @@ export default function EventDashboardPage() {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <div>
-          <h1 className={styles.heading}>{dict.nav.events}</h1>
-          <p className={styles.sub}>{dict.dashboard.subtitle}</p>
-        </div>
+        <PageIntro
+          kicker={tr('Host', 'होस्ट')}
+          title={dict.nav.events}
+          sub={dict.dashboard.subtitle}
+        />
         <div className={styles.actions}>
           <Link href="/app/calendar" className={styles.calendar}>
             <CalendarDays className="w-4 h-4" />

@@ -78,7 +78,7 @@ export function GlassDock() {
   return (
     <nav
       aria-label={tr('Primary application dock', 'मुख्य ऐप डॉक')}
-      className={`${styles.dockWrap} ${pathname.startsWith('/app') ? styles.workspace : ''}`}
+      className={styles.dockWrap}
     >
       <div className={styles.dock}>
         {dockItems.map((item) => {

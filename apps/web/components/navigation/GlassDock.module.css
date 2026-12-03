@@ -73,33 +73,6 @@
   white-space: nowrap;
 }
 
-@media (min-width: 1024px) {
-  .workspace {
-    left: 16px;
-    top: 88px;
-    bottom: 16px;
-    transform: none;
-    width: 92px;
-    max-width: none;
-  }
-
-  .workspace .dock {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    gap: 6px;
-    height: 100%;
-    padding: 10px 8px;
-    border-radius: 24px;
-  }
-
-  .workspace .item {
-    width: 100%;
-    min-height: 64px;
-    border-radius: 16px;
-  }
-}
-
 @media (max-width: 400px) {
   .item {
     font-size: 9px;

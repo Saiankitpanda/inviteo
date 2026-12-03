@@ -1,0 +1,31 @@
+.intro {
+  max-width: 40rem;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+}
+
+.kicker {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted, #5e5e5e);
+}
+
+.heading {
+  margin: 10px 0 0;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  color: var(--text, #151515);
+}
+
+.sub {
+  max-width: 36rem;
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--muted, #5e5e5e);
+}
