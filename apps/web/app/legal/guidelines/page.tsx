@@ -31,8 +31,8 @@ export default function GuidelinesPage() {
       updated={LEGAL_CONFIG.effectiveDate}
       sections={SECTIONS}
       related={[
-        { href: '/legal/terms', label: 'Terms & Conditions', hint: 'The legal rules for inviteo.' },
-        { href: '/legal/privacy', label: 'Privacy Policy', hint: 'How we handle personal data.' },
+        { href: '/terms', label: 'Terms of Service', hint: 'The legal rules for inviteo.' },
+        { href: '/privacy-policy', label: 'Privacy Policy', hint: 'How we handle personal data.' },
         { href: '/report', label: 'Report a violation', hint: 'Flag unsafe content or behaviour.' },
         { href: '/support', label: 'Contact support', hint: 'Questions about the guidelines.' },
         { href: '/help', label: 'Help Centre', hint: 'Answers for hosts and guests.' },
@@ -44,7 +44,7 @@ export default function GuidelinesPage() {
           apply to everything shared on {LEGAL_CONFIG.brandName} — invitations, RSVPs, messages,
           reactions, polls, photos and event rooms. Breaking them may lead to content removal,
           feature restrictions, or account suspension, as described in our{' '}
-          <a href="/legal/terms">Terms</a>.
+          <a href="/terms">Terms</a>.
         </p>
       </LegalSection>
 

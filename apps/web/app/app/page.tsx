@@ -6,9 +6,8 @@ import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Button } from '@/components/ui/Button';
 import { EventModel } from '@inviteo/domain';
 import { Plus, Search, CalendarDays, Trash2 } from 'lucide-react';
-import { AdBanner } from '@/components/AdBanner';
-import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
+import { FeedbackState } from '@/components/feedback/FeedbackState';
 import { useMyEvents } from '@/lib/hooks/useMyEvents';
 import { listEventDrafts, removeEventDraft, type StoredEventDraft } from '@/lib/createEventDraft';
 
@@ -197,8 +196,6 @@ export default function EventDashboardPage() {
           ))}
         </div>
       )}
-
-      <AdBanner slotId="dashboard-bottom-banner" format="horizontal" />
     </div>
   );
 }

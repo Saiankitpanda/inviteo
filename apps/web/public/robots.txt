@@ -2,11 +2,15 @@
 
 User-agent: *
 Allow: /
-Allow: /login
-Allow: /sample
-Allow: /legal/*
+Allow: /about
+Allow: /contact
+Allow: /privacy-policy
+Allow: /terms
+Allow: /cookie-policy
 Allow: /help
 Allow: /support
+Allow: /sample
+Allow: /legal/*
 
 # Disallow private/authenticated pages
 Disallow: /app/*

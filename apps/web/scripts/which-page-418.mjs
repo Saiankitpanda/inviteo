@@ -2,7 +2,7 @@
 import { chromium } from 'playwright';
 
 const BASE = 'https://www.inviteo.me';
-const pages = ['/', '/help', '/report', '/support', '/legal/privacy', '/legal/terms', '/legal/cookies', '/legal/guidelines', '/login', '/sample', '/app/templates'];
+const pages = ['/', '/help', '/report', '/support', '/privacy-policy', '/terms', '/cookie-policy', '/legal/guidelines', '/login', '/sample', '/app/templates'];
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });

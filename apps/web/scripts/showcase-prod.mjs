@@ -60,9 +60,9 @@ const pages = [
   { path: '/help', name: 'help' },
   { path: '/report', name: 'report' },
   { path: '/support', name: 'support' },
-  { path: '/legal/privacy', name: 'privacy' },
-  { path: '/legal/terms', name: 'terms' },
-  { path: '/legal/cookies', name: 'cookies' },
+  { path: '/privacy-policy', name: 'privacy' },
+  { path: '/terms', name: 'terms' },
+  { path: '/cookie-policy', name: 'cookies' },
   { path: '/legal/guidelines', name: 'guidelines' },
 ];
 for (const width of [390, 1440]) {
@@ -93,7 +93,7 @@ await page.waitForTimeout(400);
 
 // ---------- 5. Desktop showcase screenshots ----------
 await page.setViewportSize({ width: 1440, height: 900 });
-await page.goto(`${BASE}/legal/privacy`, { waitUntil: 'load', timeout: 60000 });
+await page.goto(`${BASE}/privacy-policy`, { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(1200);
 await page.screenshot({ path: path.join(OUT, '12-privacy-1440.png'), fullPage: true });
 await page.goto(`${BASE}/help`, { waitUntil: 'load', timeout: 60000 });

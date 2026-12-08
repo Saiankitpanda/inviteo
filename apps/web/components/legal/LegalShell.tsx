@@ -96,7 +96,7 @@ export const LegalShell: React.FC<LegalShellProps> = ({
               Our support team answers tickets about accounts, invites and privacy.
             </p>
             <Link
-              href="/support"
+              href="/contact"
               className="inline-flex items-center justify-center min-h-[44px] w-full rounded-xl bg-ink text-paper text-xs font-bold hover:opacity-90 transition-opacity"
             >
               Contact support

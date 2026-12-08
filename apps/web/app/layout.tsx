@@ -4,6 +4,7 @@ import { AppThemeProvider } from '@/lib/context/ThemeContext';
 import { AuthProvider } from '@/lib/context/AuthContext';
 import { AppChrome } from '@/components/AppChrome';
 import { Analytics } from '@vercel/analytics/next';
+import { AdSenseLoader } from '@/components/ads/AdSenseLoader';
 import { resolveGoogleSiteVerification } from '@/lib/googleSiteVerification';
 
 const googleSiteVerification = resolveGoogleSiteVerification();
@@ -73,11 +74,6 @@ export default function RootLayout({
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="google-adsense-account" content="ca-pub-6051554277615278" />
         <script
-          async
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6051554277615278"
-          crossOrigin="anonymous"
-        />
-        <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
@@ -89,6 +85,7 @@ export default function RootLayout({
           </AuthProvider>
         </AppThemeProvider>
         <Analytics />
+        <AdSenseLoader />
       </body>
     </html>
   );

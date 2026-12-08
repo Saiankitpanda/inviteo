@@ -2,10 +2,11 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
 import { authFetch } from '@/lib/authFetch';
 import { useAppTheme } from '@/lib/context/ThemeContext';
+import { isPublicMarketingPath } from '@/lib/publicNav';
 import { Button } from '@/components/ui/Button';
 import { Settings, LogIn, LogOut, Bell, CalendarDays, X } from 'lucide-react';
 
@@ -46,10 +47,21 @@ const KIND_EMOJI: Record<string, string> = {
   reminder: '⏰',
 };
 
+/** Public marketing links — desktop only, public information pages only. */
+const MARKETING_LINKS = [
+  { href: '/#features', label: 'Features' },
+  { href: '/#how-it-works', label: 'How It Works' },
+  { href: '/#use-cases', label: 'Use Cases' },
+  { href: '/about', label: 'About' },
+  { href: '/contact', label: 'Contact' },
+];
+
 export const Navbar: React.FC = () => {
   const { user, signOut, signInWithGoogle } = useAuth();
   const { dict } = useAppTheme();
   const router = useRouter();
+  const pathname = usePathname() || '';
+  const showMarketingLinks = isPublicMarketingPath(pathname);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
@@ -161,6 +173,23 @@ export const Navbar: React.FC = () => {
             </span>
           </div>
         </Link>
+
+        {showMarketingLinks && (
+          <nav
+            aria-label="Public pages"
+            className="hidden lg:flex items-center gap-1"
+          >
+            {MARKETING_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="inline-flex items-center min-h-[40px] px-2.5 rounded-full text-sm font-medium text-muted hover:text-foreground hover:bg-surface transition-colors whitespace-nowrap"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+        )}
 
         <div className="flex items-center gap-1 min-[360px]:gap-1.5 sm:gap-3">
           <Link

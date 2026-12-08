@@ -11,6 +11,7 @@ import { getSpotifyRecommendations, isValidSpotifyUrl } from '@/lib/spotifyPlayl
 import { authFetch } from '@/lib/authFetch';
 import { getThemeById, getFontById } from '@/lib/themes';
 import { getFlipDelta, flipInvertTransform } from '@/lib/flip';
+import { trackPublicEvent } from '@/lib/analytics';
 import { Input } from '@/components/ui/Input';
 import {
   Calendar,
@@ -590,6 +591,7 @@ export default function PublicInvitationPage() {
     try {
       await navigator.clipboard.writeText(url);
       showToast(dict.invite.shareCopied);
+      trackPublicEvent('invitation_link_copied');
     } catch {
       showToast(dict.invite.shareError, 'error');
     }

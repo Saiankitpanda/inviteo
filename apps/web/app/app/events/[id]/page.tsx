@@ -14,6 +14,7 @@ import { toLocalInputValue } from '@/lib/dateTimeValue';
 import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } from '@inviteo/domain';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl, buildGoogleCalendarUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
+import { trackPublicEvent } from '@/lib/analytics';
 import {
   Calendar,
   MapPin,
@@ -671,6 +672,7 @@ export default function ManageEventPage() {
       await navigator.clipboard.writeText(inviteUrl);
       setCopied(true);
       setCopyNote(dict.space.copied);
+      trackPublicEvent('invitation_link_copied');
     } catch {
       setCopied(false);
       setCopyNote(inviteUrl);

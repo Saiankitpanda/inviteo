@@ -117,9 +117,11 @@ const pages = [
   { path: '/help', name: 'help' },
   { path: '/support', name: 'support' },
   { path: '/report', name: 'report' },
-  { path: '/legal/privacy', name: 'legal-privacy' },
-  { path: '/legal/terms', name: 'legal-terms' },
-  { path: '/legal/cookies', name: 'legal-cookies' },
+  { path: '/about', name: 'about' },
+  { path: '/contact', name: 'contact' },
+  { path: '/privacy-policy', name: 'privacy-policy' },
+  { path: '/terms', name: 'terms' },
+  { path: '/cookie-policy', name: 'cookie-policy' },
   { path: '/legal/guidelines', name: 'legal-guidelines' },
 ];
 for (const width of [390, 1440]) {

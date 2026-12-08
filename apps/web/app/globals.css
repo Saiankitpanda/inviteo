@@ -33,3 +33,11 @@ body {
     backdrop-filter: none !important;
   }
 }
+
+/* Smooth anchor scrolling for public page anchors (e.g. /#features),
+   disabled when the user prefers reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}

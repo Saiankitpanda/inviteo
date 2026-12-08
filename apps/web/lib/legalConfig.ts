@@ -14,5 +14,5 @@ export const LEGAL_CONFIG = {
   grievanceOfficer:
     process.env.NEXT_PUBLIC_GRIEVANCE_OFFICER || '[Grievance Officer — Pending Legal Review]',
   jurisdiction: process.env.NEXT_PUBLIC_LEGAL_JURISDICTION || 'the Republic of India',
-  effectiveDate: '2026-11-26',
+  effectiveDate: '2026-12-09',
 };

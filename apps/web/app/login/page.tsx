@@ -430,11 +430,11 @@ function LoginInner() {
               www.inviteo.me/login
             </a>
             .{' '}
-            <Link href="/legal/privacy" className="text-primary underline-offset-2 hover:underline">
+            <Link href="/privacy-policy" className="text-primary underline-offset-2 hover:underline">
               Privacy
             </Link>
             {' · '}
-            <Link href="/legal/terms" className="text-primary underline-offset-2 hover:underline">
+            <Link href="/terms" className="text-primary underline-offset-2 hover:underline">
               Terms
             </Link>
             .

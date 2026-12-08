@@ -431,3 +431,126 @@
     transform: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Publisher content bands (appended below the product showcase)      */
+/* ------------------------------------------------------------------ */
+
+.contentBand {
+  background: #f5f2ea;
+  color: #151515;
+  --muted: #6e6e6e;
+  --text: #151515;
+  --focus: #151515;
+  padding-top: 56px;
+  padding-bottom: 64px;
+}
+
+.inkBand {
+  background: #151515;
+  color: #f5f2ea;
+  --muted: #878787;
+  --text: #f5f2ea;
+  --focus: #d7ff00;
+  padding-top: 56px;
+  padding-bottom: 64px;
+}
+
+.bandHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 28px;
+}
+
+.bandHead h2 {
+  margin: 0;
+  font-family: 'Fraunces', 'Playfair Display', Georgia, serif;
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+
+.bandLede {
+  max-width: 34rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* Product introduction (below the showcase, above the features band) */
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 56px 0 72px;
+}
+
+.intro h2 {
+  margin: 0;
+  max-width: 16ch;
+  font-family: 'Fraunces', 'Playfair Display', Georgia, serif;
+  font-size: clamp(2.2rem, 4.5vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+
+.intro .lede {
+  max-width: 36rem;
+  margin: 18px 0 0;
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+
+.introCard {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    align-items: center;
+    column-gap: 64px;
+  }
+
+  .intro h2 {
+    max-width: 14ch;
+    font-size: clamp(3rem, 4.5vw, 4.2rem);
+  }
+}
+
+/* Final CTA band */
+.finalCta {
+  padding-top: 56px;
+  padding-bottom: 72px;
+  text-align: center;
+}
+
+.finalCta h2 {
+  margin: 0 auto;
+  max-width: 22ch;
+  font-family: 'Fraunces', 'Playfair Display', Georgia, serif;
+  font-size: clamp(2.2rem, 4.5vw, 3.75rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.finalCta p {
+  max-width: 38rem;
+  margin: 18px auto 0;
+  color: #878787;
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+
+.finalCta .actions {
+  margin-top: 28px;
+  justify-content: center;
+}

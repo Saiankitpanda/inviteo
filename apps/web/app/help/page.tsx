@@ -182,8 +182,8 @@ export default function HelpCentrePage() {
         { href: '/support', label: 'Contact support', hint: 'Open a ticket and get a reference ID.' },
         { href: '/report', label: 'Report abuse', hint: 'Flag unsafe invitations or behaviour.' },
         { href: '/account/delete', label: 'Delete account', hint: 'Remove your account and data.' },
-        { href: '/legal/privacy', label: 'Privacy Policy', hint: 'How your data is handled.' },
-        { href: '/legal/terms', label: 'Terms & Conditions', hint: 'The rules of using inviteo.' },
+        { href: '/privacy-policy', label: 'Privacy Policy', hint: 'How your data is handled.' },
+        { href: '/terms', label: 'Terms of Service', hint: 'The rules of using inviteo.' },
       ]}
     >
       {/* Quick actions */}

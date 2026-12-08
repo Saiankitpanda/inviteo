@@ -30,9 +30,9 @@ for (const item of [
   { path: '/help', name: '03-help-390' },
   { path: '/report', name: '04-report-390' },
   { path: '/support', name: '05-support-390' },
-  { path: '/legal/privacy', name: '06-privacy-390' },
-  { path: '/legal/terms', name: '07-terms-390' },
-  { path: '/legal/cookies', name: '08-cookies-390' },
+  { path: '/privacy-policy', name: '06-privacy-390' },
+  { path: '/terms', name: '07-terms-390' },
+  { path: '/cookie-policy', name: '08-cookies-390' },
   { path: '/legal/guidelines', name: '09-guidelines-390' },
 ]) {
   await page.goto(`${BASE}${item.path}`, { waitUntil: 'load', timeout: 60000 });
@@ -48,7 +48,7 @@ const dpage = await desktop.newPage();
 await dpage.goto(`${BASE}/`, { waitUntil: 'load', timeout: 60000 });
 await dpage.waitForTimeout(9000);
 await dpage.screenshot({ path: path.join(OUT, '11-homepage-1440.png'), fullPage: true });
-await dpage.goto(`${BASE}/legal/privacy`, { waitUntil: 'load', timeout: 60000 });
+await dpage.goto(`${BASE}/privacy-policy`, { waitUntil: 'load', timeout: 60000 });
 await dpage.waitForTimeout(1100);
 await dpage.screenshot({ path: path.join(OUT, '12-privacy-1440-toc.png'), fullPage: true });
 await desktop.close();

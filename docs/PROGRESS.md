@@ -115,3 +115,27 @@ Scope: homepage HomeDemoAnimation, scoped CSS module, design and status docs. Re
 
 ## Owner-directed transparent homepage scene
 Scope: HomeDemoAnimation.tsx and CSS, documentation; no enclosing panel, no fixed overlay or scroll hijack. Keep a persistent centered 3D invite and edge-aligned messages; pause auto advancement while scrolling and out of view. Test 320/390/768/1440 widths, reduced motion, keyboard controls, card interaction and scroll stopping. Source-level review only; local build remains blocked by authenticated checkout/dependencies.
+
+---
+
+## Planned: Publisher content, trust & SEO upgrade (AdSense readiness) — 2026-12-09
+
+> Pre-implementation plan per INVITEO_MASTER.md §6. Audit evidence in `INVITEO_AUDIT.md`.
+
+### Proposed changes
+- **Homepage** (`apps/web/app/page.tsx` → server component + metadata): preserve hero/gallery/journey by extracting them into a client `HomeShowcase`; append below the showcase: ProductIntroduction, How-It-Works (integrated into the existing journey section, `#how-it-works`), PlatformFeatures (`#features`, 8 verified features), WhyInviteo, EventUseCases (`#use-cases`, 8 use cases), ProductExamples (4 labelled sample invitations on existing `EventPreview3D`), EventPlanningResources (4 evergreen resources), CommunityProof (renders nothing without verified data), FAQ (`#faq`, 20 questions, content in initial HTML), FinalCTA. One H1 preserved.
+- **New routes**: `/about`, `/contact` (form → existing `/api/support/tickets`), `/privacy-policy`, `/terms`, `/cookie-policy` (enhanced from `/legal/*`, which become permanent redirects to avoid duplicate content). `/legal/guidelines` stays.
+- **Navigation/footer**: Navbar gains conditional desktop marketing links (Features / How It Works / Use Cases / About / Contact, public pages only, lg+); Footer becomes a 4-column public footer on public pages and keeps the compact legal row on `/app/*`.
+- **SEO**: per-page metadata (title/description/OG/Twitter/canonical), new flat branded OG image, `WebApplication` JSON-LD, static sitemap + robots update, smooth anchor scrolling gated on reduced-motion.
+- **Ads**: centralized `lib/ads.ts` policy (default off; eligible = reviewed public content pages only), `AdSlot` + `AdSenseLoader` (script only on eligible paths), remove dashboard `AdBanner`, keep `ads.txt` + verification meta.
+- **Analytics**: privacy-safe `lib/analytics.ts` (Vercel `track`) for public_landing_view, create_event_clicked, event_creation_started, event_created, invitation_link_copied, faq_opened, contact_submitted — no PII/event content.
+- **Support API**: widen category allowlist (`partnership`, `technical`), contact-source validation.
+
+### Test plan
+`npx tsc --noEmit --project apps/web/tsconfig.json` · `npm run lint` · `npx vitest run --config apps/web/vitest.config.ts` · `npm run build` · Playwright QA (`scripts/qa-verify.mjs`) against a local dev server, plus direct-load checks of every new route at 320/390/768/1024/1440.
+
+### Risks & mitigations
+- Homepage split into server page + client showcase could disturb hero hydration → keep extracted JSX byte-identical; verify with QA script.
+- `/legal/*` → new routes redirects could break existing links → update every internal link (help/support/login/guidelines/Footer/LegalShell related lists) and keep 308 permanent redirects.
+- Adding marketing links to the shared Navbar could crowd 320–1024px → render only ≥lg and only on public paths (`lib/publicNav.ts`, unit-tested).
+- Content claims must match real functionality → every feature/FAQ answer audited against code (verified list in the audit).

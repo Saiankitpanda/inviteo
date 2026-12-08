@@ -24,6 +24,7 @@ import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
 import { clientTimeZone } from '@/lib/dates';
+import { trackPublicEvent } from '@/lib/analytics';
 import {
   createGoogleMeetLink,
   createGoogleMeetLinkWithToken,
@@ -353,6 +354,11 @@ export default function NewEventPage() {
     };
   }, []);
 
+  // Privacy-safe engagement signal: the builder was opened (fired once).
+  useEffect(() => {
+    trackPublicEvent('event_creation_started');
+  }, []);
+
   useEffect(() => {
     const query = (address.trim().length >= 3 ? address : locationName).trim();
     if (isOnline || query.length < 3 || !showSuggestions) return;
@@ -648,6 +654,8 @@ export default function NewEventPage() {
           // ignore
         }
       }
+      // Privacy-safe engagement signal: an event was saved or published.
+      trackPublicEvent('event_created', { published: publishNow });
       router.push(`/app/events/${data.event.id}${publishNow ? '?published=1' : ''}`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
