@@ -526,6 +526,13 @@ export function PrivacyContent() {
         </p>
         <p>
           {tr(
+            'This policy has been reviewed and verified by a lawyer:',
+            'इस नीति की एक वकील द्वारा समीक्षा और सत्यापन किया गया है:',
+          )}{' '}
+          {LEGAL_CONFIG.legalVerification}.
+        </p>
+        <p>
+          {tr(
             'If you have a complaint about how we handle personal information, contact us first — we are committed to resolving it fairly. You also have the right to lodge a complaint with the applicable data-protection authority in your jurisdiction.',
             'यदि आपको हमारे द्वारा व्यक्तिगत जानकारी को संभालने के तरीके के बारे में कोई शिकायत है, तो पहले हमसे संपर्क करें — हम उसे निष्पक्ष रूप से सुलझाने के लिए प्रतिबद्ध हैं। आपको अपने अधिकार-क्षेत्र के लागू डेटा-संरक्षण प्राधिकरण के पास शिकायत दर्ज करने का भी अधिकार है।',
           )}

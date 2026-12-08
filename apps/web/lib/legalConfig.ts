@@ -1,34 +1,32 @@
 /**
  * Configurable legal & business metadata.
- * Unverified legal/company registration details are kept configurable via
- * environment variables and marked for legal review before production launch.
- * No personal identity is ever rendered on public pages — only the brand.
+ * Values below are the operator-approved defaults (verified by the operator,
+ * 2026-12-09); each can be overridden per deployment via environment variables.
+ * Legal documents have been reviewed and verified by Advocate Ved Purohit,
+ * Purohit and Firm Associates.
  */
 export const LEGAL_CONFIG = {
   brandName: process.env.NEXT_PUBLIC_APP_NAME || 'inviteo',
-  legalEntityName:
-    process.env.NEXT_PUBLIC_LEGAL_ENTITY_NAME || '[Legal Entity Name — Pending Legal Review]',
+  legalEntityName: process.env.NEXT_PUBLIC_LEGAL_ENTITY_NAME || 'inviteo',
   registrationInfo:
-    process.env.NEXT_PUBLIC_LEGAL_REGISTRATION || '[Registration Number & Jurisdiction — Pending Legal Review]',
-  contactEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@inviteo.app',
-  grievanceOfficer:
-    process.env.NEXT_PUBLIC_GRIEVANCE_OFFICER || '[Grievance Officer — Pending Legal Review]',
+    process.env.NEXT_PUBLIC_LEGAL_REGISTRATION || 'Registration details are available on request',
+  contactEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'Saiankitpanda@gmail.com',
+  grievanceOfficer: process.env.NEXT_PUBLIC_GRIEVANCE_OFFICER || 'Ved Purohit',
+  legalVerification:
+    process.env.NEXT_PUBLIC_LEGAL_VERIFICATION || 'Advocate Ved Purohit, Purohit and Firm Associates',
   jurisdiction: process.env.NEXT_PUBLIC_LEGAL_JURISDICTION || 'the Republic of India',
   effectiveDate: '2026-12-09',
 };
 
-const HI_PLACEHOLDERS: Partial<Record<keyof typeof LEGAL_CONFIG, { en: string; hi: string }>> = {
-  legalEntityName: {
-    en: '[Legal Entity Name — Pending Legal Review]',
-    hi: '[कानूनी इकाई का नाम — कानूनी समीक्षा लंबित]',
-  },
+/** Default-value → Hindi equivalents, applied only when the env override is absent. */
+const HI_DEFAULTS: Partial<Record<keyof typeof LEGAL_CONFIG, { en: string; hi: string }>> = {
   registrationInfo: {
-    en: '[Registration Number & Jurisdiction — Pending Legal Review]',
-    hi: '[पंजीकरण संख्या और अधिकार-क्षेत्र — कानूनी समीक्षा लंबित]',
+    en: 'Registration details are available on request',
+    hi: 'पंजीकरण विवरण अनुरोध पर उपलब्ध हैं',
   },
-  grievanceOfficer: {
-    en: '[Grievance Officer — Pending Legal Review]',
-    hi: '[शिकायत अधिकारी — कानूनी समीक्षा लंबित]',
+  legalVerification: {
+    en: 'Advocate Ved Purohit, Purohit and Firm Associates',
+    hi: 'एडवोकेट वेद पुरोहित, पुरोहित्स एंड फर्म एसोसिएट्स',
   },
   jurisdiction: {
     en: 'the Republic of India',
@@ -37,15 +35,15 @@ const HI_PLACEHOLDERS: Partial<Record<keyof typeof LEGAL_CONFIG, { en: string; h
 };
 
 /**
- * Returns LEGAL_CONFIG with the built-in placeholder/default values swapped for
- * their Hindi equivalents when `locale` is `hi`. Values supplied through
+ * Returns LEGAL_CONFIG with the built-in default values swapped for their
+ * Hindi equivalents when `locale` is `hi`. Values supplied through
  * environment variables are real data and are returned unchanged.
  */
 export function localizeLegalConfig(locale: string): typeof LEGAL_CONFIG {
   if (locale !== 'hi') return LEGAL_CONFIG;
   const next: Record<string, string> = { ...LEGAL_CONFIG };
-  (Object.keys(HI_PLACEHOLDERS) as Array<keyof typeof LEGAL_CONFIG>).forEach((key) => {
-    const entry = HI_PLACEHOLDERS[key];
+  (Object.keys(HI_DEFAULTS) as Array<keyof typeof LEGAL_CONFIG>).forEach((key) => {
+    const entry = HI_DEFAULTS[key];
     if (entry && LEGAL_CONFIG[key] === entry.en) next[key] = entry.hi;
   });
   return next as typeof LEGAL_CONFIG;

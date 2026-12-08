@@ -64,8 +64,7 @@ export default function ContactPage() {
         </h1>
         <p className="mt-4 text-base sm:text-lg text-muted leading-relaxed">
           Send us a message and it lands in our support queue with a reference ID, so we can
-          follow up properly. Every reply comes from the inviteo brand — never from a personal
-          address.
+          follow up properly and reply to you.
         </p>
       </header>
 

@@ -131,8 +131,8 @@ export const LegalShell: React.FC<LegalShellProps> = ({
           <p className="mt-6 flex items-start gap-2 text-xs text-muted leading-relaxed">
             <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             {tr(
-              'Nothing on this page identifies an individual person. inviteo communicates with you through the brand and the official support address only.',
-              'इस पृष्ठ पर कोई भी जानकारी किसी व्यक्ति विशेष की पहचान नहीं कराती। inviteo आपसे केवल ब्रांड और आधिकारिक सहायता पते के माध्यम से संपर्क करता है।',
+              'inviteo communicates with you through its official support address.',
+              'inviteo आपसे अपने आधिकारिक सहायता पते के माध्यम से संपर्क करता है।',
             )}
           </p>
         </footer>

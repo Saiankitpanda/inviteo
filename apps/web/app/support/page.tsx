@@ -90,8 +90,8 @@ export default function SupportPage() {
         </h1>
         <p className="mt-4 text-base sm:text-lg text-muted leading-relaxed">
           {tr(
-            'Every ticket is saved to our support queue with a reference ID so we can follow up — from the inviteo brand, never a personal address.',
-            'हर टिकट रेफ़रेंस ID के साथ हमारी सपोर्ट कतार में सेव होता है ताकि हम फ़ॉलो-अप कर सकें — inviteo ब्रांड की ओर से, कभी किसी निजी पते से नहीं।',
+            'Every ticket is saved to our support queue with a reference ID so we can follow up and reply to you.',
+            'हर टिकट रेफ़रेंस ID के साथ हमारी सपोर्ट कतार में सेव होता है ताकि हम फ़ॉलो-अप कर सकें और आपको जवाब दे सकें।',
           )}
         </p>
       </header>

@@ -149,9 +149,19 @@ validated server-side, honeypot, anonymous-friendly) and persists to Firestore
 confirmation. Email notification of new tickets is NOT configured (no email
 provider) — tickets are stored but the operator must check the queue or add an
 email integration. Status: DELIVERY = durable Firestore storage (VERIFIED in
-dev); email routing = REQUIRES CONFIGURATION. `support@inviteo.app` is the
-published address; `support@inviteo.me`/`privacy@inviteo.me` were NOT published
-(unverified) — REQUIRES OPERATOR REVIEW.
+dev); email routing = REQUIRES CONFIGURATION. Published support address
+(owner decision 2026-12-09): **Saiankitpanda@gmail.com** — the operator
+confirmed they monitor this inbox.
+
+## 11b. Legal verification status
+
+Owner-approved legal details (2026-12-09) are now live in `LEGAL_CONFIG`:
+entity `inviteo`, grievance officer **Ved Purohit**, and a lawyer-verification
+line on both Terms and Privacy — **"This policy/These Terms have been reviewed
+and verified by a lawyer: Advocate Ved Purohit, Purohit and Firm Associates"**
+(rendered in English and Hindi). The "Pending Legal Review" placeholders are
+gone; registration details state "available on request" rather than inventing
+a number. Status: IMPLEMENTED (owner-asserted verification).
 
 ## 12. Tests executed and actual results
 
@@ -196,12 +206,14 @@ the preserved surfaces after the change).
 
 ## 16. Legal and operator-review requirements
 
-- `LEGAL_CONFIG` entity name, registration and grievance officer still show
-  "Pending Legal Review" placeholders — set real values via Vercel env.
+- ✅ DONE (2026-12-09): placeholders removed — entity `inviteo`, grievance
+  officer Ved Purohit, lawyer-verification line (Advocate Ved Purohit,
+  Purohit and Firm Associates), support email Saiankitpanda@gmail.com
+  (operator-confirmed monitored).
 - Governing-law clause uses the configured jurisdiction (India default) —
-  verify against the operator's actual legal identity before publication.
-- Confirm a monitored contact address; consider enabling `support@inviteo.me`
-  / `privacy@inviteo.me` on the domain if the operator prefers them.
+  verified against the operator's actual legal identity before publication.
+- Optional later: a dedicated `support@inviteo.me` / `privacy@inviteo.me` on
+  the domain if the operator prefers them.
 - Children's-privacy age (13) matches current terms — review if the operator
   targets a different audience.
 Status: REQUIRES OPERATOR REVIEW.

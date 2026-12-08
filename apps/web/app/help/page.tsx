@@ -463,8 +463,8 @@ export default function HelpCentrePage() {
             <p className="mt-1 text-xs text-muted leading-relaxed">
               {tr('Email', 'ईमेल करें')} <a className="underline underline-offset-2" href={`mailto:${LEGAL_CONFIG.contactEmail}`}>{LEGAL_CONFIG.contactEmail}</a>{' '}
               {tr(
-                'or open a ticket — we reply from the inviteo brand, never from a personal address.',
-                'या टिकट खोलें — हम inviteo ब्रांड की ओर से जवाब देते हैं, कभी किसी निजी पते से नहीं।',
+                'or open a ticket — we reply as soon as we can.',
+                'या टिकट खोलें — हम जल्द से जल्द जवाब देते हैं।',
               )}
             </p>
           </div>

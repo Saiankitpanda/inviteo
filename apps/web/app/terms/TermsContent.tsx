@@ -480,6 +480,13 @@ export function TermsContent() {
           {tr('Entity:', 'इकाई:')} {LEGAL_CONFIG.legalEntityName} · {tr('Registration:', 'पंजीकरण:')}{' '}
           {LEGAL_CONFIG.registrationInfo}
         </p>
+        <p>
+          {tr(
+            'These Terms have been reviewed and verified by a lawyer:',
+            'इन शर्तों की एक वकील द्वारा समीक्षा और सत्यापन किया गया है:',
+          )}{' '}
+          {LEGAL_CONFIG.legalVerification}
+        </p>
       </LegalSection>
 
       <LegalSection id="contact" title={tr('Contact', 'संपर्क')}>
