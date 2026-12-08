@@ -1,8 +1,10 @@
 # INVITEO — ADSENSE READINESS REPORT
 
 > Status of the publisher-content, trust, SEO and advertising-control upgrade.
-> Working tree: `master` + this change set (not deployed — owner approval required).
-> Prepared 9 December 2026. Companion audit: `INVITEO_AUDIT.md`.
+> **Deployed to production** (https://www.inviteo.me) on 2026-12-09 at owner request,
+> merged on top of the parallel `master` product work (Hindi across the app,
+> slim top bar, envelope logo, RSVP-on-My-Events, 3D card rework).
+> Companion audit: `INVITEO_AUDIT.md`.
 
 ---
 
@@ -159,9 +161,10 @@ published address; `support@inviteo.me`/`privacy@inviteo.me` were NOT published
 | `npm run lint` | PASS — 0 errors (pre-existing warnings only) |
 | `npx vitest run --config apps/web/vitest.config.ts` | PASS — 125/125 (26 files; includes the parallel master suites + my ads/publicNav tests) |
 | `npm run build` | PASS — all routes incl. `/about` `/contact` `/privacy-policy` `/terms` `/cookie-policy` + 3 legacy redirects |
-| `scripts/qa-verify.mjs` (Playwright, local dev, warmed) | PASS — 31/31 (notification panel 320/390, dock flows, phone banner, zero overflow on all trust pages incl. the 5 new ones at 390/1440, help search + accordion) |
-| `scripts/verify-publisher-content.mjs` (new, Playwright) | PASS — homepage zero overflow at 320/375/390/768/1024/1440 with exactly one H1; new pages zero overflow at 320/1024; FAQ 20 items in initial HTML + keyboard open; marketing links only on public pages; four-column vs compact footer per surface; all footer links resolve; contact client validation; adsbygoogle not injected while disabled + verification meta present; unique titles/descriptions/canonicals; H1s correct |
-| `/legal/*` redirects | VERIFIED — 308 → canonical routes |
+| `scripts/qa-verify.mjs` (Playwright, local dev, warmed) | PASS — 31/31 (updated for the new slim top bar; dock flows, phone banner, zero overflow on all trust pages incl. the 5 new ones at 390/1440, help search + accordion) |
+| `scripts/verify-publisher-content.mjs` (new, Playwright) | PASS locally AND against production — homepage zero overflow at 320/375/390/768/1024/1440 with exactly one H1; new pages zero overflow at 320/1024; FAQ 20 items in initial HTML + keyboard open; marketing links only on public pages; four-column vs compact footer per surface; all footer links resolve; contact client validation; adsbygoogle not injected while disabled + verification meta present; unique titles/descriptions/canonicals; H1s correct |
+| `scripts/showcase-prod.mjs` (production) | PASS — dock flows, phone banner, zero overflow on all trust pages at 390/1440, help search + accordion, no page errors |
+| Production routes (curl) | VERIFIED — `/` `/about` `/contact` `/privacy-policy` `/terms` `/cookie-policy` all 200; `/legal/privacy|terms|cookies` 308 → canonical; sitemap/robots/ads.txt/OG image all 200 |
 | `/i/*` headers | VERIFIED — `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer` |
 | Contact API validation (curl, local dev) | VERIFIED — name/email/min-length enforced (400), honeypot faked-success (201), legacy support path unchanged. No test tickets were written to the production Firestore (dev env points at `inviteo-2411`) |
 

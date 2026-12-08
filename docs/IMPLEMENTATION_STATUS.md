@@ -6,7 +6,7 @@
 
 ## Phase 11 — Publisher content, trust, SEO & AdSense readiness — 2026-12-09
 
-> Full audit: `INVITEO_AUDIT.md`. Handoff: `ADSENSE_READINESS_REPORT.md`. Not deployed — owner approval required.
+> Full audit: `INVITEO_AUDIT.md`. Handoff: `ADSENSE_READINESS_REPORT.md`. Deployed to production (owner-requested) — 2026-12-09.
 
 - **New public routes**: `/about`, `/contact` (form → existing `POST /api/support/tickets` with contact-source validation + honeypot), `/privacy-policy` (bilingual privacy policy incl. Google advertising disclosures + third-party services), `/terms` (bilingual terms), `/cookie-policy` (bilingual cookie table + advertising disclosures). `/legal/privacy`, `/legal/terms`, `/legal/cookies` are now **308 permanent redirects** to the canonical routes (no duplicate content); `/legal/guidelines` stays.
 - **Homepage extended** (below the preserved hero/gallery/journey showcase): ProductIntroduction, PlatformFeatures (`#features`), WhyInviteo, EventUseCases (`#use-cases`), ProductExamples (4 labelled fictional sample invitations on `EventPreview3D`), EventPlanningResources (4 evergreen resources + copy buttons + client-side checklist), CommunityProof (renders nothing — no verified metrics/testimonials), 20-question FAQ (`#faq`, copy in initial HTML, accessible disclosure), FinalCTA. The existing journey section is now the mandated `#how-it-works` (same visual language, mandated step copy, English + Hindi). Exactly one H1 preserved. Homepage split into a **server component** (metadata + WebApplication JSON-LD) + client `HomeShowcase`; marketing copy is server-rendered, interactive islands are client-only.
