@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase/admin';
 import { createAnnouncementSchema } from '@inviteo/domain';
+import { requireEventRole } from '@/lib/server/auth';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ eventId: string }> }
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
     const snap = await adminDb
       .collection('events')
       .doc(eventId)
@@ -28,6 +31,8 @@ export async function POST(
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
     const body = await req.json();
     const validated = createAnnouncementSchema.parse(body);
 
@@ -37,7 +42,7 @@ export async function POST(
     const announcement = {
       id: docRef.id,
       eventId,
-      authorId: body.authorId || 'demo-host-1',
+      authorId: authCheck.caller.uid,
       authorName: body.authorName || 'Host',
       title: validated.title,
       content: validated.content,
@@ -60,6 +65,8 @@ export async function DELETE(
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
     const { searchParams } = new URL(req.url);
     const announcementId = searchParams.get('announcementId');
     if (!announcementId) {

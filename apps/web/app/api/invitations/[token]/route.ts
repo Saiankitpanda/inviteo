@@ -4,6 +4,7 @@ import { adminDb } from '@/lib/firebase/admin';
 import { verifyUnlockCookie } from '@/lib/server/password';
 import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
 import { getCallerEventRole, verifyCaller } from '@/lib/server/auth';
+import { isLocalStoreEnabled, localGuestForUser } from '@/lib/server/localEventStore';
 
 export async function GET(
   req: NextRequest,
@@ -93,10 +94,36 @@ export async function GET(
     }
 
     // Google Maps link (host override or derived from the venue)
+    const caller = await verifyCaller(req);
+    let viewerRsvp: { id: string; displayName: string; status: string; plusOnes: number } | null = null;
+    if (caller) {
+      let guest: any = null;
+      if (event._localStore && isLocalStoreEnabled()) {
+        guest = localGuestForUser(event.id, caller.uid, caller.email);
+      } else {
+        try {
+          const guestSnap = await adminDb.collection('events').doc(event.id).collection('guests').doc(caller.uid).get();
+          if (guestSnap.exists) guest = guestSnap.data();
+        } catch {
+          guest = null;
+        }
+      }
+      if (guest && (guest.status === 'going' || guest.status === 'maybe')) {
+        viewerRsvp = {
+          id: guest.id,
+          displayName: guest.displayName,
+          status: guest.status,
+          plusOnes: Number(guest.plusOnes || 0),
+        };
+      }
+    }
+    const revealPlace = !event.location?.hideUntilRsvp || Boolean(viewerRsvp);
+
     const address = event.location?.address || event.location?.name || '';
-    const mapsUrl =
-      event.mapsUrlOverride ||
-      (address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : null);
+    const mapsUrl = revealPlace
+      ? event.mapsUrlOverride ||
+        (address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : null)
+      : null;
 
     const normalize = (u?: string) => {
       if (!u) return '';
@@ -127,9 +154,9 @@ export async function GET(
       venueWebsite: event.venueWebsite || '',
       location: {
         name: event.location.name,
-        address: event.location.hideUntilRsvp ? undefined : event.location.address,
+        address: revealPlace ? event.location.address : undefined,
         isOnline: Boolean(event.location.isOnline),
-        onlineUrl: event.location.hideUntilRsvp ? undefined : event.location.onlineUrl,
+        onlineUrl: revealPlace ? event.location.onlineUrl : undefined,
         hideUntilRsvp: Boolean(event.location.hideUntilRsvp),
       },
       musicUrl: normalize(event.musicUrl),
@@ -162,6 +189,7 @@ export async function GET(
       registryUrl: normalize(event.registryUrl),
       isPasswordProtected: Boolean(event.passwordHash),
       latestReminder,
+      viewerRsvp,
     };
 
     // Hosts/co-hosts who are signed in get a Manage affordance (never expose ownerId)

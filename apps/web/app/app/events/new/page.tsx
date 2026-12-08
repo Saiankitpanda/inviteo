@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
@@ -23,22 +23,10 @@ import {
 import { EMOJI_SET, MAX_EMOJI_DECORATIONS, STICKERS } from '@/lib/emoji';
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleMapsSearchUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
-import { clientTimeZone } from '@/lib/dates';
 import { trackPublicEvent } from '@/lib/analytics';
-import {
-  createGoogleMeetLink,
-  createGoogleMeetLinkWithToken,
-  isValidMeetUrl,
-} from '@/lib/googleMeet';
-import {
-  createSharedPhotoAlbumFolder,
-  createSharedPhotoAlbumFolderWithToken,
-} from '@/lib/googleDriveAlbum';
-import {
-  cacheGoogleAccessToken,
-  getGoogleAccessToken,
-  hasCachedGoogleAccessToken,
-} from '@/lib/googleOAuth';
+import { clientTimeZone } from '@/lib/dates';
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
+import { splitEmojiTokens } from '@/lib/emojiToken';
 import {
   getSpotifyRecommendations,
   getTopOfTheWeekSpotify,
@@ -46,15 +34,22 @@ import {
 } from '@/lib/spotifyPlaylists';
 import {
   INVITE_THEMES,
+  STUDIO_THEME_IDS,
   FONT_OPTIONS,
   BACKGROUND_EFFECTS,
   pickRandomThemeSelection,
   FontOptionId,
   BackgroundEffectId,
   getThemeById,
+  getFontById,
 } from '@/lib/themes';
+import { previewCardColors } from '@/lib/pastel';
 import { InviteCardRenderer } from '@/components/InviteCardRenderer';
 import { EventPreview3D } from '@/components/events/EventPreview3D';
+import { CollaboratorInvite, type CollaboratorDraft } from '@/components/events/CollaboratorInvite';
+import { PageIntro } from '@/components/PageIntro';
+import { DateTimeField } from '@/components/DateTimeField';
+import { isPastDay } from '@/lib/dateTimeValue';
 import { suggestColorFromText } from '@/lib/autoColor';
 import { ImageCropperModal } from '@/components/ImageCropperModal';
 import {
@@ -63,6 +58,8 @@ import {
   VisibilityChoice,
   YesNo,
   addedSectionCount,
+  coverComplete,
+  coverErrors,
   draftSavedLabel,
   emptyCreateValues,
   essentialsComplete,
@@ -74,9 +71,9 @@ import {
   upsertEventDraft,
 } from '@/lib/createEventDraft';
 
-const SECTIONS: Array<{ id: string; name: string; hint: string }> = [
-  { id: 'essentials', name: 'Essentials', hint: 'Title, time, format and place. Required.' },
-  { id: 'cover', name: 'Cover & style', hint: 'Theme, font and a moving effect. Optional.' },
+const SECTIONS: Array<{ id: string; name: string; hint: string; required?: boolean }> = [
+  { id: 'essentials', name: 'Essentials', hint: 'Title, time, format and place. Required.', required: true },
+  { id: 'cover', name: 'Cover & style', hint: 'Theme, colour, font and effect. Required.', required: true },
   { id: 'guide', name: 'Guest guide', hint: 'Dress, food, parking and stay. Optional.' },
   { id: 'music', name: 'Music & activities', hint: 'A playlist and who is performing. Optional.' },
   { id: 'cost', name: 'Cost & payment', hint: 'Cost per person and a payment ID. Optional.' },
@@ -86,7 +83,146 @@ const SECTIONS: Array<{ id: string; name: string; hint: string }> = [
   { id: 'review', name: 'Review & publish', hint: 'Check the invite, then publish.' },
 ];
 
-const SHORT_THEME_IDS = ['birthday', 'dinner', 'house-party', 'birthday-party'];
+const SECTION_HI: Record<string, { name: string; hint: string }> = {
+  essentials: { name: 'ज़रूरी जानकारी', hint: 'शीर्षक, समय, फ़ॉर्मेट और जगह। ज़रूरी।' },
+  cover: { name: 'कवर और स्टाइल', hint: 'थीम, रंग, फ़ॉन्ट और इफ़ेक्ट। ज़रूरी।' },
+  guide: { name: 'मेहमानों की गाइड', hint: 'ड्रेस, खाना, पार्किंग और ठहरना। वैकल्पिक।' },
+  music: { name: 'संगीत और गतिविधियां', hint: 'एक प्लेलिस्ट और कौन परफ़ॉर्म कर रहा है। वैकल्पिक।' },
+  cost: { name: 'खर्च और भुगतान', hint: 'प्रति व्यक्ति खर्च और पेमेंट ID। वैकल्पिक।' },
+  decor: { name: 'सजावट और फोटो', hint: 'इमोजी, स्टिकर, रंग और फोटो। वैकल्पिक।' },
+  rsvp: { name: 'RSVP और मेहमानों की सीमा', hint: 'प्लस वन, क्षमता, दृश्यता और अनुमति। वैकल्पिक।' },
+  questions: { name: 'अपने सवाल', hint: 'मेहमानों के लिए 10 तक सवाल। वैकल्पिक।' },
+  review: { name: 'समीक्षा और प्रकाशन', hint: 'निमंत्रण जांचें, फिर प्रकाशित करें।' },
+};
+
+const THEME_NAME_HI: Record<string, string> = {
+  birthday: 'स्लीपओवर',
+  wedding: 'आइवरी एंड इंक वेडिंग',
+  dinner: 'रूफ़टॉप सपर',
+  'house-party': 'नियॉन हाउस पार्टी',
+  meetup: 'फ्राइडे प्लान्स',
+  festival: 'संगीत नाइट',
+  graduation: 'बोर्ड गेम नाइट',
+  trip: 'कोस्टल एस्केप',
+  'midnight-disco': 'मिडनाइट डिस्को',
+  'chai-evening': 'चाय और बातें',
+  'rooftop-sunset': 'रूफ़टॉप सनसेट',
+  'minimal-ink': 'मिनिमल इंक',
+  'neon-arcade': 'साइबर आर्केड',
+  'garden-brunch': 'गार्डन ब्रंच',
+  'diwali-glow': 'दिवाली दीया ग्लो',
+  'monsoon-jazz': 'मानसून जैज़',
+  'retro-polaroid': 'रेट्रो पोलरॉइड',
+  'velvet-gala': 'वेल्वेट गाला',
+  'beach-bonfire': 'बीच बोनफ़ायर',
+  'studio-loft': 'स्टूडियो लॉन्च',
+  'birthday-party': 'बर्थडे पार्टी',
+  'welcome-home': 'वेलकम होम पार्टी',
+  'christmas-party': 'क्रिसमस पार्टी',
+  plain: 'आपका निमंत्रण',
+};
+
+const THEME_CATEGORY_HI: Record<string, string> = {
+  celebration: 'जश्न',
+  minimal: 'मिनिमल',
+  meal: 'खान-पान',
+  nightlife: 'नाइटलाइफ़',
+  cultural: 'सांस्कृतिक',
+  outdoor: 'आउटडोर',
+  'night-in': 'घर पर',
+};
+
+const FONT_LABEL_HI: Record<string, string> = {
+  classic: 'हैंडराइटन',
+  fancy: 'स्क्रिप्ट',
+  playful: 'बबली',
+  elegant: 'मार्कर',
+  editorial: 'पोस्टर',
+  modern: 'ब्लॉक',
+  spray: 'स्प्रे',
+  doodle: 'डूडल',
+  'serif-luxe': 'स्टोरी',
+  'mono-studio': 'मोनो',
+  'clean-sans': 'राउंड',
+};
+
+const EFFECT_HI: Record<string, { label: string; description: string }> = {
+  none: { label: 'कोई नहीं', description: 'साफ़ सतह' },
+  starfield: { label: 'तारे', description: 'चमकते गोले' },
+  orbs: { label: 'ग्लो', description: 'हल्की रोशनी' },
+  gingham: { label: 'गिंघम', description: 'सफ़ेद चेक' },
+  stripes: { label: 'धारियां', description: 'सफ़ेद पट्टियां' },
+  confetti: { label: 'कॉन्फ़ेटी', description: 'गिरते कागज़' },
+  hearts: { label: 'दिल', description: 'तैरते दिल' },
+  balloons: { label: 'गुब्बारे', description: 'तैरते गुब्बारे' },
+};
+
+const STICKER_HI: Record<string, string> = {
+  balloon: 'गुब्बारा',
+  partyhat: 'पार्टी हैट',
+  heart: 'दिल',
+  cake: 'केक',
+  sparkle: 'चमक',
+  note: 'म्यूज़िक नोट',
+};
+
+const ERROR_HI: Record<string, string> = {
+  'Add an event title.': 'इवेंट का शीर्षक जोड़ें।',
+  'Add a date and start time.': 'तारीख़ और शुरू होने का समय जोड़ें।',
+  'Choose in-person or online.': 'आमने-सामने या ऑनलाइन चुनें।',
+  'Add a location or venue.': 'जगह या वेन्यू जोड़ें।',
+  'Add the street address for an in-person event.': 'आमने-सामने वाले इवेंट के लिए पूरा पता जोड़ें।',
+  'Choose a theme.': 'थीम चुनें।',
+  'Choose an accent colour.': 'एक्सेंट रंग चुनें।',
+  'Choose Custom or Predefined.': 'कस्टम या तैयार में से चुनें।',
+  'Choose a cover and style.': 'कवर और स्टाइल चुनें।',
+  'Add an event title before publishing.': 'प्रकाशित करने से पहले इवेंट का शीर्षक जोड़ें।',
+  'Choose a date and start time.': 'तारीख़ और शुरू होने का समय चुनें।',
+  'Choose In-person or Online.': 'आमने-सामने या ऑनलाइन चुनें।',
+  'Add the venue or street address.': 'वेन्यू या पूरा पता जोड़ें।',
+  'Add or generate a Google Meet link.': 'Google Meet लिंक जोड़ें या बनाएं।',
+  'Choose a day that has not already passed.': 'ऐसा दिन चुनें जो बीत न चुका हो।',
+  'Enter a valid Spotify playlist URL or pick one from Top on the Week.': 'सही Spotify प्लेलिस्ट लिंक डालें या इस हफ़्ते के टॉप में से चुनें।',
+  'Enter a valid Google Drive link or auto-create one.': 'सही Google Drive लिंक डालें या अपने आप बनवाएं।',
+  'Add an event title before saving to your account.': 'अपने अकाउंट में सेव करने से पहले इवेंट का शीर्षक जोड़ें।',
+};
+
+const ERROR_PREFIX_HI: Record<string, string> = {
+  'Missing step': 'स्टेप बाकी है',
+  'Invalid link': 'गलत लिंक',
+};
+
+const ERROR_SECTION_HI: Record<string, string> = {
+  Essentials: 'ज़रूरी जानकारी',
+  'Cover & style': 'कवर और स्टाइल',
+  Music: 'संगीत',
+  'Decorations & photos': 'सजावट और फोटो',
+};
+
+function localizeError(message: string | null | undefined, hindi: boolean): string | null | undefined {
+  if (!message || !hindi) return message;
+  if (ERROR_HI[message]) return ERROR_HI[message];
+  const match = /^(Missing step|Invalid link) \((.+?)\): ([\s\S]*)$/.exec(message);
+  if (match) {
+    const [, prefix, section, body] = match;
+    return `${ERROR_PREFIX_HI[prefix]} (${ERROR_SECTION_HI[section] ?? section}): ${ERROR_HI[body] ?? body}`;
+  }
+  return message;
+}
+
+function localizeErrorList(messages: string[], hindi: boolean): string {
+  return messages.map((message) => localizeError(message, hindi)).join(' ');
+}
+
+function draftSavedLabelHi(updatedAt: string, now: number): string {
+  const then = new Date(updatedAt).getTime();
+  if (Number.isNaN(then)) return 'ड्राफ्ट सहेजा गया';
+  const minutes = Math.max(0, Math.round((now - then) / 60000));
+  if (minutes < 1) return 'ड्राफ्ट सहेजा गया, अभी';
+  if (minutes === 1) return 'ड्राफ्ट सहेजा गया, 1 मिनट पहले';
+  return `ड्राफ्ट सहेजा गया, ${minutes} मिनट पहले`;
+}
+
 
 const PASTEL_ACCENTS = [
   '#E4D4F7',
@@ -107,20 +243,87 @@ function hexColour(value: string): string {
   return /^#[0-9a-fA-F]{6}$/.test(value) ? value : PASTEL_ACCENTS[0];
 }
 
+/** Blank 3D card colour on Create, before a title or a theme sets the mood. */
+const DEFAULT_PREVIEW_ACCENT = '#2446C8';
+
+function inkForAccent(hex: string): string {
+  const raw = hex.replace('#', '');
+  if (raw.length !== 6) return '#ffffff';
+  const r = Number.parseInt(raw.slice(0, 2), 16);
+  const g = Number.parseInt(raw.slice(2, 4), 16);
+  const b = Number.parseInt(raw.slice(4, 6), 16);
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return luminance > 0.62 ? '#151515' : '#ffffff';
+}
+
+function FitBox({
+  watch,
+  children,
+  layoutWidth = 360,
+}: {
+  watch: string;
+  children: React.ReactNode;
+  layoutWidth?: number;
+}) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const naturalRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState({ scale: 1, height: 0 });
+
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    const natural = naturalRef.current;
+    if (!frame || !natural) return;
+    const measure = () => {
+      const availableH = frame.clientHeight;
+      const availableW = frame.clientWidth;
+      const height = natural.offsetHeight;
+      if (!availableH || !availableW || !height) return;
+      // Lay the card out at a readable width, then scale the whole card.
+      // Scaling only the height left the words wrapping one letter per line.
+      const scale = Math.min(1, availableW / layoutWidth, (availableH / height) * 0.98);
+      const nextHeight = Math.ceil(height * scale);
+      setFit((current) =>
+        Math.abs(current.scale - scale) < 0.01 && Math.abs(current.height - nextHeight) < 2
+          ? current
+          : { scale, height: nextHeight },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    observer.observe(natural);
+    return () => observer.disconnect();
+  }, [watch, layoutWidth]);
+
+  const scaledWidth = Math.max(1, Math.round(layoutWidth * fit.scale));
+
+  return (
+    <div ref={frameRef} className="min-h-0 flex-1 overflow-hidden">
+      <div className="mx-auto" style={{ height: fit.height || undefined, width: scaledWidth }}>
+        <div style={{ width: layoutWidth, transform: `scale(${fit.scale})`, transformOrigin: 'top left' }}>
+          <div ref={naturalRef}>{children}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const fieldClass =
   'w-full px-4 py-2.5 rounded-xl border border-[#3a3a3a] bg-[#221f1c] text-[#f5f2ea] placeholder:text-[#777777] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF00]';
 
 export default function NewEventPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const { dict } = useAppTheme();
+  const { dict, tr, locale } = useAppTheme();
+  const hindi = locale === 'hi';
+  const themeName = (id: string, fallback: string) => (hindi ? THEME_NAME_HI[id] ?? fallback : fallback);
+  const errText = (message: string | undefined) => localizeError(message, hindi) as string | undefined;
   const draftIdRef = useRef(`draft-${Date.now()}`);
   const deletedRef = useRef(false);
 
   const [mode, setMode] = useState<'quick' | 'full' | null>(null);
   const [openSection, setOpenSection] = useState('essentials');
   const [showErrors, setShowErrors] = useState(false);
-  const [showAllThemes, setShowAllThemes] = useState(false);
   const [styleMode, setStyleMode] = useState<'custom' | 'predefined' | null>(null);
   const [askingQuestion, setAskingQuestion] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -148,6 +351,7 @@ export default function NewEventPage() {
   const [customCoverUrl, setCustomCoverUrl] = useState('');
   const [cropperOpen, setCropperOpen] = useState(false);
   const [emojiDecorations, setEmojiDecorations] = useState<string[]>([]);
+  const [emojiHint, setEmojiHint] = useState(false);
   const [stickerId, setStickerId] = useState('');
   const [accentColor, setAccentColor] = useState('');
   const [coverMode, setCoverMode] = useState<'gradient' | 'solid'>('gradient');
@@ -164,13 +368,11 @@ export default function NewEventPage() {
   >([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [showDriveHelp, setShowDriveHelp] = useState(false);
-  const [driveBusy, setDriveBusy] = useState(false);
-  const [driveNote, setDriveNote] = useState('');
-  const [meetBusy, setMeetBusy] = useState(false);
-  const [meetNote, setMeetNote] = useState('');
-  const [googleConnected, setGoogleConnected] = useState(false);
   const [missedField, setMissedField] = useState<string | null>(null);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
+  const closePreviewModal = useCallback(() => setPreviewModalOpen(false), []);
+  useEscapeKey(previewModalOpen, closePreviewModal);
+  const [phonePreview, setPhonePreview] = useState<'card' | 'invite'>('card');
   const [plusOnesChoice, setPlusOnesChoice] = useState<YesNo>('');
   const [maxPlusOnes, setMaxPlusOnes] = useState<number | ''>('');
   const [capacity, setCapacity] = useState<number | ''>('');
@@ -187,6 +389,7 @@ export default function NewEventPage() {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [collaborators, setCollaborators] = useState<CollaboratorDraft[]>([]);
 
   const isOnline = formatChoice === 'online';
 
@@ -248,6 +451,27 @@ export default function NewEventPage() {
 
   const errors = essentialsErrors(values);
   const ready = essentialsComplete(values);
+
+  useEffect(() => {
+    if (!previewModalOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPreviewModalOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [previewModalOpen]);
+
+  useEffect(() => {
+    if (!coverComplete(values)) return;
+    setError((current) =>
+      current && (current.startsWith('Choose ') || current.includes('(Cover & style)')) ? null : current,
+    );
+  }, [values]);
   const added = addedSectionCount(values);
   const valuesRef = useRef(values);
   valuesRef.current = values;
@@ -374,38 +598,6 @@ export default function NewEventPage() {
     return () => clearTimeout(timer);
   }, [address, locationName, isOnline, showSuggestions]);
 
-  useEffect(() => {
-    setGoogleConnected(hasCachedGoogleAccessToken());
-  }, [user]);
-
-  const handleAutoCreateDriveFolder = async () => {
-    setDriveBusy(true);
-    setDriveNote(
-      googleConnected
-        ? 'Creating shared Google Drive folder automatically...'
-        : 'Connecting Google once to create your shared Drive folder...'
-    );
-    try {
-      const created = await createSharedPhotoAlbumFolder(
-        title.trim() || 'inviteo Event',
-        user
-      );
-      setDriveAlbumUrl(created.url);
-      setShowPhotos(true);
-      setGoogleConnected(true);
-      setDriveNote('Shared Google Drive folder created & linked automatically.');
-    } catch (err) {
-      setDriveNote(
-        err instanceof Error
-          ? err.message
-          : 'Could not auto-create Drive folder. You can still paste a Drive link below.'
-      );
-      setShowDriveHelp(true);
-    } finally {
-      setDriveBusy(false);
-    }
-  };
-
   const toggleEmoji = (emoji: string) => {
     setEmojiDecorations((current) =>
       current.includes(emoji)
@@ -458,14 +650,14 @@ export default function NewEventPage() {
         const results = await osmRes.json();
         if (Array.isArray(results) && results[0]?.display_name) {
           setAddress(results[0].display_name);
-          setAutofillMsg('Address filled and a Google Maps link attached.');
+          setAutofillMsg(tr('Address filled and a Google Maps link attached.', 'पता भर गया और Google Maps लिंक जुड़ गया।'));
           return;
         }
       }
-      setAutofillMsg('A Google Maps link is attached for this venue.');
+      setAutofillMsg(tr('A Google Maps link is attached for this venue.', 'इस जगह के लिए Google Maps लिंक जुड़ गया है।'));
     } catch {
       setMapsUrlOverride(mapsSearchUrl);
-      setAutofillMsg('A Google Maps link is attached for this venue.');
+      setAutofillMsg(tr('A Google Maps link is attached for this venue.', 'इस जगह के लिए Google Maps लिंक जुड़ गया है।'));
     } finally {
       setAutofilling(false);
     }
@@ -517,7 +709,23 @@ export default function NewEventPage() {
         return;
       }
       if (formatChoice === 'online' && !onlineUrl.trim()) {
-        pointToMissedField('onlineUrl', 'essentials', 'Missing step (Essentials): Add or generate a Google Meet link.');
+        pointToMissedField('onlineUrl', 'essentials', 'Missing step (Essentials): Add a meeting link.');
+        return;
+      }
+      if (startAt) {
+        const when = new Date(startAt);
+        if (!Number.isNaN(when.getTime()) && isPastDay(when.getFullYear(), when.getMonth() + 1, when.getDate())) {
+          pointToMissedField('startAt', 'essentials', 'Missing step (Essentials): Choose a day that has not already passed.');
+          return;
+        }
+      }
+      if (mode === 'full' && !coverComplete(values)) {
+        const coverMessage = Object.values(coverErrors(values))[0] || 'Choose a cover and style.';
+        pointToMissedField(
+          'coverStyle',
+          'cover',
+          `Missing step (Cover & style): ${coverMessage}`,
+        );
         return;
       }
       if (musicUrl.trim() && !isValidSpotifyUrl(musicUrl)) {
@@ -537,38 +745,9 @@ export default function NewEventPage() {
     setError(null);
     setLoading(true);
     try {
-      let meet = onlineUrl.trim();
-      let album = driveAlbumUrl.trim();
-      let photos = showPhotos;
-      let googleWarning = '';
-      const needMeet = isOnline && !isValidMeetUrl(meet);
-      const needDrive = photos && !isValidDriveUrl(album);
-      if (needMeet || needDrive) {
-        try {
-          const token = await getGoogleAccessToken(user);
-          cacheGoogleAccessToken(token, user?.email);
-          if (needMeet) {
-            const created = await createGoogleMeetLinkWithToken(token, {
-              title,
-              startAt,
-              timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-            });
-            meet = created.meetUrl;
-            setOnlineUrl(meet);
-          }
-          if (needDrive) {
-            const created = await createSharedPhotoAlbumFolderWithToken(
-              token,
-              `${title.trim() || 'Event'} — Photos`,
-            );
-            album = created.url;
-            setDriveAlbumUrl(album);
-          }
-          setGoogleConnected(true);
-        } catch (err) {
-          googleWarning = err instanceof Error ? err.message : 'Google Drive or Meet could not be created.';
-        }
-      }
+      const meet = onlineUrl.trim();
+      const album = driveAlbumUrl.trim();
+      const photos = showPhotos;
       const usingPreset = styleMode === 'predefined' && Boolean(themeId);
       const usingCustom = styleMode === 'custom';
       const chosen = usingPreset ? getThemeById(themeId) : null;
@@ -639,26 +818,34 @@ export default function NewEventPage() {
       } catch {
         throw new Error(
           res.status === 401
-            ? 'Please sign in first to save or publish your invitation.'
-            : 'Server returned an unexpected response while saving your event. Please try again.',
+            ? tr('Please sign in first to save or publish your invitation.', 'निमंत्रण सेव या प्रकाशित करने के लिए पहले साइन इन करें।')
+            : tr('Server returned an unexpected response while saving your event. Please try again.', 'इवेंट सेव करते समय सर्वर से अनपेक्षित जवाब मिला। कृपया फिर से कोशिश करें।'),
         );
       }
       if (!res.ok || !data?.success || !data.event) {
-        throw new Error(data?.error || (res.status === 401 ? 'Please sign in first to publish.' : 'Failed to create event'));
+        throw new Error(data?.error || (res.status === 401 ? tr('Please sign in first to publish.', 'प्रकाशित करने के लिए पहले साइन इन करें।') : tr('Failed to create event', 'इवेंट नहीं बन सका')));
       }
       removeEventDraft(draftIdRef.current);
-      if (googleWarning) {
-        try {
-          sessionStorage.setItem('inviteo-google-note', googleWarning);
-        } catch {
-          // ignore
-        }
-      }
       // Privacy-safe engagement signal: an event was saved or published.
       trackPublicEvent('event_created', { published: publishNow });
+      if (collaborators.length > 0 && data.event.id) {
+        await Promise.all(
+          collaborators.map((person) =>
+            authFetch(`/api/events/${data.event!.id}/members`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                displayName: person.name,
+                phoneNumber: person.phone || '',
+                email: person.email || '',
+              }),
+            }).catch(() => null),
+          ),
+        );
+      }
       router.push(`/app/events/${data.event.id}${publishNow ? '?published=1' : ''}`);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
+      setError(err instanceof Error ? err.message : tr('Something went wrong', 'कुछ गड़बड़ हो गई'));
     } finally {
       setLoading(false);
     }
@@ -687,6 +874,10 @@ export default function NewEventPage() {
       setShowErrors(true);
       return;
     }
+    if (openSection === 'cover' && !coverComplete(values)) {
+      setShowErrors(true);
+      return;
+    }
     const next = SECTIONS[Math.min(SECTIONS.length - 1, index + 1)];
     openAndSave(next.id);
   };
@@ -697,9 +888,13 @@ export default function NewEventPage() {
     openAndSave(prev.id);
   };
 
-  const themes = showAllThemes
-    ? INVITE_THEMES
-    : SHORT_THEME_IDS.map((id) => INVITE_THEMES.find((theme) => theme.id === id)).filter(Boolean);
+  const themes = STUDIO_THEME_IDS.map((id) => INVITE_THEMES.find((theme) => theme.id === id)).filter(
+    (theme): theme is NonNullable<typeof theme> => Boolean(theme),
+  );
+  const chosenOutsideStudio =
+    themeId && !themes.some((theme) => theme.id === themeId)
+      ? INVITE_THEMES.find((theme) => theme.id === themeId)
+      : undefined;
 
   const choiceButton = (on: boolean) =>
     `min-h-[44px] rounded-full border px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D7FF00] ${
@@ -744,7 +939,7 @@ export default function NewEventPage() {
             setTitle(e.target.value);
             if (missedField === 'title') setMissedField(null);
           }}
-          error={showErrors ? errors.title : undefined}
+          error={showErrors ? errText(errors.title) : undefined}
           aria-invalid={showErrors && Boolean(errors.title)}
         />
       </div>
@@ -759,35 +954,34 @@ export default function NewEventPage() {
         />
       </label>
       <div data-field-key="startAt" className={missedRing('startAt')}>
-        <Input
+        <DateTimeField
           label={dict.event.startAtLabel}
-          type="datetime-local"
+          disablePast
           value={startAt}
-          onChange={(e) => {
-            setStartAt(e.target.value);
+          onChange={(next) => {
+            setStartAt(next);
             if (missedField === 'startAt') setMissedField(null);
           }}
-          error={showErrors ? errors.startAt : undefined}
-          aria-invalid={showErrors && Boolean(errors.startAt)}
+          error={showErrors ? errText(errors.startAt) : undefined}
         />
       </div>
       <fieldset data-field-key="format" className={missedRing('format')}>
-        <legend className="text-xs font-semibold uppercase tracking-wider text-[#777777]">Event format</legend>
+        <legend className="text-xs font-semibold uppercase tracking-wider text-[#777777]">{tr('Event format', 'इवेंट का फ़ॉर्मेट')}</legend>
         <div className="grid grid-cols-2 gap-2 mt-1.5">
           <button type="button" aria-pressed={formatChoice === 'in-person'} className={choiceButton(formatChoice === 'in-person')} onClick={() => { setFormatChoice('in-person'); if (missedField === 'format') setMissedField(null); }}>
-            <MapPin className="w-3.5 h-3.5 inline mr-1" /> In-person
+            <MapPin className="w-3.5 h-3.5 inline mr-1" /> {tr('In-person', 'आमने-सामने')}
           </button>
           <button type="button" aria-pressed={formatChoice === 'online'} className={choiceButton(formatChoice === 'online')} onClick={() => { setFormatChoice('online'); if (missedField === 'format') setMissedField(null); }}>
-            <Video className="w-3.5 h-3.5 inline mr-1" /> Online
+            <Video className="w-3.5 h-3.5 inline mr-1" /> {tr('Online', 'ऑनलाइन')}
           </button>
         </div>
-        {showErrors && errors.format && <p className="text-xs text-[#FF3D9A] mt-1">{errors.format}</p>}
+        {showErrors && errors.format && <p className="text-xs text-[#FF3D9A] mt-1">{errText(errors.format)}</p>}
       </fieldset>
       {formatChoice && (
         <div data-field-key="address" className={`relative ${missedRing('address')}`}>
           <Input
-            label={formatChoice === 'online' ? dict.event.locationLabel : 'Location & Address (Type for live suggestions)'}
-            placeholder={formatChoice === 'online' ? 'e.g. Zoom / Google Meet Room' : 'e.g. Sun-n-Sand Hotel or 100 Sunset Blvd, Indiranagar'}
+            label={formatChoice === 'online' ? dict.event.locationLabel : tr('Location & Address (Type for live suggestions)', 'जगह और पता (लाइव सुझावों के लिए टाइप करें)')}
+            placeholder={formatChoice === 'online' ? tr('e.g. Zoom / Google Meet Room', 'उदा. Zoom / Google Meet रूम') : tr('e.g. Sun-n-Sand Hotel or 100 Sunset Blvd, Indiranagar', 'उदा. Sun-n-Sand होटल या 100 Sunset Blvd, इंदिरानगर')}
             value={locationName}
             onFocus={() => setShowSuggestions(true)}
             onChange={(e) => {
@@ -799,7 +993,7 @@ export default function NewEventPage() {
               if (missedField === 'address') setMissedField(null);
               setShowSuggestions(true);
             }}
-            error={showErrors ? (errors.location || errors.address) : undefined}
+            error={showErrors ? errText(errors.location || errors.address) : undefined}
           />
           {formatChoice === 'in-person' && suggestionList(locationName.trim().length >= 3 ? addressSuggestions : [], (item) => {
             setLocationName(item.name);
@@ -817,7 +1011,7 @@ export default function NewEventPage() {
         <div className="space-y-3">
           {address && address !== locationName && (
             <p className="text-xs text-[#a8a49c]">
-              Selected address: <span className="text-[#f5f2ea] font-medium">{address}</span>
+              {tr('Selected address:', 'चुना गया पता:')} <span className="text-[#f5f2ea] font-medium">{address}</span>
             </p>
           )}
           <div className="flex flex-wrap items-center gap-3">
@@ -831,7 +1025,7 @@ export default function NewEventPage() {
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[#FF3D9A]"
               >
-                <ExternalLink className="w-3.5 h-3.5" /> Preview on Google Maps
+                <ExternalLink className="w-3.5 h-3.5" /> {tr('Preview on Google Maps', 'Google Maps पर देखें')}
               </a>
             )}
           </div>
@@ -845,7 +1039,7 @@ export default function NewEventPage() {
       {formatChoice === 'online' && (
         <div data-field-key="onlineUrl" className={`space-y-2 ${missedRing('onlineUrl')}`}>
           <Input
-            label="Meeting link"
+            label={tr('Meeting link', 'मीटिंग लिंक')}
             placeholder="https://meet.google.com/xyz-abcd-efg"
             value={onlineUrl}
             onChange={(e) => {
@@ -853,52 +1047,6 @@ export default function NewEventPage() {
               if (missedField === 'onlineUrl') setMissedField(null);
             }}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              isLoading={meetBusy}
-              onClick={async () => {
-                setMeetNote(
-                  googleConnected
-                    ? 'Generating Google Meet link automatically...'
-                    : 'Connecting Google once to create your Meet link...'
-                );
-                setMeetBusy(true);
-                try {
-                  const created = await createGoogleMeetLink(
-                    {
-                      title: title.trim() || 'inviteo gathering',
-                      startAt: startAt || undefined,
-                      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-                    },
-                    user
-                  );
-                  setOnlineUrl(created.meetUrl);
-                  setGoogleConnected(true);
-                  if (missedField === 'onlineUrl') setMissedField(null);
-                  setMeetNote('Google Meet link added automatically.');
-                } catch (err) {
-                  setMeetNote(err instanceof Error ? err.message : 'Could not create a Google Meet link.');
-                } finally {
-                  setMeetBusy(false);
-                }
-              }}
-            >
-              <Video className="w-3.5 h-3.5" /> Auto-create Google Meet
-            </Button>
-            {googleConnected && (
-              <span className="text-[11px] font-semibold text-[#D7FF00]">
-                ✓ Google connected — Meet &amp; Drive automated
-              </span>
-            )}
-          </div>
-          {meetNote && (
-            <p role="status" className="text-xs text-[#FF3D9A]">
-              {meetNote}
-            </p>
-          )}
         </div>
       )}
     </div>
@@ -913,8 +1061,8 @@ export default function NewEventPage() {
 
   const themePicker = (
     <div className="space-y-4">
-      <p className="text-xs font-semibold uppercase tracking-wider text-[#777777]">Theme</p>
-      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Theme">
+      <p className="text-xs font-semibold uppercase tracking-wider text-[#777777]">{tr('Theme', 'थीम')}</p>
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label={tr('Theme', 'थीम')}>
         <button
           type="button"
           aria-pressed={styleMode === 'custom'}
@@ -927,7 +1075,7 @@ export default function NewEventPage() {
           }}
           className={choiceButton(styleMode === 'custom')}
         >
-          Custom
+          {tr('Custom', 'कस्टम')}
         </button>
         <button
           type="button"
@@ -935,38 +1083,39 @@ export default function NewEventPage() {
           onClick={() => setStyleMode('predefined')}
           className={choiceButton(styleMode === 'predefined')}
         >
-          Predefined
+          {tr('Predefined', 'तैयार')}
         </button>
       </div>
       {styleMode === 'predefined' && (
         <div className="space-y-3">
-          <div className="flex justify-end">
-            <button type="button" className="text-xs font-semibold text-[#FF3D9A] underline-offset-2 hover:underline" onClick={() => setShowAllThemes((open) => !open)}>
-              {showAllThemes ? 'Show fewer' : 'See all'}
-            </button>
-          </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {themes.map((theme) => theme && (
+            {[...(chosenOutsideStudio ? [chosenOutsideStudio] : []), ...themes].map((theme) => theme && (
               <button
                 key={theme.id}
                 type="button"
                 aria-pressed={themeId === theme.id}
                 onClick={() => applyTheme(theme.id)}
                 className={`rounded-xl border p-2.5 min-h-[76px] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${themeId === theme.id ? 'border-[#D7FF00]' : 'border-[#3a3a3a]'}`}
-                style={{ backgroundColor: theme.colors.canvas, color: theme.colors.text }}
+                style={{
+                  backgroundColor: previewCardColors(theme.colors.primary, {
+                    badge: theme.colors.badgeBg,
+                    text: '#151515',
+                  }).fill,
+                  color: '#151515',
+                }}
               >
-                <span className="block text-[10px] uppercase tracking-wider opacity-70">{theme.category}</span>
-                <span className="block text-xs font-bold mt-2">{theme.name}</span>
+                <span className="block text-[10px] uppercase tracking-wider opacity-70">{hindi ? THEME_CATEGORY_HI[theme.category] ?? theme.category : theme.category}</span>
+                <span className="block text-xs font-bold mt-2">{themeName(theme.id, theme.name)}</span>
               </button>
             ))}
           </div>
-          <p className="text-xs text-[#777777]">The theme sets the heading font, accent and background. Change the event name in Essentials.</p>
+          <p className="text-xs text-[#777777]">{tr('The theme sets the heading font, accent and background. Change the event name in Essentials.', 'थीम शीर्षक का फ़ॉन्ट, एक्सेंट और बैकग्राउंड तय करती है। इवेंट का नाम "ज़रूरी जानकारी" में बदलें।')}</p>
         </div>
       )}
       {styleMode === 'custom' && (
         <div className="space-y-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] mb-2">Accent colour</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] mb-2">{tr('Accent colour', 'एक्सेंट रंग')}</p>
             <div className="flex flex-wrap items-center gap-2">
               {PASTEL_ACCENTS.map((color) => (
                 <button
@@ -988,7 +1137,7 @@ export default function NewEventPage() {
               />
               <input
                 type="text"
-                aria-label="Hex colour"
+                aria-label={tr('Hex colour', 'हेक्स रंग')}
                 inputMode="text"
                 spellCheck={false}
                 maxLength={7}
@@ -1005,19 +1154,19 @@ export default function NewEventPage() {
             </div>
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] mb-2">Background</p>
-            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Background">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] mb-2">{tr('Background', 'बैकग्राउंड')}</p>
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label={tr('Background', 'बैकग्राउंड')}>
               <button type="button" aria-pressed={coverMode === 'gradient'} onClick={() => setCoverMode('gradient')} className={choiceButton(coverMode === 'gradient')}>
-                Gradient
+                {tr('Gradient', 'ग्रेडिएंट')}
               </button>
               <button type="button" aria-pressed={coverMode === 'solid'} onClick={() => setCoverMode('solid')} className={choiceButton(coverMode === 'solid')}>
-                Solid
+                {tr('Solid', 'सादा रंग')}
               </button>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="secondary" size="sm" onClick={() => setCropperOpen(true)}>
-              <Crop className="w-3.5 h-3.5" /> Photo background
+              <Crop className="w-3.5 h-3.5" /> {tr('Photo background', 'फोटो बैकग्राउंड')}
             </Button>
             <Button
               type="button"
@@ -1030,17 +1179,17 @@ export default function NewEventPage() {
                 setAccentColor(PASTEL_ACCENTS[Math.floor(Math.random() * PASTEL_ACCENTS.length)]);
               }}
             >
-              <Shuffle className="w-3.5 h-3.5" /> Randomize
+              <Shuffle className="w-3.5 h-3.5" /> {tr('Randomize', 'रैंडम चुनें')}
             </Button>
           </div>
           {customCoverUrl && (
             <div className="flex items-center gap-3">
-              <img src={customCoverUrl} alt="Custom cover" className="w-14 h-14 rounded-xl object-cover" />
-              <button type="button" className="text-xs text-[#FF3D9A]" onClick={() => setCustomCoverUrl('')}>Remove photo</button>
+              <img src={customCoverUrl} alt={tr('Custom cover', 'अपनी कवर इमेज')} className="w-14 h-14 rounded-xl object-cover" />
+              <button type="button" className="text-xs text-[#FF3D9A]" onClick={() => setCustomCoverUrl('')}>{tr('Remove photo', 'फोटो हटाएं')}</button>
             </div>
           )}
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] mb-2">Heading font</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] mb-2">{tr('Heading font', 'शीर्षक का फ़ॉन्ट')}</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {FONT_OPTIONS.map((font) => (
                 <button
@@ -1051,13 +1200,13 @@ export default function NewEventPage() {
                   className={`rounded-2xl border px-3 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${(fontId || 'editorial') === font.id ? 'border-[#D7FF00]' : 'border-[#3a3a3a]'}`}
                 >
                   <span className="block text-2xl leading-none text-[#f5f2ea]" style={{ fontFamily: font.displayFont }}>{font.sample}</span>
-                  <span className="block text-[11px] text-[#777777] mt-1">{font.label}</span>
+                  <span className="block text-[11px] text-[#777777] mt-1">{hindi ? FONT_LABEL_HI[font.id] ?? font.label : font.label}</span>
                 </button>
               ))}
             </div>
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] mb-2">Background effect</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] mb-2">{tr('Background effect', 'बैकग्राउंड इफ़ेक्ट')}</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {BACKGROUND_EFFECTS.map((effect) => (
                 <button
@@ -1067,8 +1216,8 @@ export default function NewEventPage() {
                   onClick={() => setEffectId(effect.id)}
                   className={`rounded-2xl border px-3 py-3 text-left min-h-[72px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${(effectId || 'none') === effect.id ? 'border-[#D7FF00]' : 'border-[#3a3a3a]'}`}
                 >
-                  <span className="block text-xs font-bold">{effect.label}</span>
-                  <span className="block text-[11px] text-[#777777] mt-1">{effect.description}</span>
+                  <span className="block text-xs font-bold">{hindi ? EFFECT_HI[effect.id]?.label ?? effect.label : effect.label}</span>
+                  <span className="block text-[11px] text-[#777777] mt-1">{hindi ? EFFECT_HI[effect.id]?.description ?? effect.description : effect.description}</span>
                 </button>
               ))}
             </div>
@@ -1085,71 +1234,192 @@ export default function NewEventPage() {
       ? hexColour(accentColor)
       : styleMode === 'predefined' && themeId
         ? previewTheme.colors.primary
-        : autoMoodColor;
-  const previewLocation = isOnline ? (onlineUrl ? 'Google Meet' : 'Online event') : (locationName || address || 'Location TBD');
+        : title.trim() || description.trim()
+          ? autoMoodColor
+          : DEFAULT_PREVIEW_ACCENT;
+  const previewInk =
+    styleMode === 'predefined' && themeId ? previewTheme.colors.onPrimary : inkForAccent(previewAccent);
+  const coverReady = coverComplete(values);
+  const publishReady = mode === 'full' ? ready && coverReady : ready;
+  const previewLocation = isOnline ? (onlineUrl ? 'Google Meet' : tr('Online event', 'ऑनलाइन इवेंट')) : (locationName || address || tr('Location TBD', 'जगह तय नहीं'));
+
+  const previewWatch = [
+    title,
+    description,
+    startAt,
+    previewLocation,
+    previewAccent,
+    previewThemeId,
+    previewFont,
+    previewEffect,
+    dressCode,
+    foodInfo,
+    parkingInfo,
+    accommodationInfo,
+    String(costPerPerson),
+    emojiDecorations.join(''),
+    stickerId,
+    customCoverUrl,
+    styleMode || '',
+    coverMode,
+  ].join('|');
+
+  const renderFullInvite = (compact = false) => (
+    <InviteCardRenderer
+      data={{
+        title: title || tr('Your Event Title', 'आपके इवेंट का शीर्षक'),
+        description: description || tr('Event description will appear here to welcome your guests.', 'मेहमानों के स्वागत के लिए इवेंट का विवरण यहां दिखेगा।'),
+        themeId: previewThemeId,
+        fontId: previewFont,
+        effectId: previewEffect,
+        accentColor: previewAccent,
+        backgroundMode: styleMode === 'custom' ? coverMode : 'gradient',
+        coverPath: styleMode === 'custom' ? customCoverUrl || undefined : undefined,
+        startAt,
+        timeZone: clientTimeZone(),
+        locationName: locationName || tr('Venue location', 'इवेंट की जगह'),
+        address: isOnline ? '' : address,
+        isOnline,
+        dressCode,
+        foodSituation: foodInfo,
+        parkingInfo,
+        accommodationInfo,
+        costPerPerson: costPerPerson === '' ? 0 : Number(costPerPerson),
+        emojiDecorations,
+        stickerId,
+        compact,
+      }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-3 text-xs">
+        {isOnline && onlineUrl && (
+          <a href={onlineUrl} target="_blank" rel="noreferrer" className="font-semibold underline">
+            {tr('Join Google Meet', 'Google Meet से जुड़ें')}
+          </a>
+        )}
+        {!isOnline && (mapsUrlOverride || address || locationName) && (
+          <a href={mapsUrlOverride || buildGoogleMapsSearchUrl(address || locationName)} target="_blank" rel="noreferrer" className="font-semibold underline">
+            {tr('Open in Google Maps', 'Google Maps में खोलें')}
+          </a>
+        )}
+        {driveAlbumUrl && (
+          <a href={driveAlbumUrl} target="_blank" rel="noreferrer" className="font-semibold underline">
+            {tr('Google Drive Album', 'Google Drive एल्बम')}
+          </a>
+        )}
+      </div>
+    </InviteCardRenderer>
+  );
+
+  const previewCard = (
+    <EventPreview3D
+      title={title || tr('Your Event Title', 'आपके इवेंट का शीर्षक')}
+      description={description || tr('Your invitation, as guests first see it.', 'आपका निमंत्रण, जैसा मेहमान उसे पहली बार देखते हैं।')}
+      startAt={startAt}
+      href="#preview"
+      actionLabel={tr('Open Preview', 'पूर्वावलोकन खोलें')}
+      accentColor={previewAccent}
+      badgeColor={styleMode === 'predefined' && themeId ? previewTheme.colors.badgeBg : undefined}
+      textColor={previewInk}
+      inkColor="#151515"
+      titleFont={getFontById(previewFont).displayFont}
+      effect={previewEffect}
+      metaText={previewLocation}
+      coverImage={styleMode === 'custom' ? customCoverUrl || undefined : undefined}
+      emojis={emojiDecorations}
+      onSelect={() => setPreviewModalOpen(true)}
+      timeZone={clientTimeZone()}
+    />
+  );
 
   const livePreview = (
-    <div className="rounded-3xl border border-[#3a3a3a] bg-[#151515] p-4 flex flex-col items-center">
-      <div className="w-full flex items-center justify-between mb-4">
+    <div className="rounded-3xl border border-[#3a3a3a] bg-[#151515] p-3 lg:flex lg:h-full lg:min-h-0 lg:flex-col">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-semibold uppercase tracking-wider text-[#777777] flex items-center gap-1.5">
-          <Eye className="w-3.5 h-3.5 text-[#D7FF00]" /> Live preview
+          <Eye className="w-3.5 h-3.5 text-[#D7FF00]" /> {tr('Live preview', 'लाइव पूर्वावलोकन')}
         </p>
         <button
           type="button"
           onClick={() => setPreviewModalOpen(true)}
-          className="text-xs font-semibold text-[#D7FF00] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00]"
+          className="min-h-11 text-xs font-semibold text-[#D7FF00] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00]"
         >
-          Click to open
+          {tr('Larger full invite', 'पूरा निमंत्रण बड़ा देखें')}
         </button>
       </div>
-      <div className="w-full max-w-[300px]">
-        <EventPreview3D
-          title={title || 'Your Event Title'}
-          description={description || 'Tap to preview the full invitation & links.'}
-          startAt={startAt}
-          href="#preview"
-          actionLabel="Open Preview"
-          accentColor={previewAccent}
-          metaText={previewLocation}
-          coverImage={styleMode === 'custom' ? customCoverUrl || undefined : undefined}
-          emojis={emojiDecorations}
-          onSelect={() => setPreviewModalOpen(true)}
-          timeZone={clientTimeZone()}
-        />
+      <div className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-[#221f1c] p-1 lg:hidden" role="tablist" aria-label={tr('Preview', 'पूर्वावलोकन')}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={phonePreview === 'card'}
+          onClick={() => setPhonePreview('card')}
+          className={`min-h-11 rounded-full px-3 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${phonePreview === 'card' ? 'bg-[#D7FF00] text-[#151515]' : 'text-[#f5f2ea]'}`}
+        >
+          {tr('3D invite', '3D निमंत्रण')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={phonePreview === 'invite'}
+          onClick={() => setPhonePreview('invite')}
+          className={`min-h-11 rounded-full px-3 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${phonePreview === 'invite' ? 'bg-[#D7FF00] text-[#151515]' : 'text-[#f5f2ea]'}`}
+        >
+          {tr('Full invite', 'पूरा निमंत्रण')}
+        </button>
       </div>
-      <p className="mt-3 text-[11px] text-[#777777] text-center">
-        Tap the card above to inspect the full invitation, Google Maps, Meet &amp; Drive links.
-      </p>
+      <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:gap-3">
+        <div className={`${phonePreview === 'invite' ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-col lg:items-stretch`}>
+          <p className="mb-1 hidden text-[10px] font-bold uppercase tracking-wider text-[#777777] lg:block">{tr('3D invite', '3D निमंत्रण')}</p>
+          <div className="flex w-full justify-center py-1 lg:hidden">{previewCard}</div>
+          <div className="hidden min-h-0 w-full flex-1 lg:flex">
+            <FitBox watch={previewWatch} layoutWidth={220}>
+              {previewCard}
+            </FitBox>
+          </div>
+        </div>
+        <div className={`${phonePreview === 'card' ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-col`}>
+          <p className="mb-1 hidden text-[10px] font-bold uppercase tracking-wider text-[#777777] lg:block">{tr('Full invite', 'पूरा निमंत्रण')}</p>
+          <div className="w-full lg:hidden">{renderFullInvite(true)}</div>
+          <div className="hidden min-h-0 w-full flex-1 lg:flex">
+            <FitBox watch={previewWatch} layoutWidth={360}>
+              {renderFullInvite(false)}
+            </FitBox>
+          </div>
+        </div>
+      </div>
     </div>
   );
 
+  const leftBlank = tr('Left blank', 'खाली छोड़ा गया');
+  const formatLabel = formatChoice === 'in-person' ? tr('in-person', 'आमने-सामने') : formatChoice === 'online' ? tr('online', 'ऑनलाइन') : '';
   const reviewRows = [
-    ['Essentials', sectionStatus('essentials', values), title ? `${title}, ${formatChoice || 'format not chosen'}` : 'Left blank'],
-    ['Cover & style', sectionStatus('cover', values), themeId ? getThemeById(themeId).name : 'No theme chosen'],
-    ['Guest guide', sectionStatus('guide', values), [dressCode, foodInfo, parkingInfo, accommodationInfo].filter(Boolean).join(', ') || 'Left blank'],
-    ['Music & activities', sectionStatus('music', values), [musicUrl, performers].filter(Boolean).join(', ') || 'Left blank'],
-    ['Cost & payment', sectionStatus('cost', values), costPerPerson === '' && !paymentHandle ? 'Left blank' : [costPerPerson === '' ? '' : `₹ ${costPerPerson}`, paymentHandle].filter(Boolean).join(', ')],
-    ['Decorations & photos', sectionStatus('decor', values), emojiDecorations.length || stickerId || accentColor || driveAlbumUrl ? 'Added' : 'Left blank'],
-    ['RSVP & guest limits', sectionStatus('rsvp', values), plusOnesChoice || visibilityChoice || capacity !== '' ? 'Choices saved' : 'Left blank. Capacity stays unlimited if empty.'],
-    ['Custom questions', sectionStatus('questions', values), questionnaires.length ? `${questionnaires.length} questions` : 'Left blank'],
+    ['Essentials', sectionStatus('essentials', values), title ? `${title}, ${formatLabel || tr('format not chosen', 'फ़ॉर्मेट नहीं चुना')}` : leftBlank],
+    ['Cover & style', sectionStatus('cover', values), themeId ? themeName(themeId, getThemeById(themeId).name) : tr('No theme chosen', 'कोई थीम नहीं चुनी')],
+    ['Guest guide', sectionStatus('guide', values), [dressCode, foodInfo, parkingInfo, accommodationInfo].filter(Boolean).join(', ') || leftBlank],
+    ['Music & activities', sectionStatus('music', values), [musicUrl, performers].filter(Boolean).join(', ') || leftBlank],
+    ['Cost & payment', sectionStatus('cost', values), costPerPerson === '' && !paymentHandle ? leftBlank : [costPerPerson === '' ? '' : `₹ ${costPerPerson}`, paymentHandle].filter(Boolean).join(', ')],
+    ['Decorations & photos', sectionStatus('decor', values), emojiDecorations.length || stickerId || accentColor || driveAlbumUrl ? tr('Added', 'जोड़ा गया') : leftBlank],
+    ['RSVP & guest limits', sectionStatus('rsvp', values), plusOnesChoice || visibilityChoice || capacity !== '' ? tr('Choices saved', 'पसंद सेव हो गई') : tr('Left blank. Capacity stays unlimited if empty.', 'खाली छोड़ा गया। खाली होने पर क्षमता असीमित रहती है।')],
+    ['Custom questions', sectionStatus('questions', values), questionnaires.length ? tr(`${questionnaires.length} questions`, `${questionnaires.length} सवाल`) : leftBlank],
   ] as const;
 
-  return (
-    <div className="max-w-7xl mx-auto pt-2 pb-28 text-[#f5f2ea]">
+  const pageIntro = (
+    <>
       <div className="mb-6">
-        <h1 className="text-3xl font-serif font-bold tracking-tight text-foreground">{dict.event.createTitle}</h1>
-        <p className="text-sm text-[#777777] mt-1">Start fast, or open every section. Nothing is filled in for you.</p>
+        <PageIntro
+          kicker={tr('New invite', 'नया निमंत्रण')}
+          title={dict.event.createTitle}
+          sub={tr('Start fast, or open every section. Nothing is filled in for you.', 'जल्दी शुरू करें, या हर सेक्शन खोलें। आपके लिए कुछ भी पहले से भरा नहीं है।')}
+        />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6" role="group" aria-label="Create mode">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6" role="group" aria-label={tr('Create mode', 'बनाने का तरीका')}>
         <button
           type="button"
           aria-pressed={mode === 'quick'}
           onClick={() => setMode('quick')}
           className={`rounded-2xl border-2 p-4 text-left min-h-[96px] bg-[#151515] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${mode === 'quick' ? 'border-[#D7FF00] text-[#f5f2ea]' : 'border-[#3a3a3a] text-[#f5f2ea]'}`}
         >
-          <span className={`block font-bold ${mode === 'quick' ? 'text-[#D7FF00]' : ''}`}>Quick invite</span>
-          <span className="block text-sm mt-1 opacity-80">Essentials only. Publish in about 30 seconds.</span>
+          <span className={`block font-bold ${mode === 'quick' ? 'text-[#D7FF00]' : ''}`}>{tr('Quick invite', 'क्विक निमंत्रण')}</span>
+          <span className="block text-sm mt-1 opacity-80">{tr('Essentials only. Publish in about 30 seconds.', 'बस ज़रूरी जानकारी। लगभग 30 सेकंड में प्रकाशित करें।')}</span>
         </button>
         <button
           type="button"
@@ -1160,30 +1430,32 @@ export default function NewEventPage() {
           }}
           className={`rounded-2xl border-2 p-4 text-left min-h-[96px] bg-[#151515] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${mode === 'full' ? 'border-[#D7FF00] text-[#f5f2ea]' : 'border-[#3a3a3a] text-[#f5f2ea]'}`}
         >
-          <span className={`block font-bold ${mode === 'full' ? 'text-[#D7FF00]' : ''}`}>Full setup</span>
-          <span className="block text-sm mt-1 opacity-80">Every optional section, one at a time.</span>
+          <span className={`block font-bold ${mode === 'full' ? 'text-[#D7FF00]' : ''}`}>{tr('Full setup', 'पूरा सेटअप')}</span>
+          <span className="block text-sm mt-1 opacity-80">{tr('Essentials and cover are required. Everything else can stay blank.', 'ज़रूरी जानकारी और कवर ज़रूरी हैं। बाकी सब खाली छोड़ सकते हैं।')}</span>
         </button>
       </div>
 
       {savedAt && (
-        <p className="text-xs text-[#FF3D9A] mb-4" aria-live="polite">{draftSavedLabel(savedAt, nowTick)}</p>
+        <p className="text-xs text-[#FF3D9A] mb-4" aria-live="polite">{hindi ? draftSavedLabelHi(savedAt, nowTick) : draftSavedLabel(savedAt, nowTick)}</p>
       )}
       {error && (
-        <div className="mb-4 p-3 rounded-xl border border-[#FF3D9A] text-sm text-[#FF3D9A]" role="alert">{error}</div>
+        <div className="mb-4 p-3 rounded-xl border border-[#FF3D9A] text-sm text-[#FF3D9A]" role="alert">{localizeError(error, hindi)}</div>
       )}
+    </>
+  );
 
-      {mode && (
+  return (
+    <div className="max-w-7xl mx-auto pt-2 pb-28 text-[#f5f2ea]">
+      {mode ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="order-2 lg:order-2 lg:col-span-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-8.5rem)] lg:overflow-y-auto">
-            {livePreview}
-          </div>
-          <div className="order-1 lg:order-1 lg:col-span-7 space-y-4">
+          <div className="order-2 lg:order-1 lg:col-span-6 space-y-4">
+            {pageIntro}
       {mode === 'quick' && (
         <div className="rounded-3xl bg-[#151515] border border-[#3a3a3a] p-4 sm:p-6 space-y-5">
           {essentialsFields}
           {themePicker}
-          <button type="button" className="text-sm text-[#FF3D9A] underline-offset-2 hover:underline" onClick={() => setMode('full')}>
-            Want more details? Switch to Full setup
+          <button type="button" className="min-h-11 w-full text-left text-sm text-[#FF3D9A] underline-offset-2 hover:underline" onClick={() => setMode('full')}>
+            {tr('Want more details? Switch to Full setup', 'और जानकारी जोड़नी है? पूरे सेटअप पर जाएं')}
           </button>
         </div>
       )}
@@ -1192,16 +1464,16 @@ export default function NewEventPage() {
         <div className="rounded-3xl bg-[#151515] border border-[#3a3a3a] p-3 sm:p-4">
           <div className="px-2 pt-2 pb-4">
             <div className="flex items-center justify-between text-xs text-[#777777] mb-2">
-              <span>{ready ? 'Essentials done' : 'Essentials not finished'}</span>
-              <span>{added} of 7 sections added</span>
+              <span>{ready && coverReady ? tr('Required steps done', 'ज़रूरी स्टेप पूरे हुए') : tr(`${(ready ? 1 : 0) + (coverReady ? 1 : 0)} of 2 required`, `2 में से ${(ready ? 1 : 0) + (coverReady ? 1 : 0)} ज़रूरी स्टेप पूरे`)}</span>
+              <span>{tr(`${added} of 6 optional sections added`, `6 में से ${added} वैकल्पिक सेक्शन जोड़े गए`)}</span>
             </div>
             <div className="h-2 rounded-full bg-[#221f1c] overflow-hidden" aria-hidden="true">
-              <div className="h-full bg-[#D7FF00] motion-reduce:transition-none transition-[width] duration-300" style={{ width: `${((ready ? 1 : 0) + added) / 8 * 100}%` }} />
+              <div className="h-full bg-[#D7FF00] motion-reduce:transition-none transition-[width] duration-300" style={{ width: `${((ready ? 1 : 0) + (coverReady ? 1 : 0) + added) / 8 * 100}%` }} />
             </div>
           </div>
           <div className="space-y-2">
             {SECTIONS.map((section) => {
-              const status = section.id === 'review' ? (ready ? 'done' : 'not-started') : sectionStatus(section.id, values);
+              const status = section.id === 'review' ? (publishReady ? 'done' : 'not-started') : sectionStatus(section.id, values);
               const open = openSection === section.id;
               return (
                 <section key={section.id} className="rounded-2xl border border-[#3a3a3a] bg-[#1c1c1c] overflow-hidden">
@@ -1215,25 +1487,39 @@ export default function NewEventPage() {
                       className={`w-full flex items-center gap-3 px-4 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7FF00] ${open ? 'border-l-4 border-[#D7FF00]' : ''}`}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block font-semibold">{section.name}</span>
-                        <span className="block text-xs text-[#777777]">{section.hint}</span>
+                        <span className="block font-semibold">
+                          {tr(section.name, SECTION_HI[section.id].name)}
+                          {section.required && (
+                            <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wider text-[#FF3D9A]">{tr('Required', 'ज़रूरी')}</span>
+                          )}
+                        </span>
+                        <span className="block text-xs text-[#777777]">{tr(section.hint, SECTION_HI[section.id].hint)}</span>
                       </span>
                       <span className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold ${status === 'done' ? 'bg-[#D7FF00] text-[#151515]' : status === 'in-progress' ? 'text-[#D7FF00]' : 'text-[#777777]'}`}>
                         {status === 'done' && <Check className="w-3 h-3" aria-hidden="true" />}
-                        {status === 'done' ? 'Done' : status === 'in-progress' ? 'In progress' : 'Not started'}
+                        {status === 'done' ? tr('Done', 'पूरा') : status === 'in-progress' ? tr('In progress', 'जारी है') : tr('Not started', 'शुरू नहीं हुआ')}
                       </span>
                     </button>
                   </h2>
                   {open && (
                     <div id={`${section.id}-panel`} role="region" aria-labelledby={`${section.id}-tab`} className="px-4 pb-4 motion-reduce:transition-none">
                       {section.id === 'essentials' && essentialsFields}
-                      {section.id === 'cover' && themePicker}
+                      {section.id === 'cover' && (
+                        <div data-field-key="coverStyle" className={missedRing('coverStyle')}>
+                          {themePicker}
+                          {showErrors && !coverReady && (
+                            <p className="mt-3 text-sm text-[#FF3D9A]" role="alert">
+                              {localizeErrorList(Object.values(coverErrors(values)), hindi)}
+                            </p>
+                          )}
+                        </div>
+                      )}
                       {section.id === 'guide' && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <Input label="Dress code" placeholder="e.g. Smart casual" value={dressCode} onChange={(e) => setDressCode(e.target.value)} />
-                          <Input label="Food and drinks" placeholder="e.g. Dinner is on us" value={foodInfo} onChange={(e) => setFoodInfo(e.target.value)} />
-                          <Input label="Parking" placeholder="e.g. Street parking" value={parkingInfo} onChange={(e) => setParkingInfo(e.target.value)} />
-                          <Input label="Accommodation" placeholder="e.g. Two spare rooms" value={accommodationInfo} onChange={(e) => setAccommodationInfo(e.target.value)} />
+                          <Input label={tr('Dress code', 'ड्रेस कोड')} placeholder={tr('e.g. Smart casual', 'उदा. स्मार्ट कैज़ुअल')} value={dressCode} onChange={(e) => setDressCode(e.target.value)} />
+                          <Input label={tr('Food and drinks', 'खाना और ड्रिंक्स')} placeholder={tr('e.g. Dinner is on us', 'उदा. डिनर हमारी तरफ़ से')} value={foodInfo} onChange={(e) => setFoodInfo(e.target.value)} />
+                          <Input label={tr('Parking', 'पार्किंग')} placeholder={tr('e.g. Street parking', 'उदा. सड़क किनारे पार्किंग')} value={parkingInfo} onChange={(e) => setParkingInfo(e.target.value)} />
+                          <Input label={tr('Accommodation', 'ठहरने की व्यवस्था')} placeholder={tr('e.g. Two spare rooms', 'उदा. दो खाली कमरे')} value={accommodationInfo} onChange={(e) => setAccommodationInfo(e.target.value)} />
                         </div>
                       )}
                       {section.id === 'music' && (
@@ -1241,10 +1527,10 @@ export default function NewEventPage() {
                           <div className="rounded-2xl border border-[#3a3a3a] bg-[#1a1816] p-3 space-y-2.5">
                             <div className="flex items-center justify-between gap-2">
                               <p className="text-xs font-bold text-[#f5f2ea] flex items-center gap-1.5">
-                                <Sparkles className="w-3.5 h-3.5 text-[#D7FF00]" /> Top on the Week (Spotify)
+                                <Sparkles className="w-3.5 h-3.5 text-[#D7FF00]" /> {tr('Top on the Week (Spotify)', 'इस हफ़्ते के टॉप (Spotify)')}
                               </p>
                               <span className="rounded-full bg-[#D7FF00]/15 text-[#D7FF00] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
-                                Weekly Picks
+                                {tr('Weekly Picks', 'वीकली पिक्स')}
                               </span>
                             </div>
                             <div className="flex flex-wrap gap-2">
@@ -1268,7 +1554,7 @@ export default function NewEventPage() {
                                   >
                                     {idx === 0 && (
                                       <span className={`text-[10px] font-extrabold uppercase ${selected ? 'text-[#151515]' : 'text-[#D7FF00]'}`}>
-                                        #1 Top
+                                        {tr('#1 Top', '#1 टॉप')}
                                       </span>
                                     )}
                                     <span>{rec.name}</span>
@@ -1303,7 +1589,7 @@ export default function NewEventPage() {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div data-field-key="musicUrl" className={missedRing('musicUrl')}>
                               <Input
-                                label="Playlist link (editable)"
+                                label={tr('Playlist link (editable)', 'प्लेलिस्ट लिंक (बदल सकते हैं)')}
                                 placeholder="https://open.spotify.com/playlist/..."
                                 value={musicUrl}
                                 onChange={(e) => {
@@ -1313,18 +1599,18 @@ export default function NewEventPage() {
                               />
                               {musicUrl.trim() && (
                                 <a href={normalizeExternalUrl(musicUrl)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-[#FF3D9A]">
-                                  <Music className="w-3 h-3" /> Open on Spotify
+                                  <Music className="w-3 h-3" /> {tr('Open on Spotify', 'Spotify पर खोलें')}
                                 </a>
                               )}
                             </div>
-                            <Input label="Performers or activities" placeholder="e.g. DJ, board games" value={performers} onChange={(e) => setPerformers(e.target.value)} />
+                            <Input label={tr('Performers or activities', 'कलाकार या गतिविधियां')} placeholder={tr('e.g. DJ, board games', 'उदा. DJ, बोर्ड गेम')} value={performers} onChange={(e) => setPerformers(e.target.value)} />
                           </div>
                         </div>
                       )}
                       {section.id === 'cost' && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <Input label="Cost per person" type="number" min={0} placeholder="Leave empty if there is no cost" value={costPerPerson} onChange={(e) => setCostPerPerson(e.target.value === '' ? '' : Number(e.target.value))} />
-                          <Input label="UPI or payment ID" placeholder="username@okhdfcbank" value={paymentHandle} onChange={(e) => setPaymentHandle(e.target.value)} />
+                          <Input label={tr('Cost per person', 'प्रति व्यक्ति खर्च')} type="number" min={0} placeholder={tr('Leave empty if there is no cost', 'कोई खर्च न हो तो खाली छोड़ें')} value={costPerPerson} onChange={(e) => setCostPerPerson(e.target.value === '' ? '' : Number(e.target.value))} />
+                          <Input label={tr('UPI or payment ID', 'UPI या पेमेंट ID')} placeholder="username@okhdfcbank" value={paymentHandle} onChange={(e) => setPaymentHandle(e.target.value)} />
                         </div>
                       )}
                       {section.id === 'decor' && (
@@ -1334,31 +1620,46 @@ export default function NewEventPage() {
                               <button key={emoji} type="button" aria-pressed={emojiDecorations.includes(emoji)} onClick={() => toggleEmoji(emoji)} className={`text-xl w-10 h-10 rounded-lg ${emojiDecorations.includes(emoji) ? 'bg-[#D7FF00] text-[#151515]' : 'bg-[#221f1c]'}`}>{emoji}</button>
                             ))}
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <input
                               type="text"
-                              placeholder="Type or paste any custom emoji (e.g. 🎧)"
-                              aria-label="Custom emoji"
+                              placeholder={tr('Type or paste any custom emoji (e.g. 🎧)', 'कोई भी अपनी पसंद का इमोजी टाइप या पेस्ट करें (उदा. 🎧)')}
+                              aria-label={tr('Custom emoji', 'अपना इमोजी')}
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') {
                                   e.preventDefault();
                                   const val = e.currentTarget.value.trim();
-                                  if (val) {
-                                    toggleEmoji(val);
+                                  const tokens = val ? splitEmojiTokens(val, MAX_EMOJI_DECORATIONS) : null;
+                                  if (tokens) {
+                                    setEmojiDecorations((current) => {
+                                      const next = [...current];
+                                      for (const token of tokens) {
+                                        if (!next.includes(token) && next.length < MAX_EMOJI_DECORATIONS) next.push(token);
+                                      }
+                                      return next;
+                                    });
                                     e.currentTarget.value = '';
+                                    setEmojiHint(false);
+                                  } else if (val) {
+                                    setEmojiHint(true);
                                   }
                                 }
                               }}
                               className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#3a3a3a] bg-[#151515] text-sm text-white placeholder:text-[#777777]"
                             />
                             <span className="text-[11px] text-[#777777] shrink-0">
-                              {emojiDecorations.length}/{MAX_EMOJI_DECORATIONS} · Press Enter
+                              {emojiDecorations.length}/{MAX_EMOJI_DECORATIONS} · {tr('Press Enter', 'Enter दबाएं')}
                             </span>
+                            {emojiHint && (
+                              <span role="alert" className="basis-full text-[11px] text-[#ff7a7a]">
+                                {tr('Only emoji can be added here, not text.', 'यहां सिर्फ़ इमोजी जोड़े जा सकते हैं, टेक्स्ट नहीं।')}
+                              </span>
+                            )}
                           </div>
                           <div className="flex flex-wrap gap-2">
                             {STICKERS.map((sticker) => (
                               <button key={sticker.id} type="button" aria-pressed={stickerId === sticker.id} onClick={() => setStickerId(stickerId === sticker.id ? '' : sticker.id)} className={`rounded-xl border p-1 ${stickerId === sticker.id ? 'border-[#D7FF00]' : 'border-[#3a3a3a]'}`}>
-                                <img src={sticker.src} alt={sticker.label} className="w-10 h-10" />
+                                <img src={sticker.src} alt={hindi ? STICKER_HI[sticker.id] ?? sticker.label : sticker.label} className="w-10 h-10" />
                               </button>
                             ))}
                           </div>
@@ -1371,19 +1672,9 @@ export default function NewEventPage() {
                                 if (missedField === 'driveAlbumUrl') setMissedField(null);
                               }}
                             />
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              type="button"
-                              isLoading={driveBusy}
-                              onClick={handleAutoCreateDriveFolder}
-                            >
-                              Auto-create Drive Folder
-                            </Button>
                           </div>
-                          {driveNote && <p role="status" className="text-xs text-[#D7FF00]">{driveNote}</p>}
-                          {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && <p className="text-xs text-[#FF3D9A]">Use a Google Drive link.</p>}
-                          <button type="button" className="text-xs text-[#FF3D9A]" onClick={() => setShowDriveHelp((open) => !open)}>{showDriveHelp ? 'Hide instructions' : dict.event.driveHelpToggle}</button>
+                          {driveAlbumUrl && !isValidDriveUrl(driveAlbumUrl) && <p className="text-xs text-[#FF3D9A]">{tr('Use a Google Drive link.', 'Google Drive लिंक का उपयोग करें।')}</p>}
+                          <button type="button" className="text-xs text-[#FF3D9A]" onClick={() => setShowDriveHelp((open) => !open)}>{showDriveHelp ? tr('Hide instructions', 'निर्देश छिपाएं') : dict.event.driveHelpToggle}</button>
                           {showDriveHelp && (
                             <ol className="list-decimal list-inside text-xs text-[#777777] space-y-1">
                               <li>{dict.event.driveHelpStep1}</li>
@@ -1392,46 +1683,46 @@ export default function NewEventPage() {
                               <li>{dict.event.driveHelpStep4}</li>
                             </ol>
                           )}
-                          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-[#D7FF00]" checked={showPhotos} onChange={(e) => setShowPhotos(e.target.checked)} /> Show the photo album on the invite</label>
+                          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-[#D7FF00]" checked={showPhotos} onChange={(e) => setShowPhotos(e.target.checked)} /> {tr('Show the photo album on the invite', 'निमंत्रण पर फोटो एल्बम दिखाएं')}</label>
                         </div>
                       )}
                       {section.id === 'rsvp' && (
                         <div className="space-y-4">
                           <fieldset>
-                            <legend className="text-xs uppercase tracking-wider text-[#777777]">Plus ones</legend>
+                            <legend className="text-xs uppercase tracking-wider text-[#777777]">{tr('Plus ones', 'प्लस वन')}</legend>
                             <div className="flex gap-2 mt-2">
-                              <button type="button" aria-pressed={plusOnesChoice === 'yes'} className={choiceButton(plusOnesChoice === 'yes')} onClick={() => setPlusOnesChoice('yes')}>Allow +1s</button>
-                              <button type="button" aria-pressed={plusOnesChoice === 'no'} className={choiceButton(plusOnesChoice === 'no')} onClick={() => setPlusOnesChoice('no')}>No +1s</button>
+                              <button type="button" aria-pressed={plusOnesChoice === 'yes'} className={choiceButton(plusOnesChoice === 'yes')} onClick={() => setPlusOnesChoice('yes')}>{tr('Allow +1s', '+1 की अनुमति दें')}</button>
+                              <button type="button" aria-pressed={plusOnesChoice === 'no'} className={choiceButton(plusOnesChoice === 'no')} onClick={() => setPlusOnesChoice('no')}>{tr('No +1s', 'कोई +1 नहीं')}</button>
                             </div>
                           </fieldset>
                           {plusOnesChoice === 'yes' && (
-                            <Input label={dict.event.maxPlusOnes} type="number" min={1} max={10} placeholder="e.g. 1" value={maxPlusOnes} onChange={(e) => setMaxPlusOnes(e.target.value === '' ? '' : Number(e.target.value))} />
+                            <Input label={dict.event.maxPlusOnes} type="number" min={1} max={10} placeholder={tr('e.g. 1', 'उदा. 1')} value={maxPlusOnes} onChange={(e) => setMaxPlusOnes(e.target.value === '' ? '' : Number(e.target.value))} />
                           )}
-                          <Input label={dict.event.capacity} type="number" placeholder="Unlimited if empty" value={capacity} onChange={(e) => setCapacity(e.target.value === '' ? '' : Number(e.target.value))} />
+                          <Input label={dict.event.capacity} type="number" placeholder={tr('Unlimited if empty', 'खाली होने पर असीमित')} value={capacity} onChange={(e) => setCapacity(e.target.value === '' ? '' : Number(e.target.value))} />
                           <fieldset>
                             <legend className="text-xs uppercase tracking-wider text-[#777777]">{dict.event.visibilityLabel}</legend>
                             <div className="flex flex-wrap gap-2 mt-2">
-                              {([['unlisted', 'Unlisted'], ['private', 'Private'], ['public', 'Public']] as const).map(([id, label]) => (
+                              {([['unlisted', tr('Unlisted', 'अनलिस्टेड')], ['private', tr('Private', 'निजी')], ['public', tr('Public', 'सार्वजनिक')]] as const).map(([id, label]) => (
                                 <button key={id} type="button" aria-pressed={visibilityChoice === id} className={choiceButton(visibilityChoice === id)} onClick={() => setVisibilityChoice(id)}>{label}</button>
                               ))}
                             </div>
                           </fieldset>
-                          <Input label="Event password" type="password" placeholder="Leave blank for an open link" value={eventPassword} onChange={(e) => setEventPassword(e.target.value)} />
-                          <Input label="Registry link" placeholder="https://..." value={registryUrl} onChange={(e) => setRegistryUrl(e.target.value)} />
+                          <Input label={tr('Event password', 'इवेंट का पासवर्ड')} type="password" placeholder={tr('Leave blank for an open link', 'खुले लिंक के लिए खाली छोड़ें')} value={eventPassword} onChange={(e) => setEventPassword(e.target.value)} />
+                          <Input label={tr('Registry link', 'रजिस्ट्री लिंक')} placeholder="https://..." value={registryUrl} onChange={(e) => setRegistryUrl(e.target.value)} />
                           <fieldset>
-                            <legend className="text-xs uppercase tracking-wider text-[#777777]">Host approval</legend>
+                            <legend className="text-xs uppercase tracking-wider text-[#777777]">{tr('Host approval', 'होस्ट की मंज़ूरी')}</legend>
                             <div className="flex gap-2 mt-2">
-                              <button type="button" aria-pressed={requireChoice === 'yes'} className={choiceButton(requireChoice === 'yes')} onClick={() => setRequireChoice('yes')}>Ask me first</button>
-                              <button type="button" aria-pressed={requireChoice === 'no'} className={choiceButton(requireChoice === 'no')} onClick={() => setRequireChoice('no')}>Confirm guests yourself</button>
+                              <button type="button" aria-pressed={requireChoice === 'yes'} className={choiceButton(requireChoice === 'yes')} onClick={() => setRequireChoice('yes')}>{tr('Ask me first', 'पहले मुझसे पूछें')}</button>
+                              <button type="button" aria-pressed={requireChoice === 'no'} className={choiceButton(requireChoice === 'no')} onClick={() => setRequireChoice('no')}>{tr('Confirm guests yourself', 'मेहमानों को खुद कन्फ़र्म करें')}</button>
                             </div>
                           </fieldset>
                           <fieldset>
-                            <legend className="text-xs uppercase tracking-wider text-[#777777]">Guests can add</legend>
+                            <legend className="text-xs uppercase tracking-wider text-[#777777]">{tr('Guests can add', 'मेहमान जोड़ सकते हैं')}</legend>
                             <div className="flex flex-wrap gap-3 mt-2 text-sm">
-                              <label className="inline-flex items-center gap-2"><input className="accent-[#D7FF00]" type="checkbox" checked={guestEditableFields.music} onChange={(e) => setGuestEditableFields((fields) => ({ ...fields, music: e.target.checked }))} /> Playlist</label>
-                              <label className="inline-flex items-center gap-2"><input className="accent-[#D7FF00]" type="checkbox" checked={guestEditableFields.food} onChange={(e) => setGuestEditableFields((fields) => ({ ...fields, food: e.target.checked }))} /> Food notes</label>
-                              <label className="inline-flex items-center gap-2"><input className="accent-[#D7FF00]" type="checkbox" checked={guestEditableFields.photos} onChange={(e) => setGuestEditableFields((fields) => ({ ...fields, photos: e.target.checked }))} /> Photos</label>
-                              <label className="inline-flex items-center gap-2"><input className="accent-[#D7FF00]" type="checkbox" checked={showPlaylist} onChange={(e) => setShowPlaylist(e.target.checked)} /> Show playlist</label>
+                              <label className="inline-flex items-center gap-2"><input className="accent-[#D7FF00]" type="checkbox" checked={guestEditableFields.music} onChange={(e) => setGuestEditableFields((fields) => ({ ...fields, music: e.target.checked }))} /> {tr('Playlist', 'प्लेलिस्ट')}</label>
+                              <label className="inline-flex items-center gap-2"><input className="accent-[#D7FF00]" type="checkbox" checked={guestEditableFields.food} onChange={(e) => setGuestEditableFields((fields) => ({ ...fields, food: e.target.checked }))} /> {tr('Food notes', 'खाने के नोट्स')}</label>
+                              <label className="inline-flex items-center gap-2"><input className="accent-[#D7FF00]" type="checkbox" checked={guestEditableFields.photos} onChange={(e) => setGuestEditableFields((fields) => ({ ...fields, photos: e.target.checked }))} /> {tr('Photos', 'फोटो')}</label>
+                              <label className="inline-flex items-center gap-2"><input className="accent-[#D7FF00]" type="checkbox" checked={showPlaylist} onChange={(e) => setShowPlaylist(e.target.checked)} /> {tr('Show playlist', 'प्लेलिस्ट दिखाएं')}</label>
                             </div>
                           </fieldset>
                         </div>
@@ -1443,45 +1734,51 @@ export default function NewEventPage() {
                               {questionnaires.map((question) => (
                                 <li key={question.id} className="flex items-center justify-between gap-2 text-sm">
                                   <span>{question.prompt}</span>
-                                  <button type="button" className="text-[#FF3D9A] text-xs" onClick={() => setQuestionnaires(questionnaires.filter((item) => item.id !== question.id))}>Remove</button>
+                                  <button type="button" className="text-[#FF3D9A] text-xs" onClick={() => setQuestionnaires(questionnaires.filter((item) => item.id !== question.id))}>{tr('Remove', 'हटाएं')}</button>
                                 </li>
                               ))}
                             </ul>
                           )}
-                          {questionnaires.length === 0 && !askingQuestion && <p className="text-sm text-[#777777]">No questions yet.</p>}
+                          {questionnaires.length === 0 && !askingQuestion && <p className="text-sm text-[#777777]">{tr('No questions yet.', 'अभी कोई सवाल नहीं।')}</p>}
                           {askingQuestion && (
                             <div className="flex gap-2">
-                              <Input placeholder="e.g. Any song requests?" value={newQuestionPrompt} onChange={(e) => setNewQuestionPrompt(e.target.value)} />
+                              <Input placeholder={tr('e.g. Any song requests?', 'उदा. कोई गाने की फ़रमाइश?')} value={newQuestionPrompt} onChange={(e) => setNewQuestionPrompt(e.target.value)} />
                               <Button type="button" variant="secondary" className="shrink-0" onClick={() => {
                                 if (!newQuestionPrompt.trim() || questionnaires.length >= 10) return;
                                 setQuestionnaires([...questionnaires, { id: `q-${Date.now()}`, prompt: newQuestionPrompt.trim(), required: false }]);
                                 setNewQuestionPrompt('');
                                 setAskingQuestion(false);
-                              }}>Add</Button>
+                              }}>{tr('Add', 'जोड़ें')}</Button>
                             </div>
                           )}
                           {questionnaires.length < 10 && (
-                            <button type="button" className="text-sm font-semibold text-[#FF3D9A]" onClick={() => setAskingQuestion(true)}>Add a question</button>
+                            <button type="button" className="text-sm font-semibold text-[#FF3D9A]" onClick={() => setAskingQuestion(true)}>{tr('Add a question', 'सवाल जोड़ें')}</button>
                           )}
                         </div>
                       )}
                       {section.id === 'review' && (
                         <div className="space-y-4">
-                          <p className="text-sm text-[#777777]">The live preview updates beside this form. Publish stays off until Essentials is complete.</p>
+                          <p className="text-sm text-[#777777]">{tr('Essentials and Cover & style are required. Every other section can stay blank. The 3D invite and the full invite stay on screen while you fill this in.', 'ज़रूरी जानकारी और कवर व स्टाइल ज़रूरी हैं। बाकी हर सेक्शन खाली छोड़ सकते हैं। इसे भरते समय 3D निमंत्रण और पूरा निमंत्रण स्क्रीन पर दिखते रहते हैं।')}</p>
+                          <CollaboratorInvite people={collaborators} onChange={setCollaborators} />
                           {!ready && (
                             <button type="button" className="text-sm text-[#FF3D9A] font-semibold" onClick={() => { setShowErrors(true); setOpenSection('essentials'); }}>
-                              Essentials are missing. Fix them.
+                              {tr('Essentials are missing. Fix them.', 'ज़रूरी जानकारी बाकी है। उसे पूरा करें।')}
+                            </button>
+                          )}
+                          {ready && !coverReady && (
+                            <button type="button" className="text-sm text-[#FF3D9A] font-semibold" onClick={() => { setShowErrors(true); setOpenSection('cover'); }}>
+                              {tr('Cover & style is missing. Choose a look.', 'कवर और स्टाइल बाकी है। एक लुक चुनें।')}
                             </button>
                           )}
                           <ul className="space-y-2">
                             {reviewRows.map(([name, status, summary], index) => (
                               <li key={name} className="flex items-start justify-between gap-3 rounded-xl border border-[#3a3a3a] px-3 py-2">
                                 <span>
-                                  <span className="block text-sm font-semibold">{name}</span>
+                                  <span className="block text-sm font-semibold">{tr(name, SECTION_HI[SECTIONS[index].id].name)}</span>
                                   <span className="block text-xs text-[#777777]">{summary}</span>
                                 </span>
                                 <button type="button" className="text-xs font-semibold text-[#FF3D9A] shrink-0" onClick={() => setOpenSection(SECTIONS[index].id)}>
-                                  {status === 'done' ? 'Edit' : 'Add'}
+                                  {status === 'done' ? tr('Edit', 'बदलें') : tr('Add', 'जोड़ें')}
                                 </button>
                               </li>
                             ))}
@@ -1500,14 +1797,20 @@ export default function NewEventPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#3a3a3a] bg-[#151515] px-3 py-2">
             {mode === 'full' ? (
               <div className="flex gap-2">
-                <Button type="button" variant="secondary" size="sm" onClick={goBack} disabled={openSection === 'essentials'}>Back</Button>
-                <Button type="button" variant="secondary" size="sm" onClick={goNext} disabled={openSection === 'review'}>Next</Button>
+                <Button type="button" variant="secondary" size="sm" onClick={goBack} disabled={openSection === 'essentials'}>{tr('Back', 'पीछे')}</Button>
+                <Button type="button" variant="secondary" size="sm" onClick={goNext} disabled={openSection === 'review'}>{tr('Next', 'आगे')}</Button>
               </div>
             ) : <span />}
             <div className="flex flex-col items-stretch sm:items-end gap-2">
-              {!ready && (mode === 'quick' || openSection === 'review') && (
+              {!publishReady && (mode === 'quick' || openSection === 'review') && (
                 <p className="text-xs text-[#FF3D9A] sm:text-right" role="status">
-                  {Object.values(errors).join(' ')}
+                  {localizeErrorList(
+                    [
+                      ...Object.values(errors),
+                      ...(mode === 'full' ? Object.values(coverErrors(values)) : []),
+                    ],
+                    hindi,
+                  )}
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
@@ -1518,71 +1821,38 @@ export default function NewEventPage() {
                 <Trash2 className="w-4 h-4" /> {dict.event.deleteDraft}
               </Button>
               <Button type="button" variant="primary" size="sm" isLoading={loading} onClick={() => { setShowErrors(true); handleSubmit(true); }}>
-                <Share2 className="w-4 h-4" /> Publish
+                <Share2 className="w-4 h-4" /> {tr('Publish', 'प्रकाशित करें')}
               </Button>
               </div>
             </div>
           </div>
         </div>
           </div>
+          <div className="order-1 min-w-0 lg:sticky lg:top-20 lg:z-30 lg:order-2 lg:col-span-6 lg:h-[calc(100dvh-14rem)]">
+            {livePreview}
+          </div>
         </div>
+      ) : (
+        pageIntro
       )}
 
       {previewModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto"
+          className="fixed inset-0 z-[120] flex justify-center bg-[#101010]"
           role="dialog"
           aria-modal="true"
-          aria-label="Full invitation preview"
-          onClick={() => setPreviewModalOpen(false)}
+          aria-label={tr('Full invitation preview', 'पूरे निमंत्रण का पूर्वावलोकन')}
         >
-          <div className="relative w-full max-w-2xl my-8 space-y-3" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-end">
+          <div className="flex h-full w-full max-w-lg flex-col bg-[#151515]">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#3a3a3a] px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+              <p className="text-sm font-semibold text-[#f5f2ea]">{tr('Full invite', 'पूरा निमंत्रण')}</p>
               <Button type="button" variant="secondary" size="sm" onClick={() => setPreviewModalOpen(false)}>
-                Close Preview
+                {tr('Close Preview', 'पूर्वावलोकन बंद करें')}
               </Button>
             </div>
-            <InviteCardRenderer
-              data={{
-                title: title || 'Your Event Title',
-                description: description || 'Event description will appear here to welcome your guests.',
-                themeId: previewThemeId,
-                fontId: previewFont,
-                effectId: previewEffect,
-                accentColor: previewAccent,
-                backgroundMode: styleMode === 'custom' ? coverMode : 'gradient',
-                coverPath: styleMode === 'custom' ? customCoverUrl || undefined : undefined,
-                startAt,
-                locationName: locationName || 'Venue location',
-                address: isOnline ? '' : address,
-                isOnline,
-                dressCode,
-                foodSituation: foodInfo,
-                parkingInfo,
-                accommodationInfo,
-                costPerPerson: costPerPerson === '' ? 0 : Number(costPerPerson),
-                emojiDecorations,
-                stickerId,
-              }}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-3 text-xs">
-                {isOnline && onlineUrl && (
-                  <a href={onlineUrl} target="_blank" rel="noreferrer" className="font-semibold underline">
-                    Join Google Meet
-                  </a>
-                )}
-                {!isOnline && (mapsUrlOverride || address || locationName) && (
-                  <a href={mapsUrlOverride || buildGoogleMapsSearchUrl(address || locationName)} target="_blank" rel="noreferrer" className="font-semibold underline">
-                    Open in Google Maps
-                  </a>
-                )}
-                {driveAlbumUrl && (
-                  <a href={driveAlbumUrl} target="_blank" rel="noreferrer" className="font-semibold underline">
-                    Google Drive Album
-                  </a>
-                )}
-              </div>
-            </InviteCardRenderer>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+              {renderFullInvite(false)}
+            </div>
           </div>
         </div>
       )}

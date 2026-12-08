@@ -56,9 +56,15 @@ Modified:
 | `/` (extended homepage) | VERIFIED (browser QA at 6 viewports) |
 | `/about` | VERIFIED |
 | `/contact` | VERIFIED (form validation paths; storage endpoint shared with production-proven /support) |
-| `/privacy-policy` | IMPLEMENTED — content flagged for operator legal review |
-| `/terms` | IMPLEMENTED — content flagged for operator legal review |
-| `/cookie-policy` | IMPLEMENTED — content flagged for operator legal review |
+| `/privacy-policy` | IMPLEMENTED — bilingual (en/hi), content flagged for operator legal review |
+| `/terms` | IMPLEMENTED — bilingual (en/hi), content flagged for operator legal review |
+| `/cookie-policy` | IMPLEMENTED — bilingual (en/hi), content flagged for operator legal review |
+
+The legal pages reuse the operator's fully bilingual (English/Hindi) content
+architecture introduced in parallel on `master` (client `*Content` components +
+`localizeLegalConfig`); the publisher upgrade moved that content to the
+canonical routes above and added the advertising/third-party disclosure
+sections in both languages.
 
 ## 4. Original content sections added
 
@@ -118,8 +124,11 @@ with `NEXT_PUBLIC_ADS_ENABLED=true` and a configured slot id. Everything else �
 `/i/*`, RSVP, `/app`, auth, editors, contact, legal, help, error states — is
 excluded by construction. The adsbygoogle script is now injected by
 `AdSenseLoader` only on eligible paths (previously loaded on every page,
-including private invitations). Dashboard placeholder (`AdBanner`) removed.
-Status: IMPLEMENTED BUT NOT VERIFIED (no live ad slots exist).
+including private invitations). Note: the legacy placeholder `AdBanner`
+component remains mounted on the `/app` dashboard from the parallel `master`
+work (it renders nothing without the legacy env var) — remove it before any
+ad serving is enabled. Status: IMPLEMENTED BUT NOT VERIFIED (no live ad slots
+exist).
 
 ## 10. Privacy and consent implementation status
 
@@ -146,10 +155,10 @@ published address; `support@inviteo.me`/`privacy@inviteo.me` were NOT published
 
 | Check | Result |
 |---|---|
-| `npx tsc --noEmit --project apps/web/tsconfig.json` | PASS — 0 errors |
+| `npx tsc --noEmit --project apps/web/tsconfig.json` | PASS — 0 errors (after merging parallel master work) |
 | `npm run lint` | PASS — 0 errors (pre-existing warnings only) |
-| `npx vitest run --config apps/web/vitest.config.ts` | PASS — 102/102 (21 files; +11 new ads/publicNav tests) |
-| `npm run build` | PASS — 41 routes, incl. `/about` `/contact` `/privacy-policy` `/terms` `/cookie-policy` + 3 legacy redirects |
+| `npx vitest run --config apps/web/vitest.config.ts` | PASS — 125/125 (26 files; includes the parallel master suites + my ads/publicNav tests) |
+| `npm run build` | PASS — all routes incl. `/about` `/contact` `/privacy-policy` `/terms` `/cookie-policy` + 3 legacy redirects |
 | `scripts/qa-verify.mjs` (Playwright, local dev, warmed) | PASS — 31/31 (notification panel 320/390, dock flows, phone banner, zero overflow on all trust pages incl. the 5 new ones at 390/1440, help search + accordion) |
 | `scripts/verify-publisher-content.mjs` (new, Playwright) | PASS — homepage zero overflow at 320/375/390/768/1024/1440 with exactly one H1; new pages zero overflow at 320/1024; FAQ 20 items in initial HTML + keyboard open; marketing links only on public pages; four-column vs compact footer per surface; all footer links resolve; contact client validation; adsbygoogle not injected while disabled + verification meta present; unique titles/descriptions/canonicals; H1s correct |
 | `/legal/*` redirects | VERIFIED — 308 → canonical routes |

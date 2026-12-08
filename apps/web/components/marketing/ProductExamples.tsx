@@ -111,7 +111,9 @@ export function ProductExamples() {
                 description={`${example.when} • ${example.where}`}
                 startAt={example.startAt}
                 accentColor={theme.colors.primary}
+                badgeColor={theme.colors.badgeBg}
                 textColor={theme.colors.onPrimary}
+                effect={theme.defaultEffect}
                 emojis={example.emojis}
                 href={example.sampleHref}
                 actionLabel="Preview"

@@ -5,7 +5,11 @@
 import React from 'react';
 import Link from 'next/link';
 import { EmojiWallpaper } from '@/components/EmojiWallpaper';
-import { badgeMonth, badgeDay } from '@/lib/dates';
+import { badgeMonth, badgeDay, localizeMonthBadge } from '@/lib/dates';
+import { previewCardColors } from '@/lib/pastel';
+import type { BackgroundEffectId } from '@/lib/themes';
+import { CoverEffect } from '@/components/cover/CoverEffect';
+import { useAppTheme } from '@/lib/context/ThemeContext';
 import styles from './EventPreview3D.module.css';
 
 interface EventPreview3DProps {
@@ -15,7 +19,15 @@ interface EventPreview3DProps {
   href: string;
   actionLabel?: string;
   accentColor?: string;
+  /** Theme badge colour, used when the accent itself turns the card gray. */
+  badgeColor?: string;
   textColor?: string;
+  /** Invite ink. Used as-is so theme text stays black on the pastel card. */
+  inkColor?: string;
+  /** Display font shared with the full invite title. */
+  titleFont?: string;
+  /** Same background effect the create-invite cover draws. */
+  effect?: BackgroundEffectId | '';
   hostName?: string;
   metaText?: string;
   /** Optional cover image used as the 3D card surface texture. */
@@ -32,6 +44,10 @@ interface EventPreview3DProps {
   emojis?: string[];
   /** Explicit IANA zone for the corner date badge (defaults to UTC). */
   timeZone?: string;
+  /** Phone list card: use the full column instead of the tiny two-up size. */
+  wide?: boolean;
+  /** Status and guest count, shown under the description. */
+  statusLabel?: string;
 }
 
 export function EventPreview3D({
@@ -39,12 +55,15 @@ export function EventPreview3D({
   description,
   startAt,
   href,
-  actionLabel = 'Open Event',
+  actionLabel,
   accentColor = '#151515',
+  badgeColor,
   textColor = '#ffffff',
+  inkColor,
+  titleFont,
+  effect = 'none',
   hostName,
   metaText,
-  coverImage,
   featureStep,
   badgeTop,
   badgeBottom,
@@ -53,94 +72,76 @@ export function EventPreview3D({
   emojis,
   /** Explicit IANA zone for the corner date badge (defaults to UTC). */
   timeZone,
+  wide = false,
+  statusLabel,
 }: EventPreview3DProps) {
-  const [imgFailed, setImgFailed] = React.useState(false);
-  const effectiveCover = coverImage && !imgFailed ? coverImage : undefined;
+  const { tr, locale } = useAppTheme();
+  const resolvedActionLabel = actionLabel ?? tr('Open Event', 'इवेंट खोलें');
   const isFeature = featureStep !== undefined;
-  const inkText = textColor.replace(/\s/g, '').toLowerCase() === '#151515';
-  const month = badgeTop ?? (isFeature ? 'STEP' : badgeMonth(startAt, timeZone) ?? 'TBA');
+  const { fill, fg: contrastFg } = previewCardColors(accentColor, { text: textColor, badge: badgeColor });
+  const fg = inkColor || contrastFg;
+  const month = badgeTop ?? (isFeature ? tr('STEP', 'स्टेप') : localizeMonthBadge(badgeMonth(startAt, timeZone), locale) ?? tr('TBA', 'तय नहीं'));
   const day = badgeBottom ?? (isFeature ? String(featureStep).padStart(2, '0') : badgeDay(startAt, timeZone) ?? '--');
 
   return (
     <div
-      className={isFeature ? `${styles.previewShell} ${styles.featureShell}` : styles.previewShell}
+      className={
+        isFeature
+          ? `${styles.previewShell} ${styles.featureShell}`
+          : wide
+            ? `${styles.previewShell} ${styles.wideShell}`
+            : styles.previewShell
+      }
       style={
         {
-          '--event-card-bg': accentColor,
-          '--event-card-fg': textColor,
-          ...(inkText
-            ? { '--event-card-badge': '#151515', '--event-card-badge-border': '#151515' }
-            : {}),
+          '--event-card-bg': fill,
+          '--event-card-fg': fg,
         } as React.CSSProperties
       }
     >
       <div
         className={isFeature ? `${styles.previewCard} ${styles.featureCard}` : styles.previewCard}
-        data-has-cover={effectiveCover ? 'true' : undefined}
       >
-        {/* Floating Orbs Background Effect */}
-        <div aria-hidden="true" className={`${styles.orbLayer} motion-reduce:hidden`}>
-          <span
-            className={styles.orb}
-            style={{
-              backgroundColor: accentColor,
-              width: 70,
-              height: 70,
-              top: -20,
-              right: -15,
-            }}
-          />
-          <span
-            className={styles.orb}
-            style={{
-              backgroundColor: accentColor,
-              width: 90,
-              height: 90,
-              bottom: -25,
-              left: -20,
-            }}
-          />
+        <div className={styles.surface} aria-hidden="true">
+          <CoverEffect effect={effect || 'none'} primary={accentColor} />
+          {emojis && emojis.length > 0 && <EmojiWallpaper emojis={emojis} variant="card3d" />}
         </div>
-
-        {effectiveCover && (
-          <div className={styles.coverPlane} aria-hidden="true">
-            <img src={effectiveCover} alt="" onError={() => setImgFailed(true)} />
-          </div>
-        )}
-        {emojis && emojis.length > 0 && <EmojiWallpaper emojis={emojis} variant="card3d" />}
         <div className={styles.previewDate} aria-hidden="true">
           <span className={styles.month}>{month}</span>
           <span className={styles.day}>{day}</span>
         </div>
         <div className={styles.previewContent}>
           {isFeature ? (
-            <h3 className={styles.previewTitle}>
+            <h3 className={styles.previewTitle} style={titleFont ? { fontFamily: titleFont } : undefined}>
               {featureStep}. {title}
             </h3>
           ) : (
-            <span className={styles.previewTitle}>{title || 'Untitled Event'}</span>
+            <span className={styles.previewTitle} style={titleFont ? { fontFamily: titleFont } : undefined}>
+              {title || tr('Untitled Event', 'बिना शीर्षक का इवेंट')}
+            </span>
           )}
           <p className={styles.previewDescription}>
-            {description || metaText || 'Tap to view event details and RSVP.'}
+            {description || metaText || tr('Tap to view event details and RSVP.', 'इवेंट की जानकारी देखने और RSVP करने के लिए टैप करें।')}
           </p>
-          {hostName && <p className={styles.previewMeta}>By {hostName}</p>}
+          {hostName && <p className={styles.previewMeta}>{tr('By', 'होस्ट:')} {hostName}</p>}
+          {statusLabel && <p className={styles.previewMeta}>{statusLabel}</p>}
           {onSelect ? (
             <button
               type="button"
               onClick={onSelect}
               aria-pressed={selected}
               className={styles.previewAction}
-              aria-label={`${actionLabel}: ${title}`}
+              aria-label={`${resolvedActionLabel}: ${title}`}
             >
-              {actionLabel}
+              {resolvedActionLabel}
             </button>
           ) : (
             <Link
               href={href}
               className={styles.previewAction}
-              aria-label={`${actionLabel}: ${title}`}
+              aria-label={`${resolvedActionLabel}: ${title}`}
             >
-              {actionLabel}
+              {resolvedActionLabel}
             </Link>
           )}
         </div>

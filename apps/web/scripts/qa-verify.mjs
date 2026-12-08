@@ -18,7 +18,9 @@ const fail = (label, detail) => {
   console.log('FAIL', label, detail ?? '');
 };
 
-// ---------- 1. Notification dropdown overflow at 320/390 ----------
+// ---------- 1. Top bar renders the slim signed-in layout at 320/390 ----------
+// (The notification bell was removed by the 2026-12-04 top-bar redesign, so
+// the previous notif-panel checks are replaced with slim-bar checks.)
 for (const width of [320, 390]) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 } });
   await ctx.addInitScript((s) => localStorage.setItem('inviteo-demo-session', JSON.stringify(s)), DEMO_SESSION);
@@ -26,25 +28,13 @@ for (const width of [320, 390]) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`${BASE}/`, { waitUntil: 'load', timeout: 60000 });
-  await page.waitForTimeout(1500);
-  const bell = page.locator('button[aria-label="Notifications"]').first();
-  await bell.click();
-  await page.waitForTimeout(700);
-  const rect = await page.evaluate(() => {
-    const el = document.querySelector('#notif-panel');
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    return { left: r.left, right: r.right, top: r.top, width: r.width, vw: window.innerWidth };
-  });
-  if (!rect) fail(`notif panel [${width}px]`, 'panel not found');
-  else if (rect.left < 0 || rect.right > rect.vw) fail(`notif panel [${width}px]`, JSON.stringify(rect));
-  else pass(`notification panel fits viewport [${width}px]`);
-  await page.screenshot({ path: path.join(OUT, `notifications-${width}.png`) });
-  // Escape closes
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(400);
-  const closed = (await page.locator('#notif-panel').count()) === 0;
-  closed ? pass(`Escape closes panel [${width}px]`) : fail(`Escape closes panel [${width}px]`);
+  await page.waitForTimeout(2500);
+  const settings = page.locator('a[title="Settings"], a[aria-label="Settings"]').first();
+  const settingsVisible = await settings.count().catch(() => 0);
+  settingsVisible > 0 ? pass(`signed-in top bar shows Settings [${width}px]`) : fail(`Settings missing [${width}px]`);
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  over <= 0 ? pass(`homepage top bar no overflow [${width}px]`) : fail(`top bar overflow [${width}px]`, String(over));
+  await page.screenshot({ path: path.join(OUT, `topbar-${width}.png`) });
   if (errors.length) fail(`page errors [${width}px]`, errors.join(' | '));
   await ctx.close();
 }

@@ -42,7 +42,9 @@ export function ProductIntroduction() {
           description="Sun 21 Mar 2027 · 11:00 AM · Lotus Lawn"
           startAt="2027-03-21T11:00:00Z"
           accentColor={theme.colors.primary}
+          badgeColor={theme.colors.badgeBg}
           textColor={theme.colors.onPrimary}
+          effect={theme.defaultEffect}
           emojis={['🌸', '🥂', '🍓', '🌿']}
           href="/sample?theme=garden-brunch"
           actionLabel="Preview"

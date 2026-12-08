@@ -38,6 +38,13 @@ export function buildMonthCells(year: number, month: number): Array<number | nul
   return cells;
 }
 
+/** True when the calendar day is before today in local time. Today stays open. */
+export function isPastDay(year: number, month: number, day: number, now = new Date()): boolean {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const date = new Date(year, month - 1, day).getTime();
+  return date < today;
+}
+
 export function shiftMonth(year: number, month: number, delta: number): { year: number; month: number } {
   const date = new Date(year, month - 1 + delta, 1);
   return { year: date.getFullYear(), month: date.getMonth() + 1 };

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { WashingMachine } from './WashingMachine';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { useAppTheme } from '@/lib/context/ThemeContext';
 
 export type FeedbackVariant = 'loading' | 'empty' | 'network-error' | 'server-error' | 'not-found';
 
@@ -25,6 +26,7 @@ export function FeedbackState({
   actionHref,
   actionLabel,
 }: FeedbackStateProps) {
+  const { tr } = useAppTheme();
   const isLoading = variant === 'loading';
 
   return (
@@ -37,7 +39,7 @@ export function FeedbackState({
       <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
         {onRetry && (
           <Button variant="primary" onClick={onRetry} className="min-h-[44px]">
-            Try Again
+            {tr('Try Again', 'फिर कोशिश करें')}
           </Button>
         )}
         {actionHref && actionLabel && (

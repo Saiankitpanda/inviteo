@@ -1,5 +1,6 @@
 import { adminDb } from '@/lib/firebase/admin';
 import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } from '@inviteo/domain';
+import { mergeEventUpdate } from '@/lib/server/mergeEventUpdate';
 import crypto from 'crypto';
 import {
   isLocalStoreEnabled,
@@ -8,7 +9,9 @@ import {
   localGetInvitation,
   localListGuests,
   localUpdateEvent,
+  localUpsertRsvp,
 } from '@/lib/server/localEventStore';
+import { isAcceptedRsvp } from '@/lib/rsvpAcceptance';
 
 /** Cold starts on Vercel need more than a couple seconds. */
 const FIRESTORE_TIMEOUT_MS = process.env.VERCEL ? 12000 : 2500;
@@ -219,8 +222,7 @@ export class EventService {
 
       const current = snap.data();
       const updated = {
-        ...current,
-        ...updates,
+        ...mergeEventUpdate(current, updates),
         version: (current?.version || 1) + 1,
         updatedAt: new Date().toISOString(),
       };
@@ -283,6 +285,7 @@ export class EventService {
   ): Promise<any> {
     const eventRef = adminDb.collection('events').doc(eventId);
 
+    try {
     return await adminDb.runTransaction(async (t) => {
       const eventSnap = await t.get(eventRef);
       if (!eventSnap.exists) {
@@ -355,6 +358,20 @@ export class EventService {
 
       t.set(guestDocRef, guestRecord);
 
+      if (rsvpData.userId) {
+        const attendRef = adminDb.collection('users').doc(rsvpData.userId).collection('attending').doc(eventId);
+        if (isAcceptedRsvp(rsvpData.status)) {
+          t.set(attendRef, {
+            eventId,
+            status: rsvpData.status,
+            invitationToken: rsvpData.invitationToken,
+            updatedAt: now,
+          });
+        } else {
+          t.delete(attendRef);
+        }
+      }
+
       // Recompute stats incrementally
       const stats = { ...(event.stats || { goingCount: 0, maybeCount: 0, declinedCount: 0, pendingCount: 0, totalHeadcount: 0 }) };
 
@@ -375,6 +392,25 @@ export class EventService {
 
       return guestRecord;
     });
+    } catch (err) {
+      if (isLocalStoreEnabled()) {
+        const local = localUpsertRsvp(eventId, {
+          guestName: rsvpData.guestName,
+          email: rsvpData.email,
+          phoneNumber: rsvpData.phoneNumber,
+          status: rsvpData.status,
+          plusOnes: rsvpData.plusOnes,
+          plusOneNames: rsvpData.plusOneNames,
+          notes: rsvpData.notes,
+          dietaryPreferences: rsvpData.dietaryPreferences,
+          invitationToken: rsvpData.invitationToken,
+          userId: rsvpData.userId,
+          upiId: rsvpData.upiId,
+        });
+        if (local) return local;
+      }
+      throw err;
+    }
   }
 
   /**

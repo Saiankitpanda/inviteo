@@ -14,6 +14,10 @@ interface AppThemeContextType {
   appearance: Appearance;
   setAppearance: (appearance: Appearance) => void;
   dict: typeof dictionaries.en;
+  /** Inline translation: returns the Hindi string when the locale is `hi`, otherwise English. */
+  tr: (en: string, hi: string) => string;
+  /** BCP-47 tag for `toLocale*String` and `Intl` calls. */
+  dateLocale: string;
 }
 
 const AppThemeContext = createContext<AppThemeContextType | null>(null);
@@ -78,6 +82,8 @@ export const AppThemeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   };
 
   const dict = getDictionary(locale);
+  const tr = (en: string, hi: string) => (locale === 'hi' ? hi : en);
+  const dateLocale = locale === 'hi' ? 'hi-IN' : 'en-IN';
 
   return (
     <AppThemeContext.Provider
@@ -89,6 +95,8 @@ export const AppThemeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         appearance,
         setAppearance,
         dict,
+        tr,
+        dateLocale,
       }}
     >
       {children}

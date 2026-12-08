@@ -24,6 +24,17 @@ body {
   border-color: var(--text);
 }
 
+/* Phones: keep the control a finger just focused above the fixed dock. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea,
+  button,
+  a {
+    scroll-margin-bottom: 140px;
+  }
+}
+
 /* Phones: prefer solid surfaces over heavy backdrop-blur (RAM/GPU) */
 @media (max-width: 767px) {
   .backdrop-blur-xl,

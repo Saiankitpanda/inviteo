@@ -1,79 +1,36 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
-import { authFetch } from '@/lib/authFetch';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { isPublicMarketingPath } from '@/lib/publicNav';
 import { Button } from '@/components/ui/Button';
-import { Settings, LogIn, LogOut, Bell, CalendarDays, X } from 'lucide-react';
-
-const NOTIF_CACHE_KEY = 'inviteo_notifications_cache';
-
-type NotificationItem = {
-  id: string;
-  kind?: string;
-  text: string;
-  at?: string | { _seconds?: number; seconds?: number; _nanoseconds?: number };
-  eventId: string;
-  eventTitle: string;
-};
-
-/** Firestore timestamps arrive as `{_seconds,_nanoseconds}`; plain ISO strings also work. */
-function formatWhen(at: NotificationItem['at']): string {
-  if (!at) return '';
-  let ms: number | null = null;
-  if (typeof at === 'string') {
-    const parsed = Date.parse(at);
-    ms = Number.isNaN(parsed) ? null : parsed;
-  } else if (typeof at === 'object') {
-    const seconds = at._seconds ?? at.seconds;
-    if (typeof seconds === 'number') ms = seconds * 1000;
-  }
-  if (!ms) return '';
-  const diff = Date.now() - ms;
-  if (diff < 60_000) return 'now';
-  if (diff < 3_600_000) return `${Math.max(1, Math.floor(diff / 60_000))}m`;
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h`;
-  return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-}
-
-const KIND_EMOJI: Record<string, string> = {
-  rsvp: '🎉',
-  photo: '📸',
-  announcement: '📣',
-  reminder: '⏰',
-};
+import { Settings, LogIn, LogOut } from 'lucide-react';
 
 /** Public marketing links — desktop only, public information pages only. */
 const MARKETING_LINKS = [
-  { href: '/#features', label: 'Features' },
-  { href: '/#how-it-works', label: 'How It Works' },
-  { href: '/#use-cases', label: 'Use Cases' },
-  { href: '/about', label: 'About' },
-  { href: '/contact', label: 'Contact' },
+  { href: '/#features', label: { en: 'Features', hi: 'फ़ीचर्स' } },
+  { href: '/#how-it-works', label: { en: 'How It Works', hi: 'कैसे काम करता है' } },
+  { href: '/#use-cases', label: { en: 'Use Cases', hi: 'उपयोग के मामले' } },
+  { href: '/about', label: { en: 'About', hi: 'हमारे बारे में' } },
+  { href: '/contact', label: { en: 'Contact', hi: 'संपर्क' } },
 ];
 
 export const Navbar: React.FC = () => {
   const { user, signOut, signInWithGoogle } = useAuth();
-  const { dict } = useAppTheme();
+  const { dict, tr, locale } = useAppTheme();
   const router = useRouter();
   const pathname = usePathname() || '';
   const showMarketingLinks = isPublicMarketingPath(pathname);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [notifOpen, setNotifOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
-  const notifRef = useRef<HTMLDivElement>(null);
-  const notifButtonRef = useRef<HTMLButtonElement>(null);
 
   const handleGoogleSignIn = async () => {
     setSigningIn(true);
     try {
-      // Start Google from this click (keeps user gesture → popup works).
       await signInWithGoogle();
       router.push('/login');
     } catch {
@@ -82,65 +39,6 @@ export const Navbar: React.FC = () => {
       setSigningIn(false);
     }
   };
-
-  useEffect(() => {
-    if (!user) return;
-    try {
-      const cached = sessionStorage.getItem(`${NOTIF_CACHE_KEY}_${user.uid}`);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed)) setNotifications(parsed);
-      }
-    } catch {
-      // ignore
-    }
-
-    let cancelled = false;
-    const load = () => {
-      authFetch('/api/notifications')
-        .then((r) => r.json())
-        .then((d) => {
-          if (cancelled || !d.success) return;
-          setNotifications(d.notifications);
-          try {
-            sessionStorage.setItem(
-              `${NOTIF_CACHE_KEY}_${user.uid}`,
-              JSON.stringify(d.notifications)
-            );
-          } catch {
-            // ignore quota
-          }
-        })
-        .catch(() => {});
-    };
-    load();
-    // Slower poll on phones to cut RAM/network churn
-    const coarse =
-      typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
-    const id = window.setInterval(load, coarse ? 90000 : 45000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-    };
-  }, [user]);
-
-  useEffect(() => {
-    const close = (e: MouseEvent) => {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && notifOpen) {
-        setNotifOpen(false);
-        notifButtonRef.current?.focus();
-      }
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [notifOpen]);
 
   const confirmSignOut = async () => {
     setSigningOut(true);
@@ -157,9 +55,11 @@ export const Navbar: React.FC = () => {
       <div className="max-w-7xl mx-auto px-3 min-[360px]:px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2.5 min-[360px]:gap-3 group shrink-0">
           <img
-            src="/assets/brand/icon.svg"
+            src="/assets/brand/logo.png"
             alt="inviteo"
-            className="w-9 h-9 rounded-xl group-hover:scale-105 transition-transform shrink-0"
+            width={58}
+            height={36}
+            className="h-9 w-auto group-hover:scale-105 transition-transform shrink-0"
           />
           <div className="hidden min-[360px]:flex flex-col leading-none">
             <span
@@ -175,121 +75,36 @@ export const Navbar: React.FC = () => {
         </Link>
 
         {showMarketingLinks && (
-          <nav
-            aria-label="Public pages"
-            className="hidden lg:flex items-center gap-1"
-          >
+          <nav aria-label={tr('Public pages', 'सार्वजनिक पेज')} className="hidden lg:flex items-center gap-1">
             {MARKETING_LINKS.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 className="inline-flex items-center min-h-[40px] px-2.5 rounded-full text-sm font-medium text-muted hover:text-foreground hover:bg-surface transition-colors whitespace-nowrap"
               >
-                {link.label}
+                {locale === 'hi' ? link.label.hi : link.label.en}
               </Link>
             ))}
           </nav>
         )}
 
         <div className="flex items-center gap-1 min-[360px]:gap-1.5 sm:gap-3">
-          <Link
-            href="/app"
-            aria-label="My Events"
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-full border border-border text-xs font-semibold text-foreground hover:border-foreground transition-colors"
-          >
-            <CalendarDays className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{dict.nav.events}</span>
-          </Link>
           {user ? (
             <div className="flex items-center gap-2">
-              <div className="relative" ref={notifRef}>
-                <button
-                  ref={notifButtonRef}
-                  type="button"
-                  onClick={() => setNotifOpen((o) => !o)}
-                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg border border-border text-muted hover:text-foreground hover:bg-surface transition-colors relative"
-                  title={dict.nav.notifications}
-                  aria-expanded={notifOpen}
-                  aria-haspopup="true"
-                  aria-controls="notif-panel"
-                  aria-label={dict.nav.notifications}
-                >
-                  <Bell className="w-4 h-4" />
-                  {notifications.length > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-pink" />
-                  )}
-                </button>
-                {notifOpen && (
-                  <div
-                    id="notif-panel"
-                    role="dialog"
-                    aria-label={dict.nav.notifications}
-                    className="fixed inset-x-3 top-[4.25rem] max-h-[min(26rem,calc(100vh-6rem))] overflow-y-auto rounded-2xl border border-border bg-surface shadow-2xl p-2 z-[90] sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-80"
-                  >
-                    <div className="flex items-center justify-between px-3 pt-2 pb-1">
-                      <p className="text-xs font-bold text-foreground uppercase tracking-wider">
-                        {dict.nav.notifications}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setNotifOpen(false)}
-                        aria-label="Close notifications"
-                        className="min-h-[44px] min-w-[44px] -mr-2 -mt-1 flex items-center justify-center rounded-lg text-muted hover:text-foreground transition-colors sm:hidden"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                    {notifications.length === 0 ? (
-                      <p className="px-3 py-6 text-center text-xs text-muted">
-                        No activity yet. Guest RSVPs and event updates land here.
-                      </p>
-                    ) : (
-                      <ul className="space-y-1">
-                        {notifications.map((n) => {
-                          const when = formatWhen(n.at);
-                          return (
-                            <li key={n.id}>
-                              <Link
-                                href={`/app/events/${n.eventId}`}
-                                onClick={() => setNotifOpen(false)}
-                                className="flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-canvas transition-colors"
-                              >
-                                <span
-                                  aria-hidden="true"
-                                  className="w-9 h-9 shrink-0 rounded-[10px] bg-canvas border border-border flex items-center justify-center text-base"
-                                >
-                                  {KIND_EMOJI[n.kind || ''] || '🔔'}
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                  <span className="block text-xs font-semibold text-foreground leading-snug">
-                                    {n.text}
-                                  </span>
-                                  <span className="block text-[10px] text-muted mt-0.5 truncate">
-                                    {n.eventTitle}
-                                  </span>
-                                </span>
-                                {when && (
-                                  <span className="shrink-0 text-[10px] text-muted mt-0.5">
-                                    {when}
-                                  </span>
-                                )}
-                              </Link>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </div>
-              <Link href="/app/settings" title="Profile & Preferences">
+              <Link href="/app/settings" title={tr('Settings', 'सेटिंग्स')} aria-label={tr('Settings', 'सेटिंग्स')}>
                 <Button variant="ghost" size="sm">
                   <Settings className="w-4 h-4" />
+                  <span>{tr('Settings', 'सेटिंग्स')}</span>
                 </Button>
               </Link>
-              <Button variant="primary" size="sm" onClick={() => setSignOutOpen(true)}>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setSignOutOpen(true)}
+                aria-label={dict.nav.signOut}
+              >
                 <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{dict.nav.signOut}</span>
+                <span>{dict.nav.signOut}</span>
               </Button>
             </div>
           ) : (
@@ -298,8 +113,8 @@ export const Navbar: React.FC = () => {
               size="sm"
               isLoading={signingIn}
               onClick={() => void handleGoogleSignIn()}
-              aria-label="Sign in with Google"
-              title="Sign in with Google"
+              aria-label={tr('Sign in with Google', 'Google से साइन इन करें')}
+              title={tr('Sign in with Google', 'Google से साइन इन करें')}
             >
               <LogIn className="w-3.5 h-3.5" />
               {dict.nav.signIn}
@@ -324,10 +139,13 @@ export const Navbar: React.FC = () => {
               🚪
             </p>
             <h2 id="signout-title" className="mt-3 text-center text-lg font-serif font-bold text-foreground">
-              Sign out?
+              {tr('Sign out?', 'साइन आउट करें?')}
             </h2>
             <p className="mt-2 text-center text-sm text-muted">
-              Are you sure you want to leave this session? You can sign back in with Google anytime.
+              {tr(
+                'Are you sure you want to leave this session? You can sign back in with Google anytime.',
+                'क्या आप सच में इस सेशन से बाहर निकलना चाहते हैं? आप कभी भी Google से दोबारा साइन इन कर सकते हैं।'
+              )}
             </p>
             <div className="mt-5 flex flex-col sm:flex-row gap-2">
               <Button
@@ -337,7 +155,7 @@ export const Navbar: React.FC = () => {
                 disabled={signingOut}
                 onClick={() => setSignOutOpen(false)}
               >
-                Stay signed in
+                {tr('Stay signed in', 'साइन इन रहें')}
               </Button>
               <Button
                 variant="primary"
@@ -347,7 +165,7 @@ export const Navbar: React.FC = () => {
                 onClick={confirmSignOut}
               >
                 <LogOut className="w-3.5 h-3.5" />
-                Yes, sign out
+                {tr('Yes, sign out', 'हां, साइन आउट करें')}
               </Button>
             </div>
           </div>

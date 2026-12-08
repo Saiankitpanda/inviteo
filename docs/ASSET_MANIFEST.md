@@ -8,8 +8,10 @@
 
 | Asset Path | Purpose | Format |
 |---|---|---|
-| `/assets/brand/icon.svg` | App symbol / navbar mark | SVG |
-| `/assets/brand/favicon.svg` | Browser tab icon | SVG |
+| `/assets/brand/logo.png` | Live app symbol: lime envelope, pink seal | PNG |
+| `/assets/brand/logo-mark.png` | Live browser and Apple touch icon | PNG |
+| `/assets/brand/icon.svg` | Earlier app symbol, kept on disk | SVG |
+| `/assets/brand/favicon.svg` | Earlier browser icon, kept on disk | SVG |
 | `/assets/brand/wordmark-light.svg` | Lowercase `inviteo` wordmark for light surfaces | SVG |
 | `/assets/brand/wordmark-dark.svg` | Lowercase `inviteo` wordmark for dark surfaces | SVG |
 

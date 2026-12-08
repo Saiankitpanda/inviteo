@@ -23,6 +23,27 @@ export function badgeMonth(startAt?: string | null, timeZone?: string): string |
   }
 }
 
+const HI_MONTH_SHORT: Record<string, string> = {
+  jan: 'जन',
+  feb: 'फ़र',
+  mar: 'मार्च',
+  apr: 'अप्रै',
+  may: 'मई',
+  jun: 'जून',
+  jul: 'जुला',
+  aug: 'अग',
+  sep: 'सित',
+  oct: 'अक्टू',
+  nov: 'नव',
+  dec: 'दिस',
+};
+
+/** Hindi short month for an English `badgeMonth` result; other locales pass through. */
+export function localizeMonthBadge(month: string | null, locale: string): string | null {
+  if (!month || locale !== 'hi') return month;
+  return HI_MONTH_SHORT[month.slice(0, 3).toLowerCase()] ?? month;
+}
+
 /** Day of month (e.g. "20") for an ISO string, in an explicit zone. */
 export function badgeDay(startAt?: string | null, timeZone?: string): string | null {
   if (!startAt) return null;

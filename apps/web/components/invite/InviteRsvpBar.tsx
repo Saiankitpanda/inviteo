@@ -4,11 +4,12 @@ import React from 'react';
 import { Check } from 'lucide-react';
 import type { RsvpChoice } from '@/components/rsvp/DirectionalRsvp';
 import styles from './inviteExperience.module.css';
+import { useInviteLocale } from './useInviteLocale';
 
-const CHOICE_LABELS: Record<RsvpChoice, string> = {
-  going: 'Going',
-  maybe: 'Maybe',
-  declined: 'Not Going',
+const CHOICE_LABELS: Record<RsvpChoice, [string, string]> = {
+  going: ['Going', 'आ रहे हैं'],
+  maybe: ['Maybe', 'शायद'],
+  declined: ['Not Going', 'नहीं आ पाएंगे'],
 };
 
 export interface RsvpBarStatus {
@@ -42,22 +43,23 @@ export function InviteRsvpBar({
   onSelect,
   onOpenPanel,
 }: InviteRsvpBarProps) {
+  const { tr } = useInviteLocale();
   if (confirmed) {
     return (
-      <div className={styles.rsvpBar} role="region" aria-label="Your RSVP">
+      <div className={styles.rsvpBar} role="region" aria-label={tr('Your RSVP', 'आपका RSVP')}>
         <div className={styles.rsvpBarInner}>
           <div className={styles.rsvpBarStatus}>
             <Check aria-hidden="true" width={16} height={16} />
             <span>
               {confirmed.status === 'going'
-                ? `Going${confirmed.displayName ? ` · ${confirmed.displayName}` : ''}`
+                ? `${tr('Going', 'आ रहे हैं')}${confirmed.displayName ? ` · ${confirmed.displayName}` : ''}`
                 : confirmed.status === 'maybe'
-                  ? `Maybe${confirmed.displayName ? ` · ${confirmed.displayName}` : ''}`
-                  : 'Not going'}
+                  ? `${tr('Maybe', 'शायद')}${confirmed.displayName ? ` · ${confirmed.displayName}` : ''}`
+                  : tr('Not going', 'नहीं आ पाएंगे')}
             </span>
           </div>
           <button type="button" className={styles.rsvpConfirm} onClick={onOpenPanel} disabled={disabled}>
-            Change
+            {tr('Change', 'बदलें')}
           </button>
         </div>
       </div>
@@ -65,7 +67,7 @@ export function InviteRsvpBar({
   }
 
   return (
-    <div className={styles.rsvpBar} role="region" aria-label="RSVP options">
+    <div className={styles.rsvpBar} role="region" aria-label={tr('RSVP options', 'RSVP विकल्प')}>
       <div className={styles.rsvpBarInner}>
         {(['going', 'maybe', 'declined'] as const).map((choice) => {
           const active = value === choice;
@@ -79,7 +81,7 @@ export function InviteRsvpBar({
               disabled={disabled || submitting}
               onClick={() => onSelect(choice)}
             >
-              {CHOICE_LABELS[choice]}
+              {tr(CHOICE_LABELS[choice][0], CHOICE_LABELS[choice][1])}
             </button>
           );
         })}
@@ -88,9 +90,9 @@ export function InviteRsvpBar({
           className={styles.rsvpConfirm}
           onClick={onOpenPanel}
           disabled={disabled || submitting}
-          aria-label="Open RSVP panel to confirm your response"
+          aria-label={tr('Open RSVP panel to confirm your response', 'अपना जवाब पक्का करने के लिए RSVP पैनल खोलें')}
         >
-          {submitting ? 'Saving…' : value ? 'Confirm' : 'RSVP'}
+          {submitting ? tr('Saving…', 'सहेजा जा रहा है…') : value ? tr('Confirm', 'पुष्टि करें') : 'RSVP'}
         </button>
       </div>
     </div>

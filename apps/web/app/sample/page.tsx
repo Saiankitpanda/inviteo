@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   getThemeById,
@@ -13,7 +13,10 @@ import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { DirectionalRsvp, RsvpChoice } from '@/components/rsvp/DirectionalRsvp';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Sparkles, ArrowLeft, Calendar, CheckCircle2, Maximize2, X, MapPin, Shirt, Utensils, Car, BedDouble } from 'lucide-react';
+import { useAppTheme } from '@/lib/context/ThemeContext';
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
+import { splitEmojiTokens } from '@/lib/emojiToken';
+import { Sparkles, ArrowLeft, Calendar, CheckCircle2, Maximize2, X } from 'lucide-react';
 
 interface SamplePreset {
   id: string;
@@ -32,7 +35,10 @@ interface SamplePreset {
   parkingInfo: string;
   accommodationInfo: string;
   emojis: string[];
+  startAt: string;
 }
+
+const SAMPLE_TIME_ZONE = 'Asia/Kolkata';
 
 const SAMPLE_PRESETS: SamplePreset[] = [
   {
@@ -53,6 +59,7 @@ const SAMPLE_PRESETS: SamplePreset[] = [
     parkingInfo: 'Valet parking at main gate',
     accommodationInfo: 'Nearby stays on 12th Main',
     emojis: ['🥂', '🎶', '✨', '🍕'],
+    startAt: '2026-12-19T18:30:00+05:30',
   },
   {
     id: 'disco',
@@ -72,6 +79,7 @@ const SAMPLE_PRESETS: SamplePreset[] = [
     parkingInfo: 'Street parking on 16th Road',
     accommodationInfo: 'Guest rooms available on request',
     emojis: ['🪩', '🎧', '🔥', '🍸'],
+    startAt: '2026-12-26T22:00:00+05:30',
   },
   {
     id: 'wedding',
@@ -91,6 +99,7 @@ const SAMPLE_PRESETS: SamplePreset[] = [
     parkingInfo: 'Complimentary valet at East Pavilion',
     accommodationInfo: 'Group block at Lakeview Heritage Hotel',
     emojis: ['💐', '🪔', '💃', '🥂'],
+    startAt: '2027-01-09T19:00:00+05:30',
   },
   {
     id: 'beach',
@@ -110,10 +119,12 @@ const SAMPLE_PRESETS: SamplePreset[] = [
     parkingInfo: 'Beachfront lot next to shack',
     accommodationInfo: 'Cottages reserved 2 mins walk away',
     emojis: ['🌊', '🔥', '🎸', '🥥'],
+    startAt: '2027-01-16T17:30:00+05:30',
   },
 ];
 
 export default function SampleInvitationPage() {
+  const { tr } = useAppTheme();
   const [presetId, setPresetId] = useState(SAMPLE_PRESETS[0].id);
   const [themeId, setThemeId] = useState(SAMPLE_PRESETS[0].themeId);
   const [fontId, setFontId] = useState<FontOptionId>(SAMPLE_PRESETS[0].fontId);
@@ -130,9 +141,12 @@ export default function SampleInvitationPage() {
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [selectedEmojis, setSelectedEmojis] = useState<string[]>(SAMPLE_PRESETS[0].emojis);
   const [customEmojiInput, setCustomEmojiInput] = useState('');
+  const [emojiError, setEmojiError] = useState(false);
+  const closeDetailsModal = useCallback(() => setDetailsModalOpen(false), []);
+  useEscapeKey(detailsModalOpen, closeDetailsModal);
 
   const activePreset = SAMPLE_PRESETS.find((p) => p.id === presetId) || SAMPLE_PRESETS[0];
-  const sampleStart = '2026-12-12T13:30:00.000Z';
+  const sampleStart = activePreset.startAt;
   const sampleCalendarUrl = buildGoogleCalendarUrl({
     title,
     startAt: sampleStart,
@@ -165,6 +179,7 @@ export default function SampleInvitationPage() {
       setHostName(presetMatch.hostName);
       setTitle(presetMatch.title);
       setDescription(presetMatch.description);
+      setSelectedEmojis(presetMatch.emojis);
       return;
     }
     setPresetId('');
@@ -201,7 +216,7 @@ export default function SampleInvitationPage() {
         <Link href="/">
           <Button variant="secondary" size="sm">
             <ArrowLeft className="w-3.5 h-3.5" />
-            Back Home
+            {tr('Back Home', 'होम पर वापस जाएं')}
           </Button>
         </Link>
 
@@ -209,7 +224,7 @@ export default function SampleInvitationPage() {
           <Link href={`/app/events/new?template=${activeTheme.id}`}>
             <Button variant="primary" size="sm">
               <Calendar className="w-3.5 h-3.5" />
-              Create Real Event With This Style
+              {tr('Create Real Event With This Style', 'इसी स्टाइल में असली कार्यक्रम बनाएं')}
             </Button>
           </Link>
         </div>
@@ -219,9 +234,9 @@ export default function SampleInvitationPage() {
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl sm:text-2xl font-serif font-bold text-foreground">
-            Sample 3D Invitations
+            {tr('Sample 3D Invitations', 'सैंपल 3D निमंत्रण')}
           </h1>
-          <span className="text-xs text-muted">Tap any 3D invite to preview &amp; RSVP</span>
+          <span className="text-xs text-muted">{tr('Tap any 3D invite to preview & RSVP', 'देखने और RSVP करने के लिए किसी भी 3D निमंत्रण पर टैप करें')}</span>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6 justify-items-center">
           {SAMPLE_PRESETS.map((p) => {
@@ -232,16 +247,18 @@ export default function SampleInvitationPage() {
                 key={p.id}
                 title={p.title}
                 description={`${p.locationName}`}
-                startAt="2026-12-12T19:30:00.000Z"
-                timeZone="Asia/Kolkata"
+                startAt={p.startAt}
+                timeZone={SAMPLE_TIME_ZONE}
                 accentColor={presetTheme.colors.primary}
+                badgeColor={presetTheme.colors.badgeBg}
                 textColor={presetTheme.colors.onPrimary}
+                effect={p.effectId}
                 hostName={p.hostName}
                 href={`#sample-rsvp`}
                 onSelect={() => selectPreset(p)}
                 selected={isSelected}
                 emojis={p.emojis}
-                actionLabel={isSelected ? 'Selected ✓' : 'Preview & RSVP'}
+                actionLabel={isSelected ? tr('Selected ✓', 'चुना गया ✓') : tr('Preview & RSVP', 'देखें और RSVP करें')}
               />
             );
           })}
@@ -254,7 +271,7 @@ export default function SampleInvitationPage() {
               rel="noreferrer"
               className="inline-flex min-h-[44px] items-center rounded-full bg-[#D7FF00] px-4 text-sm font-bold text-[#151515]"
             >
-              Add to Google Calendar
+              {tr('Add to Google Calendar', 'Google कैलेंडर में जोड़ें')}
             </a>
             <button
               type="button"
@@ -284,7 +301,7 @@ export default function SampleInvitationPage() {
                 URL.revokeObjectURL(link.href);
               }}
             >
-              Download .ics
+              {tr('Download .ics', '.ics डाउनलोड करें')}
             </button>
           </div>
 
@@ -292,8 +309,8 @@ export default function SampleInvitationPage() {
       <div id="live-invite-preview" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div>
-              <h2 className="text-base font-bold text-foreground">Live 3D Info Preview</h2>
-              <p className="text-xs text-muted">Hover to tilt · Click preview to open all event details</p>
+              <h2 className="text-base font-bold text-foreground">{tr('Live 3D Info Preview', 'लाइव 3D जानकारी पूर्वावलोकन')}</h2>
+              <p className="text-xs text-muted">{tr('Hover to tilt · Click preview to open all event details', 'झुकाने के लिए होवर करें · पूरी जानकारी देखने के लिए पूर्वावलोकन पर क्लिक करें')}</p>
             </div>
             <div className="inline-flex items-center gap-1 p-1 rounded-full border border-border bg-surface">
               <button
@@ -304,7 +321,7 @@ export default function SampleInvitationPage() {
                   !showFullInline ? 'bg-primary text-white' : 'text-muted hover:text-foreground'
                 }`}
               >
-                Compact + RSVP
+                {tr('Compact + RSVP', 'छोटा + RSVP')}
               </button>
               <button
                 type="button"
@@ -314,12 +331,12 @@ export default function SampleInvitationPage() {
                   showFullInline ? 'bg-primary text-white' : 'text-muted hover:text-foreground'
                 }`}
               >
-                All Details
+                {tr('All Details', 'पूरी जानकारी')}
               </button>
               <button
                 type="button"
                 onClick={() => setDetailsModalOpen(true)}
-                aria-label="Open full event details modal"
+                aria-label={tr('Open full event details modal', 'कार्यक्रम की पूरी जानकारी वाली विंडो खोलें')}
                 className="px-2.5 py-1.5 min-h-[44px] min-w-[44px] rounded-full text-xs font-semibold text-muted hover:text-foreground inline-flex items-center justify-center gap-1"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
@@ -330,7 +347,7 @@ export default function SampleInvitationPage() {
           {/* Apple-Style Emoji Background Picker */}
           <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl border border-border bg-surface/60">
             <span className="text-[11px] font-semibold text-muted uppercase tracking-wider mr-1">
-              Emoji Wallpaper:
+              {tr('Emoji Wallpaper:', 'इमोजी वॉलपेपर:')}
             </span>
             {['🎧', '🎀', '🐚', '🧋', '🫧', '🫐', '🧊', '🤍', '🥂', '✨', '🎉', '🪔'].map((em) => {
               const active = selectedEmojis.includes(em);
@@ -355,9 +372,17 @@ export default function SampleInvitationPage() {
                 e.preventDefault();
                 const val = customEmojiInput.trim();
                 if (!val) return;
-                if (!selectedEmojis.includes(val)) {
-                  setSelectedEmojis((prev) => [...prev.slice(-5), val]);
+                const tokens = splitEmojiTokens(val);
+                if (!tokens) {
+                  setEmojiError(true);
+                  return;
                 }
+                setEmojiError(false);
+                setSelectedEmojis((prev) => {
+                  const next = [...prev];
+                  for (const token of tokens) if (!next.includes(token)) next.push(token);
+                  return next.slice(-6);
+                });
                 setCustomEmojiInput('');
               }}
               className="inline-flex items-center gap-1 ml-auto"
@@ -365,18 +390,27 @@ export default function SampleInvitationPage() {
               <input
                 type="text"
                 value={customEmojiInput}
-                onChange={(e) => setCustomEmojiInput(e.target.value)}
-                placeholder="Add emoji..."
-                aria-label="Add custom emoji"
-                className="w-24 h-8 px-2.5 rounded-full border border-border bg-canvas text-xs text-foreground"
+                onChange={(e) => {
+                  setCustomEmojiInput(e.target.value);
+                  setEmojiError(false);
+                }}
+                aria-invalid={emojiError}
+                placeholder={tr('Add emoji...', 'इमोजी जोड़ें...')}
+                aria-label={tr('Add custom emoji', 'अपनी इमोजी जोड़ें')}
+                className="w-28 min-h-11 px-3 rounded-full border border-border bg-canvas text-sm text-foreground"
               />
               <button
                 type="submit"
-                className="h-8 px-3 rounded-full bg-primary text-white text-xs font-semibold"
+                className="min-h-11 px-4 rounded-full bg-primary text-white text-sm font-semibold"
               >
-                Add
+                {tr('Add', 'जोड़ें')}
               </button>
             </form>
+            {emojiError && (
+              <p role="alert" className="basis-full text-right text-[11px] text-red-500">
+                {tr('Only emoji can be added here, not text.', 'यहां सिर्फ़ इमोजी जोड़े जा सकते हैं, टेक्स्ट नहीं।')}
+              </p>
+            )}
           </div>
 
           <div className={showFullInline ? 'space-y-6' : 'grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch'}>
@@ -390,7 +424,7 @@ export default function SampleInvitationPage() {
                   setDetailsModalOpen(true);
                 }
               }}
-              aria-label={`Open full details for ${title}`}
+              aria-label={tr(`Open full details for ${title}`, `${title} की पूरी जानकारी खोलें`)}
               className="cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-3xl flex items-center"
             >
               <div className="w-full">
@@ -403,8 +437,8 @@ export default function SampleInvitationPage() {
                     effectId,
                     accentColor: activeTheme.colors.primary,
                     coverPath,
-                    startAt: '2026-12-12T19:30:00.000Z',
-                    timeZone: 'Asia/Kolkata',
+                    startAt: activePreset.startAt,
+                    timeZone: SAMPLE_TIME_ZONE,
                     locationName: activePreset.locationName,
                     address: activePreset.address,
                     dressCode: activePreset.dressCode,
@@ -417,8 +451,8 @@ export default function SampleInvitationPage() {
                   }}
                 >
                   <div className="pt-2 border-t border-current/10 flex items-center justify-between text-xs opacity-80">
-                    <span>Click card for all details</span>
-                    <span className="font-semibold underline">View all →</span>
+                    <span>{tr('Click card for all details', 'पूरी जानकारी के लिए कार्ड पर क्लिक करें')}</span>
+                    <span className="font-semibold underline">{tr('View all →', 'सब देखें →')}</span>
                   </div>
                 </InviteCardRenderer>
               </div>
@@ -426,15 +460,18 @@ export default function SampleInvitationPage() {
 
             <Card id="sample-rsvp" className="p-6 space-y-4 text-center h-full flex flex-col justify-center">
               <h2 className="text-lg font-serif font-bold text-foreground">
-                Directional RSVP Controller V3
+                {tr('Directional RSVP Controller V3', 'दिशा-आधारित RSVP कंट्रोलर V3')}
               </h2>
               <p className="text-xs text-muted">
-                Choose Up (Going), Left (Not Going), or Right (Maybe), then Down to confirm.
+                {tr(
+                  'Choose Up (Going), Left (Not Going), or Right (Maybe), then Down to confirm.',
+                  'ऊपर (आ रहे हैं), बाएं (नहीं आ पाएंगे) या दाएं (शायद) चुनें, फिर पुष्टि के लिए नीचे दबाएं।'
+                )}
               </p>
 
               <div className="max-w-xs mx-auto text-left">
                 <label className="text-xs font-semibold text-muted uppercase tracking-wider block mb-1">
-                  Guest Name
+                  {tr('Guest Name', 'मेहमान का नाम')}
                 </label>
                 <input
                   type="text"
@@ -455,7 +492,12 @@ export default function SampleInvitationPage() {
               {confirmedChoice && (
                 <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
                   <CheckCircle2 className="w-4 h-4" />
-                  Sample Preview: {guestName || 'Guest'} confirmed {confirmedChoice.toUpperCase()}!
+                  {tr(
+                    `Sample Preview: ${guestName || 'Guest'} confirmed ${confirmedChoice.toUpperCase()}!`,
+                    `सैंपल पूर्वावलोकन: ${guestName || 'मेहमान'} ने "${
+                      confirmedChoice === 'going' ? 'आ रहे हैं' : confirmedChoice === 'maybe' ? 'शायद' : 'नहीं आ पाएंगे'
+                    }" चुना!`
+                  )}
                 </div>
               )}
             </Card>
@@ -465,26 +507,27 @@ export default function SampleInvitationPage() {
       {/* Full Event Details Modal when clicking the 3D preview card */}
       {detailsModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto"
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4 pb-4 pt-20"
           role="dialog"
           aria-modal="true"
-          aria-label={`Event details for ${title}`}
+          aria-label={tr(`Event details for ${title}`, `${title} की जानकारी`)}
           onClick={() => setDetailsModalOpen(false)}
         >
           <div
-            className="relative w-full max-w-2xl my-8 space-y-4"
+            className="relative flex max-h-full w-full max-w-2xl flex-col gap-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex justify-end">
+            <div className="flex shrink-0 justify-end">
               <button
                 type="button"
                 onClick={() => setDetailsModalOpen(false)}
-                aria-label="Close event details"
+                aria-label={tr('Close event details', 'जानकारी बंद करें')}
                 className="min-w-[44px] min-h-[44px] rounded-full bg-surface text-foreground border border-border flex items-center justify-center shadow-lg hover:bg-black/5"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <div className="min-h-0 overflow-y-auto overscroll-contain rounded-3xl">
             <InviteCardRenderer
               data={{
                 title,
@@ -494,8 +537,8 @@ export default function SampleInvitationPage() {
                 effectId,
                 accentColor: activeTheme.colors.primary,
                 coverPath,
-                startAt: '2026-12-12T19:30:00.000Z',
-                timeZone: 'Asia/Kolkata',
+                startAt: activePreset.startAt,
+                timeZone: SAMPLE_TIME_ZONE,
                 locationName: activePreset.locationName,
                 address: activePreset.address,
                 dressCode: activePreset.dressCode,
@@ -505,15 +548,8 @@ export default function SampleInvitationPage() {
                 emojiDecorations: selectedEmojis,
                 hostName,
               }}
-            >
-              <div className="pt-3 border-t border-current/15 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs opacity-90">
-                <div className="flex items-center gap-2"><MapPin className="w-3.5 h-3.5 shrink-0" /> {activePreset.address}</div>
-                <div className="flex items-center gap-2"><Shirt className="w-3.5 h-3.5 shrink-0" /> {activePreset.dressCode}</div>
-                <div className="flex items-center gap-2"><Utensils className="w-3.5 h-3.5 shrink-0" /> {activePreset.foodSituation}</div>
-                <div className="flex items-center gap-2"><Car className="w-3.5 h-3.5 shrink-0" /> {activePreset.parkingInfo}</div>
-                <div className="flex items-center gap-2 sm:col-span-2"><BedDouble className="w-3.5 h-3.5 shrink-0" /> {activePreset.accommodationInfo}</div>
-              </div>
-            </InviteCardRenderer>
+            />
+            </div>
           </div>
         </div>
       )}

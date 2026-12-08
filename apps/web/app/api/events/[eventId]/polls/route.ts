@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase/admin';
 import { createPollSchema, votePollSchema } from '@inviteo/domain';
+import { requireEventRole, verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ eventId: string }> }
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
     const snap = await adminDb
       .collection('events')
       .doc(eventId)
@@ -32,7 +35,10 @@ export async function POST(
 
     // Check if this is a vote or a poll creation
     if (body.action === 'vote') {
-      const { pollId, voterId } = body;
+      const caller = await verifyCaller(req);
+      if (!caller) return unauthorizedResponse('Sign in to vote');
+      const { pollId } = body;
+      const voterId = caller.uid;
       const validatedVote = votePollSchema.parse(body);
 
       const pollRef = adminDb
@@ -82,6 +88,8 @@ export async function POST(
     }
 
     // Otherwise create poll
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
     const validated = createPollSchema.parse(body);
     const pollRef = adminDb.collection('events').doc(eventId).collection('polls').doc();
     const now = new Date().toISOString();
@@ -89,7 +97,7 @@ export async function POST(
     const newPoll = {
       id: pollRef.id,
       eventId,
-      creatorId: body.creatorId || 'demo-host-1',
+      creatorId: authCheck.caller.uid,
       question: validated.question,
       options: validated.options.map((text, idx) => ({
         id: `opt_${idx + 1}`,
@@ -116,6 +124,8 @@ export async function DELETE(
 ) {
   try {
     const { eventId } = await params;
+    const authCheck = await requireEventRole(req, eventId, 'co-host');
+    if (authCheck instanceof NextResponse) return authCheck;
     const { searchParams } = new URL(req.url);
     const pollId = searchParams.get('pollId');
     if (!pollId) {

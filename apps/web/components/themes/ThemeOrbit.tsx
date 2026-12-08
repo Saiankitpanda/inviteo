@@ -4,16 +4,16 @@ import React, { useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import type { InviteThemeConfig } from '@/lib/themes';
 import { placeOnOrbit } from '@/lib/orbit';
-import { ThemeInviteArt } from './ThemeInviteArt';
+import { useAppTheme } from '@/lib/context/ThemeContext';
+import { themeName } from '@/lib/themesHi';
+import { ThemePreviewCard } from './ThemePreviewCard';
 import styles from './ThemeOrbit.module.css';
 
 interface ThemeOrbitProps {
   themes: InviteThemeConfig[];
   selectedThemeId?: string;
   onPreview: (theme: InviteThemeConfig) => void;
-  onUse: (theme: InviteThemeConfig) => void;
   previewHref?: (theme: InviteThemeConfig) => string;
-  themeUseHref?: (theme: InviteThemeConfig) => string;
 }
 
 const SPEED = 0.18;
@@ -22,10 +22,9 @@ export function ThemeOrbit({
   themes,
   selectedThemeId,
   onPreview,
-  onUse,
   previewHref,
-  themeUseHref,
 }: ThemeOrbitProps) {
+  const { locale, tr } = useAppTheme();
   const stageRef = useRef<HTMLDivElement>(null);
   const cardsRef = useRef<Array<HTMLDivElement | null>>([]);
   const angleRef = useRef(0);
@@ -77,7 +76,9 @@ export function ThemeOrbit({
       const grow = growRef.current[index] ?? 0;
       const hidden = compact && spot.depth < 0.42 && grow < 0.2;
       const scale = spot.scale * (1 + grow * 0.1);
-      node.style.transform = `translate(-50%, -50%) translate(${spot.x}px, ${spot.y}px) rotate(${spot.tilt}deg) scale(${scale})`;
+      const depth = (spot.depth - 0.5) * 90;
+      node.style.transform = `translate(-50%, -50%) translate3d(${spot.x}px, ${spot.y}px, ${depth}px) rotateY(${spot.tilt}deg) scale(${scale})`;
+      node.style.transformStyle = 'preserve-3d';
       node.style.opacity = hidden ? '0' : '1';
       node.style.zIndex = String(Math.round(spot.z + grow * 120) + (index === frontIndex ? 1 : 0));
       node.dataset.front = index === frontIndex ? 'true' : 'false';
@@ -140,12 +141,15 @@ export function ThemeOrbit({
     apply(0);
     const node = stageRef.current;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const coarse = window.matchMedia('(pointer: coarse)');
     const onReduce = () => {
       reducedRef.current = reduce.matches;
-      if (!reduce.matches) start();
+      if (coarse.matches) pausedRef.current = true;
+      if (!reduce.matches && !coarse.matches) start();
     };
     onReduce();
     reduce.addEventListener('change', onReduce);
+    coarse.addEventListener('change', onReduce);
     const observer = new IntersectionObserver(
       ([entry]) => {
         visibleRef.current = entry.isIntersecting;
@@ -154,9 +158,10 @@ export function ThemeOrbit({
       { threshold: 0.15 },
     );
     if (node) observer.observe(node);
-    if (!reducedRef.current) start();
+    if (!reducedRef.current && !coarse.matches) start();
     return () => {
       reduce.removeEventListener('change', onReduce);
+      coarse.removeEventListener('change', onReduce);
       observer.disconnect();
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       rafRef.current = 0;
@@ -182,7 +187,7 @@ export function ThemeOrbit({
     <div
       className={styles.orbit}
       role="region"
-      aria-label="Theme orbit"
+      aria-label={tr('Theme orbit', 'थीम ऑर्बिट')}
       onKeyDown={(event) => {
         if (event.key === 'ArrowRight') {
           event.preventDefault();
@@ -228,10 +233,10 @@ export function ThemeOrbit({
       >
         {themes.map((theme, index) => {
           const previewTo = previewHref?.(theme);
-          const useTo = themeUseHref?.(theme);
+          const displayName = themeName(theme, locale);
           const face = (
             <>
-              <ThemeInviteArt theme={theme} />
+              <ThemePreviewCard theme={theme} />
             </>
           );
           return (
@@ -268,7 +273,7 @@ export function ThemeOrbit({
                 <Link
                   href={previewTo}
                   className={styles.face}
-                  aria-label={`Preview ${theme.name}`}
+                  aria-label={tr(`Preview ${theme.name}`, `${displayName} का प्रीव्यू देखें`)}
                   onClick={(event) => activatePreview(event, theme, index)}
                 >
                   {face}
@@ -277,32 +282,10 @@ export function ThemeOrbit({
                 <button
                   type="button"
                   className={styles.face}
-                  aria-label={`Preview ${theme.name}`}
+                  aria-label={tr(`Preview ${theme.name}`, `${displayName} का प्रीव्यू देखें`)}
                   onClick={(event) => activatePreview(event, theme, index)}
                 >
                   {face}
-                </button>
-              )}
-              {useTo ? (
-                <Link
-                  href={useTo}
-                  className={styles.use}
-                  aria-label={`Use ${theme.name}`}
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  Use →
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  className={styles.use}
-                  aria-label={`Use ${theme.name}`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onUse(theme);
-                  }}
-                >
-                  {selectedThemeId === theme.id ? 'Selected' : 'Use →'}
                 </button>
               )}
             </div>
@@ -313,7 +296,7 @@ export function ThemeOrbit({
         <button
           type="button"
           className={styles.arrow}
-          aria-label="Previous theme"
+          aria-label={tr('Previous theme', 'पिछली थीम')}
           disabled={themes.length < 2}
           onClick={() => step(-1)}
         >
@@ -322,7 +305,7 @@ export function ThemeOrbit({
         <button
           type="button"
           className={styles.arrow}
-          aria-label="Next theme"
+          aria-label={tr('Next theme', 'अगली थीम')}
           disabled={themes.length < 2}
           onClick={() => step(1)}
         >

@@ -4,6 +4,8 @@ import {
   cacheGoogleAccessToken,
   canRetryGoogleConsent,
   clearGoogleConnection,
+  getGoogleAccessToken,
+  googleLoginConsent,
   readCachedGoogleAccessToken,
   shouldFallbackFromGoogleIdPrompt,
 } from '../lib/googleOAuth';
@@ -63,6 +65,15 @@ describe('google connection reuse', () => {
   it('opens the Google window when the inviteo card cannot be shown', () => {
     expect(shouldFallbackFromGoogleIdPrompt('browser_not_supported')).toBe(true);
     expect(shouldFallbackFromGoogleIdPrompt('popup_closed')).toBe(false);
+  });
+
+  it('asks Google only for name and email, never Drive or Calendar', async () => {
+    installStorage();
+    expect(googleLoginConsent()).toEqual({
+      scope: 'openid email profile',
+      include_granted_scopes: false,
+    });
+    await expect(getGoogleAccessToken()).rejects.toThrow(/does not ask Google/);
   });
 
   it('forgets the connection on sign-out', () => {

@@ -8,17 +8,77 @@
 
 > Full audit: `INVITEO_AUDIT.md`. Handoff: `ADSENSE_READINESS_REPORT.md`. Not deployed — owner approval required.
 
-- **New public routes**: `/about`, `/contact` (form → existing `POST /api/support/tickets` with contact-source validation + honeypot), `/privacy-policy` (12-section privacy policy incl. Google advertising disclosures), `/terms` (13-section terms), `/cookie-policy` (cookie table + advertising disclosures). `/legal/privacy`, `/legal/terms`, `/legal/cookies` are now **308 permanent redirects** to the canonical routes (no duplicate content); `/legal/guidelines` stays.
-- **Homepage extended** (below the preserved hero/gallery/journey showcase): ProductIntroduction, PlatformFeatures (`#features`), WhyInviteo, EventUseCases (`#use-cases`), ProductExamples (4 labelled fictional sample invitations on `EventPreview3D`), EventPlanningResources (4 evergreen resources + copy buttons + client-side checklist), CommunityProof (renders nothing — no verified metrics/testimonials), 20-question FAQ (`#faq`, copy in initial HTML, accessible disclosure), FinalCTA. The existing journey section is now the mandated `#how-it-works` (same visual language, mandated step copy). Exactly one H1 preserved. Homepage split into a **server component** (metadata + WebApplication JSON-LD) + client `HomeShowcase`; marketing copy is server-rendered, interactive islands are client-only.
+- **New public routes**: `/about`, `/contact` (form → existing `POST /api/support/tickets` with contact-source validation + honeypot), `/privacy-policy` (bilingual privacy policy incl. Google advertising disclosures + third-party services), `/terms` (bilingual terms), `/cookie-policy` (bilingual cookie table + advertising disclosures). `/legal/privacy`, `/legal/terms`, `/legal/cookies` are now **308 permanent redirects** to the canonical routes (no duplicate content); `/legal/guidelines` stays.
+- **Homepage extended** (below the preserved hero/gallery/journey showcase): ProductIntroduction, PlatformFeatures (`#features`), WhyInviteo, EventUseCases (`#use-cases`), ProductExamples (4 labelled fictional sample invitations on `EventPreview3D`), EventPlanningResources (4 evergreen resources + copy buttons + client-side checklist), CommunityProof (renders nothing — no verified metrics/testimonials), 20-question FAQ (`#faq`, copy in initial HTML, accessible disclosure), FinalCTA. The existing journey section is now the mandated `#how-it-works` (same visual language, mandated step copy, English + Hindi). Exactly one H1 preserved. Homepage split into a **server component** (metadata + WebApplication JSON-LD) + client `HomeShowcase`; marketing copy is server-rendered, interactive islands are client-only.
 - **Navigation**: Navbar shows marketing links (Features / How It Works / Use Cases / About / Contact) on public pages only, lg+ (unit-tested `lib/publicNav.ts`); Footer is a four-column publisher footer on public pages and the compact legal row inside `/app`; smooth anchor scrolling gated on reduced motion; `scroll-mt-24` offsets.
 - **SEO**: unique title/description/canonical/OG/Twitter per public page; new flat branded OG image (`public/images/og/inviteo-og.png`); sitemap lists 10 indexable routes (dropped `/login` and redirected legal URLs); robots allows the new public routes; canonical host verified `www.inviteo.me` (apex 308 → www).
-- **Ads**: centralized `lib/ads.ts` policy (default off; eligible = `/`, `/about` only, with configured slots); `AdSenseLoader` injects the adsbygoogle script only on eligible paths (previously loaded site-wide incl. `/i/*`); dashboard `AdBanner` placeholder removed; verification meta + `ads.txt` preserved. Auto-ads URL exclusions and a Google-certified CMP are documented as operator requirements before any EEA ad serving.
+- **Ads**: centralized `lib/ads.ts` policy (default off; eligible = `/`, `/about` only, with configured slots); `AdSenseLoader` injects the adsbygoogle script only on eligible paths (previously loaded site-wide incl. `/i/*`); verification meta + `ads.txt` preserved. Auto-ads URL exclusions and a Google-certified CMP are documented as operator requirements before any EEA ad serving.
 - **Analytics**: privacy-safe `lib/analytics.ts` (Vercel `track`) fires `public_landing_view`, `create_event_clicked` (hero), `event_creation_started`, `event_created`, `invitation_link_copied` (invite + manage), `faq_opened`, `contact_submitted`. No PII, tokens, event names or message content.
 - **Contact pipeline**: `/contact` validates client + server side (name/email required, message ≥20 chars, max lengths, honeypot); success shown only after the server persists the ticket; support API allowlist widened with `partnership | technical | other`. Email routing still needs an operator-configured provider (tickets persist to Firestore regardless). `support@inviteo.app` remains the published address; `support@inviteo.me` / `privacy@inviteo.me` intentionally NOT published (unverified).
 - **Legal**: `LEGAL_CONFIG.effectiveDate` → `2026-12-09` (static); entity/grievance fields still flagged "Pending Legal Review" for the operator.
 - **Verification**: `tsc --noEmit` **0 errors**; `npm run lint` **0 errors** (pre-existing warnings only); Vitest **102/102 across 21 files** (+11 new: `ads`, `publicNav`); `npm run build` clean (**41 routes** incl. 5 new pages + 3 redirects). Playwright `qa-verify.mjs` **31/31** (updated to the canonical routes) and new `scripts/verify-publisher-content.mjs` **ALL PASS** — zero horizontal overflow at 320/375/390/768/1024/1440, one H1, FAQ keyboard + initial-HTML, nav/footer variants per surface, footer links resolve, contact validation, ads script gating, unique metadata. Contact API validation paths verified via curl against the local dev server (no test tickets written to production). Screenshots in `apps/web/scripts/shots/after/` (gitignored).
 
+---
 
+## Accepted RSVPs on Events and Calendar — 2026-12-04
+- Going or Maybe writes an attending record for that account. My Events lists it under Upcoming when the start time is still ahead, and the calendar marks the same day. A decline is removed from both.
+
+## Envelope logo — 2026-12-04
+- The lime envelope with the pink seal is the logo in the top bar, on invite headers, in the homepage phone notification, and in the browser icon. The older brand SVGs stay in the asset folders.
+
+## Profile page, photo, and top bar — 2026-12-04
+- The profile page heading is Profile. The emoji avatar picker, Appearance card, and Language card are gone from that page. A photo upload crops to a square and saves on the profile. Footer language and light/dark stay where they are.
+- The signed-in top bar shows Settings and Sign out. My Events and the notification bell are gone from that bar. The bottom dock is unchanged.
+- The envelope logo landed in the following section.
+
+## Guest list, invite page, and RSVP on My Events — 2026-12-03
+- Host guest list is two groups, Going and Maybe. Declined guests stay off that list. The Reminders tab is gone; the reminder form lives on Overview. The share block is titled Invite. Email is required, phone stays optional, and the grey invite URL, Preview & RSVP, and Track Responses list are gone.
+- The public invite keeps the full card and drops the duplicate Event details, Location, Your host, About this event, and Guests columns. Get directions sits on the card under the address. The response form drops avatar and mood, adds a comment, and the separate comments block and event-room chat are gone. The page chrome uses paper, ink, lime, and electric pink.
+- When the host hides the address until RSVP, the public invite and maps link stay hidden until the guest answers Going or Maybe. That answer also puts the event on their My Events upcoming list and on the calendar.
+
+---
+
+## Google unverified warning — 2026-12-03
+- Sign-in asks Google only for name and email, and does not reuse an older Drive or Calendar grant.
+- Creating an event no longer opens Google for Meet or Drive. Hosts paste those links. That is the screen that said “Google hasn’t verified this app”.
+
+## Homepage steps grid and footer gap — 2026-12-02
+- **Misaligned grid**: on wide screens the "Create → Share → Celebrate" steps started at the viewport edge while the heading was centred (80px apart at 1440px). `.steps { margin: 0 }` overrode the `margin-inline: auto` from `.bleed > *`; it is now `margin: 0 auto`, so heading and steps share the same left edge at every width.
+- **Blank gap above the footer**: `<main>` kept `pb-32` and the footer `mt-16` below the full-bleed dark band (about 190px of paper colour). `AppChrome` now drops the bottom padding on `/` and passes `flush` to `Footer` (no top margin), so the footer starts where the band ends. Other pages are unchanged; the footer's own `pb-36` still clears the dock.
+- **Verification**: measured at 1440, 1024, 390 and 320px (steps x equals heading x; footer top equals band bottom; no horizontal overflow); tsc, lint, Vitest and build green.
+
+---
+
+## Event room: real guests in the picker, chat polish — 2026-12-02
+- **Picker bug**: the Random Guest & Team Picker on `/i/[token]` fell back to a hardcoded mock list (Alex, Priya, Kabir, Meera) because the panel was never given guest names. It now loads the event's guests who RSVP'd Going or Maybe from the new `GET /api/events/[eventId]/room/guests` (sign-in required, display names only, deduplicated, max 100). With fewer than 2 such guests the button is disabled and the panel says "Need at least 2 RSVP'd guests to shuffle teams." (Hindi included).
+- **Chat**: the counter reads "1 message" / "N messages". The message input now spans the full width (the `Input` wrapper is `w-full`, so the old `flex-1` / `sm:w-36` classes never sized the field); the name field and Send button sit above and below it.
+- **Verification**: browser check at 390px against the local emulator (real guests Kabir and Riya only, 1 message → 2 messages, 300px input) plus 1-guest and 0-guest empty states; tsc, lint, Vitest and build green.
+
+---
+
+## Hindi across the whole app — 2026-12-02
+- **Why**: switching to Hindi only changed the nav, dock and a few dashboard strings. The homepage ("Create → Share → Celebrate"), create flow, event page, shared invite, themes, calendar, login and help pages stayed English.
+- **How**: `useAppTheme()` now also returns `tr(en, hi)` and `dateLocale` (`hi-IN` / `en-IN`). Every page and component wraps its visible text, placeholders, `aria-label`s, errors and confirm/alert text in `tr(...)`, with the English left exactly as it was. Stored and API values (categories, RSVP statuses, theme ids) stay English; only the displayed label is translated.
+- **New Hindi content**: `lib/themesHi.ts` (theme, category, font and effect names), Hindi variants in `lib/socialShowcase.ts` (homepage demo chat), Hindi FAQs on `/help`, full Hindi legal pages (`app/legal/*/…Content.tsx` client components keep the English `metadata` in each `page.tsx`), `localizeLegalConfig`, and `localizeMonthBadge` for the date badge on 3D cards.
+- **Left in English on purpose**: the host's own event content, brand and product names (inviteo, Google, WhatsApp, Spotify), RSVP, API error text, sample-event copy, and the month/day badge on the full invite card (kept English for timezone safety).
+- **Verification**: tsc 0 errors, lint 0 errors, Vitest green, build clean. A headless-Chrome scan with the locale set to Hindi on 16 routes plus the create flow, event page and shared invite found only data and brand names in Latin script.
+
+---
+
+## Notifications, profile save, and 3D cards — 2026-12-02
+- **Bell dot**: the pink dot shows only while a notification is unseen. Opening the panel marks the current items as seen (per user, in `localStorage`, keyed by id and timestamp), so a new RSVP or update shows the dot again.
+- **Profile**: Settings edits a local draft. Nothing is written until **Save profile** is pressed. `updateProfileData` now throws when the save fails.
+- **3D cards**: `EventPreview3D` and the theme orbit card are tilted again with a painted pastel surface underneath. They no longer use `preserve-3d` or child `translateZ`, which were the cause of the missing backgrounds in Safari and Chrome. The shared-invite cover and title offset now use the same fixed height.
+- **Deployed** — pushed to `master` for the production deploy at owner request.
+
+## Create-flow previews, calendar, collaborators — 2026-12-01
+- **3D surfaces**: Theme Studio cards and `EventPreview3D` keep their tilt and paint one solid pastel fill, with the pattern only on the top strip. White card outlines, `preserve-3d`, and child `translateZ` are gone so Safari and Chrome keep the background. The full invite on the create page is measured without a transform so a parent scale cannot hide it.
+- **Calendar**: Days before today are struck through on `/app/calendar` and in the create-page date picker. A past start date cannot be published.
+- **Collaborators**: Review & publish can add a co-host by a phone number checked with OTP (`checkOnly`, no sign-in token) or by email. Members are saved after the event is created.
+- **Shared invite**: `/i/[token]` opens on “{name} sent you an invite” plus the 3D card. Open reveals the existing full invite and RSVP.
+- **Deployed** — pushed to `master` with the notifications and profile work above.
+
+---
 
 ## Pricing removed — inviteo is always free — 2026-12-01
 - **Owner decision**: remove all pricing from the website. inviteo is free for hosts and guests — always. No paid plans, no paid-plan roadmap.
@@ -237,3 +297,53 @@
 ## Google Search Console verification token — 2026-11-28
 - Production HTML now always emits the full Search Console token `ZNm_nHBZSkquCi20E9iP8qFZELDGvSKCDo1cdd7oLJU`.
 - A truncated Vercel env value can no longer override it. DNS TXT for a Domain property is the same string with the `google-site-verification=` prefix.
+
+## Phone pass — 2026-12-03
+- Theme Studio on a phone keeps the ring still and shows a full-width Use button for the card in front. The in-card Use chips no longer sit invisible under a fingertip.
+- The My Events search field, footer links, help jumps, sample emoji add, and the full-setup switch are 44px touch targets.
+- A focused field scrolls clear of the bottom dock. Dock labels stay on one line. Calendar and date days use the full phone width.
+
+## Phone event cards — 2026-12-03
+- My Events on a phone shows one full-width card at a time, with the title, place, and Manage button readable above the dock. Filters stay on one scrolling row so the first card starts higher.
+
+## Phone create preview — 2026-12-03
+- On a phone, the create page no longer pins a short two-column preview. 3D invite and Full invite are separate full-width views, and the page scrolls in one layer.
+- Larger full invite covers the screen with the close button fixed above the card, and the card scrolls underneath it.
+- Desktop still shows both previews; each card is laid out at a readable width and scaled as a whole, so words are not broken one letter per line.
+
+## Event time zone, preview modal, announcements and polls on the invite — 2026-12-02
+- Editing an event no longer resets its time zone, theme, category, capacity, plus-ones or visibility. `updateEventSchema` is an explicit all-optional object with no defaults (Zod 4 applied `.default()` values through `.partial()`), and `mergeEventUpdate` deep-merges `location` and `rsvpSettings`.
+- The create preview and the host edit form send the browser's IANA time zone. The invite page uses the stored zone; events saved earlier as `UTC` are shown in the viewer's zone because the original zone cannot be recovered.
+- The full-invite preview modal clears the sticky header, so Close Preview is no longer clipped.
+- Custom decoration input accepts emoji only (`lib/emojiToken.ts`), on create, on PATCH, and when rendering saved events, so text such as "abc" no longer repeats over the cover.
+- Host announcements and polls now show on `/i/[token]` (new `GET`/`POST /api/invitations/[token]/updates`; honours the password unlock). Signed-in guests vote once per option set; results appear after voting or when a poll is closed.
+- Event announcement and poll routes now require a co-host or owner for GET, create and delete, and take the author or voter from the verified caller.
+
+## Modals, sample page, owner row and landing polish — 2026-12-03
+- Event Details (sample), Full invitation preview (create) and the cover cropper now sit at `z-[110]`, above the sticky header (`z-[80]`). The card scrolls inside the dialog with the close button pinned, and Escape closes all three (`lib/hooks/useEscapeKey.ts`).
+- Custom emoji input validates with `Intl.Segmenter` (`lib/emojiToken.ts`): every grapheme must be an emoji, so "abc" is rejected with an inline message on `/sample` and on create. Pasting several emoji adds each one.
+- The four sample invites have their own dates (Dec 19, Dec 26, Jan 9, Jan 16 IST); the 1:00 AM / Dec 13 placeholder is gone and the calendar link matches the card.
+- Guide pills choose dark or white ink by WCAG contrast against the pill colour (`lib/contrast.ts`). The sample details modal no longer repeats the same guide list under the pills.
+- Owner row under Co-hosts shows the owner's name, email and phone: `GET /members` fills them from the Firebase account (or the signed-in owner) when the stored member has none.
+- Invite & Share tab uses the full content width. Theme orbit "Use" links show on the front and hovered card and are only clickable there, so a neighbouring card's Preview no longer steals the click.
+- Home "A few ways an invite can look" band follows dark mode.
+
+## Invite card text takes its colour from the theme palette — 2026-12-03
+- `cardPalette` (`lib/contrast.ts`) picks the title, host line, icons and guide chips from each theme's own primary and badge colours, and only uses a vivid accent when it already clears its contrast floor (3:1 for the large title, 4.5:1 for small text).
+- Dark nightlife and sunset cards no longer set the title in off-white: Midnight Disco is hot pink with a lime host line and lime-on-olive chips; Rooftop Sunset is coral throughout. Light cards whose accent is neon on white (lime, mint) keep ink text, with the accent shown as a soft tinted chip.
+- Checked against all 23 themes. Guide chips are a 16% tint of the badge colour, not a solid highlighter, and the chip text is never the unreadable white-on-lime combination.
+
+## 3D preview colours readable in day and dark — 2026-12-03
+- `previewCardColors` keeps the small 3D preview a light card with ink that clears 4.5:1, so the same card can be read on a day page and a dark page.
+- A near-black theme accent was turning the preview gray with cream text (the Sangeet card). That preview now uses the theme badge colour, peach for Ivory & Ink, with dark text.
+- Home, sample, create, host manage, the guest invite, My Events and Calendar pass the theme badge through.
+
+## Theme cards use the 3D preview shape — 2026-12-03
+- Theme cards draw the same cover effect as the create-invite preview: sparkle rings, glow, gingham, stripes, confetti, hearts, and balloons. The footer keeps the Light/Dark control and no longer has a separate Day / After Hours button.
+- Preview on a theme card opens that theme in Create with its colour, font, and background effect. Invite text is black. The themes-page card, the create-page 3D preview, and the full invite use that same pastel, effect, and display font. The date badge stays above the cover effect.
+- Each theme has its own colour and one of the cover effects (stars, glow, gingham, stripes, confetti, hearts, balloons). Choosing that theme, or pressing Preview, shows the same effect and colour in Create.
+- My Events shows every draft, upcoming, past, and archived invite as the same 3D preview used on Create, with that invite's colour, effect, font, date, and guest count. The draft notice is a charcoal row with that preview. Navigation stays the bottom dock on every page.
+- Create offers the same 13 themes as Theme Studio. Create, Calendar, Profile, and My Events use the Theme Studio heading.
+- A published event's Overview holds the RSVP counts and the invite link. The guest list shows Going and Maybe, with each guest's preferences behind a button. Comments, announcements, polls, music, photos, and reminders each open as their own panel.
+- The top bar is that same pastel with a white pattern from the invite background effects (stripes, gingham, confetti, hearts, balloons, orbs, aurora, grain, starfield, shimmer). `none` uses the stripe pattern.
+- Home, sample, create, host manage, the guest invite, My Events and Calendar pass the theme effect through. Cover photos no longer replace the solid preview colour.

@@ -229,10 +229,9 @@ span.stackFace {
 }
 
 .notifIcon {
-  width: 26px;
-  height: 26px;
+  width: auto;
+  height: 22px;
   flex: none;
-  border-radius: 8px;
 }
 
 .notifBody {

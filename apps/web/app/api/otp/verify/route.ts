@@ -37,6 +37,9 @@ export async function POST(req: NextRequest) {
       if (otp !== '123456') {
         return NextResponse.json({ success: false, error: 'Incorrect or expired OTP' }, { status: 400 });
       }
+      if (body.checkOnly) {
+        return NextResponse.json({ success: true, mobile, message: 'OTP verified' });
+      }
       const customToken = await phoneCustomToken(mobile);
       return NextResponse.json({ success: true, mobile, customToken, message: 'OTP verified' });
     }
@@ -52,6 +55,9 @@ export async function POST(req: NextRequest) {
     const data = await res.json().catch(() => ({}));
 
     if (data.type === 'success') {
+      if (body.checkOnly) {
+        return NextResponse.json({ success: true, mobile, message: 'OTP verified' });
+      }
       const customToken = await phoneCustomToken(mobile);
       return NextResponse.json({ success: true, mobile, customToken, message: 'OTP verified' });
     }

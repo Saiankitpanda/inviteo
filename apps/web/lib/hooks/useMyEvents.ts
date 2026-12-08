@@ -38,6 +38,12 @@ export function upsertEventInCache(uid: string, event: any) {
   return next;
 }
 
+export function removeEventFromCache(uid: string, eventId: string) {
+  const next = readEventsCache(uid).filter((event) => event.id !== eventId);
+  writeEventsCache(uid, next);
+  return next;
+}
+
 /**
  * Loads the signed-in user's events with:
  * - wait for auth ready

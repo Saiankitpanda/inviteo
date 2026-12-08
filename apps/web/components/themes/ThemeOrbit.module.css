@@ -5,15 +5,17 @@
 }
 
 .stage {
-  --radius: 250px;
-  --card-w: 176px;
-  --card-h: 248px;
+  --radius: 280px;
+  --card-w: 220px;
+  --card-h: 210px;
   position: relative;
   z-index: 0;
-  height: 340px;
-  overflow: hidden;
+  height: 380px;
+  overflow: visible;
   touch-action: pan-y;
   isolation: isolate;
+  perspective: 1200px;
+  transform-style: preserve-3d;
 }
 
 .card {
@@ -24,7 +26,7 @@
   height: var(--card-h);
   transform: translate(-50%, -50%);
   transform-origin: center center;
-  will-change: transform, opacity;
+  transform-style: preserve-3d;
 }
 
 .card:focus-within {
@@ -38,7 +40,9 @@
 }
 
 .face {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 100%;
   color: inherit;
@@ -65,12 +69,16 @@
   font-weight: 700;
   text-decoration: none;
   opacity: 0;
+  pointer-events: none;
   cursor: pointer;
+  white-space: nowrap;
 }
 
+.card[data-front='true'] .use,
 .card:hover .use,
 .card:focus-within .use {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .selected {
@@ -107,12 +115,37 @@
   cursor: default;
 }
 
+.useBar {
+  display: none;
+}
+
 @media (max-width: 767px) {
   .stage {
-    --radius: 96px;
-    --card-w: 142px;
-    --card-h: 204px;
-    height: 300px;
+    --radius: 120px;
+    --card-w: 168px;
+    --card-h: 200px;
+    height: 250px;
+  }
+
+  .use {
+    display: none;
+  }
+
+  .useBar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: min(100%, 320px);
+    min-height: 48px;
+    margin: 14px auto 0;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: #d7ff00;
+    color: #151515;
+    font-size: 15px;
+    font-weight: 800;
+    text-decoration: none;
   }
 }
 

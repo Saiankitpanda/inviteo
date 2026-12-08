@@ -75,6 +75,13 @@
   padding-bottom: 4px;
 }
 
+@media (min-width: 768px) {
+  .orbitWrap {
+    position: sticky;
+    top: -1rem;
+  }
+}
+
 @media (min-width: 640px) {
   .paper,
   .ink {
@@ -121,12 +128,12 @@
 }
 
 .orbitWrap {
-  position: sticky;
-  top: -1rem;
+  position: static;
   z-index: 0;
   max-width: 80rem;
   margin: 0 auto;
 }
+
 
 .sticker {
   display: inline-block;

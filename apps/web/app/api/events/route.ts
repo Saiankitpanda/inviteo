@@ -3,9 +3,11 @@ import { EventService } from '@/lib/services/eventService';
 import { createEventSchema } from '@inviteo/domain';
 import { adminDb } from '@/lib/firebase/admin';
 import { normalizeExternalUrl } from '@/lib/url';
+import { onlyEmojiTokens } from '@/lib/emojiToken';
 import { developerSessionAllowed, verifyCaller, unauthorizedResponse } from '@/lib/server/auth';
 import { hashEventPassword } from '@/lib/server/password';
-import { isLocalStoreEnabled, localListEvents } from '@/lib/server/localEventStore';
+import { isLocalStoreEnabled, localEventsForGuest, localListEvents } from '@/lib/server/localEventStore';
+import { isAcceptedRsvp } from '@/lib/rsvpAcceptance';
 
 const FIRESTORE_TIMEOUT_MS = process.env.VERCEL ? 12000 : 4000;
 
@@ -37,6 +39,9 @@ export async function GET(req: NextRequest) {
     if (isLocalStoreEnabled()) {
       for (const local of localListEvents(requestedUid)) {
         eventMap.set(local.id, { ...local, myRole: 'owner' });
+      }
+      for (const attending of localEventsForGuest(requestedUid, caller.email)) {
+        if (!eventMap.has(attending.id)) eventMap.set(attending.id, attending);
       }
     }
 
@@ -116,6 +121,61 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    try {
+      const attendingSnap = await withTimeout(
+        adminDb.collection('users').doc(requestedUid).collection('attending').limit(40).get()
+      );
+      await Promise.all(
+        attendingSnap.docs.map(async (attendDoc) => {
+          const row = attendDoc.data() as { status?: string; invitationToken?: string };
+          if (!isAcceptedRsvp(row.status) || eventMap.has(attendDoc.id)) return;
+          try {
+            const evSnap = await withTimeout(
+              adminDb.collection('events').doc(attendDoc.id).get(),
+              Math.min(FIRESTORE_TIMEOUT_MS, 4000)
+            );
+            if (!evSnap.exists) return;
+            const data = evSnap.data() as { invitationToken?: string };
+            eventMap.set(evSnap.id, {
+              ...data,
+              invitationToken: data.invitationToken || row.invitationToken,
+              myRole: 'guest',
+              myRsvp: row.status,
+            });
+          } catch {
+            // skip one accepted event
+          }
+        })
+      );
+    } catch (err) {
+      partial = true;
+      console.warn('[GET /api/events] attending lookup skipped:', (err as Error).message);
+    }
+
+    try {
+      const guestSnap = await withTimeout(
+        adminDb.collectionGroup('guests').where('userId', '==', requestedUid).limit(40).get()
+      );
+      await Promise.all(
+        guestSnap.docs.map(async (guestDoc) => {
+          const guest = guestDoc.data() as any;
+          if (guest.status !== 'going' && guest.status !== 'maybe') return;
+          const eventRef = guestDoc.ref.parent.parent;
+          if (!eventRef || eventMap.has(eventRef.id)) return;
+          try {
+            const evSnap = await withTimeout(eventRef.get(), Math.min(FIRESTORE_TIMEOUT_MS, 4000));
+            if (!evSnap.exists) return;
+            eventMap.set(evSnap.id, { ...evSnap.data(), myRole: 'guest', myRsvp: guest.status });
+          } catch {
+            // skip one guest event
+          }
+        })
+      );
+    } catch (err) {
+      partial = true;
+      console.warn('[GET /api/events] guest RSVP lookup skipped:', (err as Error).message);
+    }
+
     const events = Array.from(eventMap.values()).sort((a, b) =>
       String(b.startAt || b.updatedAt || '').localeCompare(String(a.startAt || a.updatedAt || ''))
     );
@@ -160,9 +220,7 @@ export async function POST(req: NextRequest) {
     const publishNow = Boolean(body.publish);
 
     const extras = {
-      emojiDecorations: Array.isArray(rawEvent.emojiDecorations)
-        ? rawEvent.emojiDecorations.filter((e: unknown) => typeof e === 'string' && e.length <= 8).slice(0, 6)
-        : [],
+      emojiDecorations: onlyEmojiTokens(rawEvent.emojiDecorations, 6),
       stickerId: typeof rawEvent.stickerId === 'string' ? rawEvent.stickerId.slice(0, 32) : '',
       accentColor:
         typeof rawEvent.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(rawEvent.accentColor)

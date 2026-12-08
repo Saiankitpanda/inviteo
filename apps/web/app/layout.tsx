@@ -32,7 +32,8 @@ export const metadata: Metadata = {
     canonical: siteUrl,
   },
   icons: {
-    icon: '/assets/brand/favicon.svg',
+    icon: '/assets/brand/logo-mark.png',
+    apple: '/assets/brand/logo-mark.png',
   },
   openGraph: {
     title: 'inviteo — Bring people together',

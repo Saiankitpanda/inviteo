@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { authFetch } from '@/lib/authFetch';
 import { MessageSquare, Shuffle, Heart, Flag, Ban, Trash2 } from 'lucide-react';
+import { useAppTheme } from '@/lib/context/ThemeContext';
 
 interface EventRoomPanelProps {
   eventId: string;
@@ -13,7 +14,11 @@ interface EventRoomPanelProps {
   isHost?: boolean;
 }
 
-export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: EventRoomPanelProps) {
+const MIN_PICKER_GUESTS = 2;
+
+export function EventRoomPanel({ eventId, guestNames, isHost = false }: EventRoomPanelProps) {
+  const { tr } = useAppTheme();
+  const [fetchedGuests, setFetchedGuests] = useState<string[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
   const [text, setText] = useState('');
   const [senderName, setSenderName] = useState('');
@@ -43,6 +48,23 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
   useEffect(() => {
     loadMessages();
   }, [loadMessages]);
+
+  useEffect(() => {
+    if (guestNames) return;
+    let cancelled = false;
+    authFetch(`/api/events/${eventId}/room/guests`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled && d.success && Array.isArray(d.names)) setFetchedGuests(d.names);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId, guestNames]);
+
+  const pickerGuests = guestNames ?? fetchedGuests;
+  const canPick = pickerGuests.length >= MIN_PICKER_GUESTS;
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,11 +115,12 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
         message: `Reported message ${msg.id} from ${msg.senderName}: "${msg.text}"`,
       }),
     });
-    alert('Message reported to moderation.');
+    alert(tr('Message reported to moderation.', 'संदेश मॉडरेशन को रिपोर्ट कर दिया गया।'));
   };
 
   const runRandomPicker = () => {
-    const pool = guestNames.length > 0 ? guestNames : ['Alex', 'Priya', 'Kabir', 'Meera'];
+    if (!canPick) return;
+    const pool = pickerGuests;
     const picked = pool[Math.floor(Math.random() * pool.length)];
     setRandomPick(picked);
 
@@ -136,14 +159,17 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
         <div className="flex items-center justify-between">
           <h3 className="text-base font-bold text-foreground flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-primary" />
-            Event Room Chat
+            {tr('Event Room Chat', 'इवेंट रूम चैट')}
           </h3>
-          <span className="text-xs text-muted">{visibleMessages.length} messages</span>
+          <span className="text-xs text-muted">
+            {visibleMessages.length}{' '}
+            {visibleMessages.length === 1 ? tr('message', 'संदेश') : tr('messages', 'संदेश')}
+          </span>
         </div>
 
         <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
           {visibleMessages.length === 0 ? (
-            <p className="text-xs text-muted py-4 text-center">No room messages yet. Say hello!</p>
+            <p className="text-xs text-muted py-4 text-center">{tr('No room messages yet. Say hello!', 'अभी रूम में कोई संदेश नहीं है। हेलो बोलिए!')}</p>
           ) : (
             visibleMessages.map((m) => (
               <div key={m.id} className="p-3 rounded-2xl bg-black/5 dark:bg-white/5 border border-border/60 space-y-1.5">
@@ -153,7 +179,7 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
                     <button
                       type="button"
                       onClick={() => handleReportMessage(m)}
-                      title="Report message"
+                      title={tr('Report message', 'संदेश रिपोर्ट करें')}
                       className="text-muted hover:text-amber-500"
                     >
                       <Flag className="w-3.5 h-3.5" />
@@ -161,7 +187,7 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
                     <button
                       type="button"
                       onClick={() => setBlockedNames((b) => [...b, m.senderName])}
-                      title="Block user"
+                      title={tr('Block user', 'यूज़र को ब्लॉक करें')}
                       className="text-muted hover:text-red-500"
                     >
                       <Ban className="w-3.5 h-3.5" />
@@ -170,7 +196,7 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
                       <button
                         type="button"
                         onClick={() => handleModerateDelete(m.id)}
-                        title="Remove message"
+                        title={tr('Remove message', 'संदेश हटाएं')}
                         className="text-muted hover:text-red-500"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -196,21 +222,23 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
           )}
         </div>
 
-        <form onSubmit={handleSendMessage} className="flex flex-col sm:flex-row gap-2">
+        <form onSubmit={handleSendMessage} className="flex flex-col gap-2">
+          <div className="sm:max-w-xs">
+            <Input
+              placeholder={tr('Your name', 'आपका नाम')}
+              value={senderName}
+              onChange={(e) => setSenderName(e.target.value)}
+              aria-label={tr('Your name', 'आपका नाम')}
+            />
+          </div>
           <Input
-            placeholder="Your name"
-            value={senderName}
-            onChange={(e) => setSenderName(e.target.value)}
-            className="sm:w-36"
-          />
-          <Input
-            placeholder="Write a message to the room..."
+            placeholder={tr('Write a message to the room...', 'रूम में संदेश लिखें...')}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            className="flex-1"
+            aria-label={tr('Message', 'संदेश')}
           />
-          <Button type="submit" variant="primary" className="min-h-[44px] shrink-0">
-            Send
+          <Button type="submit" variant="primary" className="min-h-[44px] w-full sm:w-auto sm:self-end">
+            {tr('Send', 'भेजें')}
           </Button>
         </form>
       </Card>
@@ -220,10 +248,10 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold text-foreground flex items-center gap-2">
             <Shuffle className="w-4 h-4 text-primary" />
-            Random Guest &amp; Team Picker
+            {tr('Random Guest & Team Picker', 'रैंडम गेस्ट और टीम पिकर')}
           </h3>
           <div className="flex items-center gap-2">
-            <label className="text-xs text-muted">Team size</label>
+            <label className="text-xs text-muted">{tr('Team size', 'टीम का साइज़')}</label>
             <input
               type="number"
               min={1}
@@ -232,21 +260,29 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
               onChange={(e) => setTeamSize(Number(e.target.value))}
               className="w-16 px-2 py-1 rounded-lg border border-border bg-surface text-xs"
             />
-            <Button type="button" variant="secondary" size="sm" onClick={runRandomPicker}>
-              Pick &amp; Shuffle
+            <Button type="button" variant="secondary" size="sm" onClick={runRandomPicker} disabled={!canPick}>
+              {tr('Pick & Shuffle', 'चुनें और मिलाएं')}
             </Button>
           </div>
         </div>
-        {randomPick && (
-          <p className="text-xs text-foreground">
-            🎲 Random Guest Spotlight: <strong>{randomPick}</strong>
+        {!canPick && (
+          <p className="text-xs text-muted">
+            {tr(
+              "Need at least 2 RSVP'd guests to shuffle teams.",
+              'टीम बनाने के लिए कम से कम 2 RSVP करने वाले मेहमान चाहिए।'
+            )}
           </p>
         )}
-        {teams.length > 0 && (
+        {canPick && randomPick && (
+          <p className="text-xs text-foreground">
+            🎲 {tr('Random Guest Spotlight:', 'रैंडम गेस्ट स्पॉटलाइट:')} <strong>{randomPick}</strong>
+          </p>
+        )}
+        {canPick && teams.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {teams.map((grp, idx) => (
               <div key={idx} className="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 text-xs">
-                <strong>Team {idx + 1}:</strong> {grp.join(', ')}
+                <strong>{tr('Team', 'टीम')} {idx + 1}:</strong> {grp.join(', ')}
               </div>
             ))}
           </div>
@@ -257,30 +293,33 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
       <Card className="p-5 space-y-3">
         <h3 className="text-base font-bold text-foreground flex items-center gap-2">
           <Heart className="w-4 h-4 text-rose-500" />
-          Crush &amp; Roses (18+ Opt-In Mutual Match)
+          {tr('Crush & Roses (18+ Opt-In Mutual Match)', 'क्रश और रोज़ेज़ (18+ ऑप्ट-इन म्यूचुअल मैच)')}
         </h3>
         <p className="text-xs text-muted">
-          Private selections are never shown to the host or to unmatched guests. Identities are only revealed on mutual selection.
+          {tr(
+            'Private selections are never shown to the host or to unmatched guests. Identities are only revealed on mutual selection.',
+            'निजी चुनाव होस्ट या बिना मैच वाले मेहमानों को कभी नहीं दिखते। पहचान तभी खुलती है जब दोनों एक-दूसरे को चुनें।'
+          )}
         </p>
         <form onSubmit={handleCrushSubmit} className="space-y-3">
           <div className="flex flex-col gap-2 text-xs">
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={isAdult} onChange={(e) => setIsAdult(e.target.checked)} />
-              <span>I confirm I am 18 years or older.</span>
+              <span>{tr('I confirm I am 18 years or older.', 'मैं पुष्टि करता/करती हूं कि मेरी उम्र 18 साल या उससे ज़्यादा है।')}</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} />
-              <span>I opt in to mutual-only Crush &amp; Roses matching for this event.</span>
+              <span>{tr('I opt in to mutual-only Crush & Roses matching for this event.', 'मैं इस इवेंट के लिए सिर्फ़ म्यूचुअल क्रश और रोज़ेज़ मैचिंग में शामिल होना चाहता/चाहती हूं।')}</span>
             </label>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <Input
-              placeholder="Your name"
+              placeholder={tr('Your name', 'आपका नाम')}
               value={myCrushName}
               onChange={(e) => setMyCrushName(e.target.value)}
             />
             <Input
-              placeholder="Guest name"
+              placeholder={tr('Guest name', 'मेहमान का नाम')}
               value={targetCrushName}
               onChange={(e) => setTargetCrushName(e.target.value)}
             />
@@ -289,15 +328,15 @@ export function EventRoomPanel({ eventId, guestNames = [], isHost = false }: Eve
               onChange={(e) => setCrushKind(e.target.value as any)}
               className="min-h-[44px] px-3 rounded-xl border border-border bg-surface text-foreground text-sm"
             >
-              <option value="crush">💘 Secret Crush</option>
-              <option value="rose">🌹 Send Rose</option>
+              <option value="crush">💘 {tr('Secret Crush', 'सीक्रेट क्रश')}</option>
+              <option value="rose">🌹 {tr('Send Rose', 'गुलाब भेजें')}</option>
             </select>
           </div>
           {crushFeedback && (
             <p className="text-xs font-medium text-primary">{crushFeedback}</p>
           )}
           <Button type="submit" variant="secondary" size="sm" className="min-h-[44px]">
-            Submit Private Selection
+            {tr('Submit Private Selection', 'निजी चुनाव जमा करें')}
           </Button>
         </form>
       </Card>
