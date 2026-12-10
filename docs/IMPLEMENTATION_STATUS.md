@@ -12,7 +12,7 @@
 - **My Events** (`/app`): each owner's event card menu now has **Delete event** (same confirm, then reload). Local device drafts already had Delete draft — kept.
 - **i18n**: `dashboard.deleteEvent` + `dashboard.deleteEventConfirm` in English and Hindi.
 - **Verification**: `tsc --noEmit` **0 errors**; `npm run lint` **0 errors**; Vitest **129/129**; `npm run build` clean (**61 routes**). API-level delete verified against the local dev server with curl: host delete → `200 {success:true}`, event disappears from the list; guest → `403`, no auth → `401`, re-delete of a deleted event → `403` (fail-closed, existence not leaked).
-- **Deployed to production (owner-approved 2026-12-10)** — commit `…` on `master`; Vercel auto-deploy.
+- **Deployed to production (owner-approved 2026-12-10)** — commit `645888d` on `master`; Vercel auto-deploy. Post-deploy: `DELETE /api/events/…` without auth returns `401` (route live), pages `200`, manage-page chunk contains the new delete code.
 
 ---
 
