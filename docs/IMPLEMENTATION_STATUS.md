@@ -30,6 +30,15 @@
 
 ---
 
+## Auto Google Meet & Drive photo-folder generation — 2026-12-10
+
+- **Owner request**: hosts can auto-add a Google Meet link and auto-create a shared Drive photo-upload folder from the event builder again.
+- **How it works**: `lib/googleOAuth.ts` gains `requestGoogleScopedAccessToken(scope)` — a click-time GIS token-client consent for `calendar.events` / `drive.file` (silent first, consent fallback, token cached). Sign-in still asks Google only for basic scopes; the extended-scope consent appears only when the host taps **Generate Google Meet** (online events, Essentials) or **Generate upload link** (Decorations & photos). Links land directly in the field; the photo folder is created, shared "anyone with link can write" (link-only), and the album is switched on.
+- **Note**: until the Google OAuth consent screen is verified/published (see `docs/GOOGLE_OAUTH_VERIFICATION.md`), Google may show its "hasn't verified this app" notice during that first consent.
+- **Verified in browser (dev)**: both buttons render and trigger the Google consent popup (headless closed it with "Popup window closed"); Meet/Drive API helpers unchanged from the previously shipped implementation. Screenshots: `apps/web/scripts/shots/after/{meet,drive}-generate-button.png`.
+
+---
+
 ## Accepted RSVPs on Events and Calendar — 2026-12-04
 - Going or Maybe writes an attending record for that account. My Events lists it under Upcoming when the start time is still ahead, and the calendar marks the same day. A decline is removed from both.
 

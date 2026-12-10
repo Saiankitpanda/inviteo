@@ -399,6 +399,72 @@ export async function getGoogleAccessToken(user?: User | null): Promise<string> 
   throw new Error('Paste a Meet or Drive link. inviteo does not ask Google for Drive or Calendar access.');
 }
 
+/**
+ * Click-time consent for the extended Drive/Calendar scopes. Sign-in still
+ * asks only for basic scopes; this opens the Google consent step only when
+ * the host taps "Generate Google Meet" or "Generate upload link".
+ */
+export function requestGoogleScopedAccessToken(scope: string): Promise<string> {
+  const attempt = (prompt: '' | 'consent') =>
+    new Promise<string>((resolve, reject) => {
+      const oauth = typeof window !== 'undefined' ? window.google?.accounts?.oauth2 : undefined;
+      if (!oauth) {
+        preloadGoogleIdentity();
+        reject(
+          Object.assign(new Error('Google is still loading. Tap the button again in a moment.'), {
+            code: 'google_loading',
+          }),
+        );
+        return;
+      }
+      let settled = false;
+      const finish = (run: () => void) => {
+        if (settled) return;
+        settled = true;
+        run();
+      };
+      const client = oauth.initTokenClient({
+        client_id: GOOGLE_OAUTH_CLIENT_ID,
+        scope,
+        include_granted_scopes: true,
+        callback: (response) => {
+          finish(() => {
+            if (response.error || !response.access_token) {
+              reject(
+                Object.assign(
+                  new Error(response.error || 'Google did not return an access token.'),
+                  { code: response.error || 'missing_token' },
+                ),
+              );
+              return;
+            }
+            cacheGoogleAccessToken(response.access_token, TOKEN_TTL_MS);
+            resolve(response.access_token);
+          });
+        },
+        error_callback: (error) => {
+          finish(() => {
+            reject(
+              Object.assign(new Error(error.message || error.type || 'Google consent was interrupted.'), {
+                code: error.type || 'google_error',
+              }),
+            );
+          });
+        },
+      });
+      try {
+        client.requestAccessToken({ prompt });
+      } catch (err) {
+        finish(() => reject(err));
+      }
+    });
+
+  return attempt('').catch((err) => {
+    if (!canRetryGoogleConsent(err)) throw err;
+    return attempt('consent');
+  });
+}
+
 export async function signInWithGooglePopupOrRedirect(): Promise<{
   result: UserCredential | null;
   redirected: boolean;
