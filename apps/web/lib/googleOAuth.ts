@@ -15,6 +15,12 @@ import { auth } from '@/lib/firebase/client';
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const CALENDAR_EVENTS_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+/**
+ * Drive and Calendar are granted together in ONE consent step, so a host
+ * consents once and every later Meet/Drive generation reuses the saved token
+ * silently — no repeated popups.
+ */
+export const WORKSPACE_SCOPES = `${DRIVE_SCOPE} ${CALENDAR_EVENTS_SCOPE}`;
 export const GOOGLE_OAUTH_CLIENT_ID =
   process.env.NEXT_PUBLIC_GOOGLE_OAUTH_CLIENT_ID ||
   '284008052369-nft03ip5do41nln00g3nnbfe8bpevsqn.apps.googleusercontent.com';
@@ -326,7 +332,13 @@ export function requestGoogleLoginIdToken(): Promise<string> {
 }
 
 export function preloadGoogleIdentity(): void {
-  if (typeof window === 'undefined' || window.google?.accounts?.oauth2) return;
+  if (
+    typeof window === 'undefined' ||
+    typeof document === 'undefined' ||
+    window.google?.accounts?.oauth2
+  ) {
+    return;
+  }
   if (document.querySelector(`script[src="${GSI_SRC}"]`)) return;
   const script = document.createElement('script');
   script.src = GSI_SRC;
@@ -396,73 +408,109 @@ export async function getGoogleAccessToken(user?: User | null): Promise<string> 
   if (user?.email) saveGoogleLoginHint(user.email);
   const cached = readCachedGoogleAccessToken();
   if (cached) return cached;
-  throw new Error('Paste a Meet or Drive link. inviteo does not ask Google for Drive or Calendar access.');
+  // One combined consent the first time, silent reuse afterwards.
+  return requestGoogleScopedAccessToken();
+}
+
+/**
+ * One Google token request (no cache lookup, no consent fallback).
+ */
+function requestGoogleWorkspaceToken(prompt: '' | 'consent'): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const oauth = typeof window !== 'undefined' ? window.google?.accounts?.oauth2 : undefined;
+    if (!oauth) {
+      preloadGoogleIdentity();
+      reject(
+        Object.assign(new Error('Google is still loading. Tap the button again in a moment.'), {
+          code: 'google_loading',
+        }),
+      );
+      return;
+    }
+    let settled = false;
+    const finish = (run: () => void) => {
+      if (settled) return;
+      settled = true;
+      run();
+    };
+    const client = oauth.initTokenClient({
+      client_id: GOOGLE_OAUTH_CLIENT_ID,
+      // Drive + Calendar in one consent: a single grant covers Meet AND photos.
+      scope: WORKSPACE_SCOPES,
+      include_granted_scopes: true,
+      callback: (response) => {
+        finish(() => {
+          if (response.error || !response.access_token) {
+            reject(
+              Object.assign(
+                new Error(response.error || 'Google did not return an access token.'),
+                { code: response.error || 'missing_token' },
+              ),
+            );
+            return;
+          }
+          const ttl =
+            typeof response.expires_in === 'number' && response.expires_in > 60
+              ? (response.expires_in - 60) * 1000
+              : TOKEN_TTL_MS;
+          cacheGoogleAccessToken(response.access_token, ttl);
+          resolve(response.access_token);
+        });
+      },
+      error_callback: (error) => {
+        finish(() => {
+          reject(
+            Object.assign(new Error(error.message || error.type || 'Google consent was interrupted.'), {
+              code: error.type || 'google_error',
+            }),
+          );
+        });
+      },
+    });
+    try {
+      client.requestAccessToken({ prompt });
+    } catch (err) {
+      finish(() => reject(err));
+    }
+  });
 }
 
 /**
  * Click-time consent for the extended Drive/Calendar scopes. Sign-in still
- * asks only for basic scopes; this opens the Google consent step only when
- * the host taps "Generate Google Meet" or "Generate upload link".
+ * asks only for basic scopes; the FIRST tap on "Generate Google Meet" or
+ * "Generate upload link" opens ONE combined consent, and every later tap
+ * reuses the saved token without any popup. The `scope` argument is accepted
+ * for backwards compatibility and ignored — both scopes are always requested
+ * together so the consent happens exactly once.
  */
-export function requestGoogleScopedAccessToken(scope: string): Promise<string> {
-  const attempt = (prompt: '' | 'consent') =>
-    new Promise<string>((resolve, reject) => {
-      const oauth = typeof window !== 'undefined' ? window.google?.accounts?.oauth2 : undefined;
-      if (!oauth) {
-        preloadGoogleIdentity();
-        reject(
-          Object.assign(new Error('Google is still loading. Tap the button again in a moment.'), {
-            code: 'google_loading',
-          }),
-        );
-        return;
-      }
-      let settled = false;
-      const finish = (run: () => void) => {
-        if (settled) return;
-        settled = true;
-        run();
-      };
-      const client = oauth.initTokenClient({
-        client_id: GOOGLE_OAUTH_CLIENT_ID,
-        scope,
-        include_granted_scopes: true,
-        callback: (response) => {
-          finish(() => {
-            if (response.error || !response.access_token) {
-              reject(
-                Object.assign(
-                  new Error(response.error || 'Google did not return an access token.'),
-                  { code: response.error || 'missing_token' },
-                ),
-              );
-              return;
-            }
-            cacheGoogleAccessToken(response.access_token, TOKEN_TTL_MS);
-            resolve(response.access_token);
-          });
-        },
-        error_callback: (error) => {
-          finish(() => {
-            reject(
-              Object.assign(new Error(error.message || error.type || 'Google consent was interrupted.'), {
-                code: error.type || 'google_error',
-              }),
-            );
-          });
-        },
-      });
-      try {
-        client.requestAccessToken({ prompt });
-      } catch (err) {
-        finish(() => reject(err));
-      }
-    });
-
-  return attempt('').catch((err) => {
+export function requestGoogleScopedAccessToken(_scope?: string): Promise<string> {
+  const cached = readCachedGoogleAccessToken();
+  if (cached) return Promise.resolve(cached);
+  return requestGoogleWorkspaceToken('').catch((err) => {
     if (!canRetryGoogleConsent(err)) throw err;
-    return attempt('consent');
+    return requestGoogleWorkspaceToken('consent');
   });
+}
+
+/**
+ * Pre-fetches the workspace token silently (never shows consent on its own)
+ * so the Generate buttons resolve instantly. Consent still waits for an
+ * explicit tap.
+ */
+export function warmGoogleWorkspaceToken(): void {
+  if (typeof window === 'undefined' || readCachedGoogleAccessToken()) return;
+  const silentOnly = () => requestGoogleWorkspaceToken('').catch(() => {
+    // The real request happens on the button tap if this is not possible yet.
+  });
+  if (window.google?.accounts?.oauth2) {
+    silentOnly();
+    return;
+  }
+  preloadGoogleIdentity();
+  const script = document.querySelector<HTMLScriptElement>(`script[src="${GSI_SRC}"]`);
+  if (script) {
+    script.addEventListener('load', silentOnly, { once: true });
+  }
 }
 
 export async function signInWithGooglePopupOrRedirect(): Promise<{

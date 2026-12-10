@@ -16,7 +16,7 @@ import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } 
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleCalendarUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
 import { trackPublicEvent } from '@/lib/analytics';
-import { DRIVE_SCOPE, requestGoogleScopedAccessToken } from '@/lib/googleOAuth';
+import { DRIVE_SCOPE, requestGoogleScopedAccessToken, warmGoogleWorkspaceToken } from '@/lib/googleOAuth';
 import { createSharedPhotoAlbumFolderWithToken } from '@/lib/googleDriveAlbum';
 import {
   Calendar,
@@ -161,6 +161,12 @@ export default function ManageEventPage() {
     } catch {
       // ignore
     }
+  }, []);
+
+  // Warm the saved Google grant silently so Generate Google Meet link and
+  // Auto-create Drive folder resolve without a popup for returning hosts.
+  useEffect(() => {
+    warmGoogleWorkspaceToken();
   }, []);
 
   const [guestQuery, setGuestQuery] = useState('');

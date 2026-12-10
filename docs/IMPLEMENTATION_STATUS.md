@@ -4,6 +4,17 @@
 
 ---
 
+## One Google consent for Meet + Drive (no repeated popups) — 2026-12-10
+
+- **Owner request**: "why cannot there be one consent in the beginning and it does not pop up again and again" — make Meet/Drive generation smooth with a single consent.
+- **Change** (`lib/googleOAuth.ts`): new `WORKSPACE_SCOPES` (Drive `drive.file` + Calendar `calendar.events` in ONE scope string). `requestGoogleScopedAccessToken` now (1) returns the saved token immediately when cached, (2) requests the combined scopes silently, and (3) only if Google requires interaction opens ONE consent window granting BOTH scopes — so tapping "Generate Google Meet" and "Auto-create Drive folder" can never show two separate consents. The returned `expires_in` is used for the cache TTL (previously a hardcoded 50 min and the cache was never even read by this path).
+- **Smooth afterwards**: `getGoogleAccessToken` (used by `createGoogleMeetLink` / `createSharedPhotoAlbumFolder`) now falls back to the same combined silent/consent flow instead of throwing "paste a link"; new `warmGoogleWorkspaceToken()` silently pre-fetches the token on the create page and the manage page so the Generate buttons resolve instantly for returning hosts — it never opens consent on its own (silent-only), consent always waits for an explicit tap.
+- **Unchanged by design**: Google **sign-in** still asks only for name/email — guests who only RSVP never see Drive/Calendar scopes or the unverified-app screen; the warning appears only in the single workspace consent a host approves once.
+- **Verification**: `tsc --noEmit` **0 errors**; `npm run lint` **0 errors**; Vitest **128/128** (3 new tests: combined-scope request + cached reuse with zero further calls, single consent retry, silent-only warm-up; the old "never ask Google" test updated to the new contract); `npm run build` clean (**61 routes**).
+- **Deployed to production (owner-approved 2026-12-10)** — commit `…` on `master`; Vercel auto-deploy.
+
+---
+
 ## Auto Meet & Auto Drive on the manage page — 2026-12-10
 
 - **Owner request**: hosts should be able to *automatically* add a Google Meet link at the online-meeting spot and a Drive link at the photos spot — not just paste them.

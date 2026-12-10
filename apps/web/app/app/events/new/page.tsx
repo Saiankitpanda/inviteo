@@ -29,6 +29,7 @@ import {
   DRIVE_SCOPE,
   CALENDAR_EVENTS_SCOPE,
   requestGoogleScopedAccessToken,
+  warmGoogleWorkspaceToken,
 } from '@/lib/googleOAuth';
 import { createGoogleMeetLinkWithToken } from '@/lib/googleMeet';
 import { createSharedPhotoAlbumFolderWithToken } from '@/lib/googleDriveAlbum';
@@ -592,6 +593,12 @@ export default function NewEventPage() {
   // Privacy-safe engagement signal: the builder was opened (fired once).
   useEffect(() => {
     trackPublicEvent('event_creation_started');
+  }, []);
+
+  // Warm the saved Google grant silently so Generate Meet / Generate upload
+  // link resolve without a popup for returning hosts.
+  useEffect(() => {
+    warmGoogleWorkspaceToken();
   }, []);
 
   useEffect(() => {
