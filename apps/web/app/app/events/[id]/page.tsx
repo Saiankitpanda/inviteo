@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
 import { Card } from '@/components/ui/Card';
@@ -64,6 +64,7 @@ const activityLabels: Record<string, string> = {
 export default function ManageEventPage() {
   const { id } = useParams<{ id: string }>();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const { user } = useAuth();
   const { dict, tr, dateLocale, locale } = useAppTheme();
 
@@ -947,6 +948,18 @@ export default function ManageEventPage() {
     }
   };
 
+  const handleDeleteEvent = async () => {
+    if (!confirm(dict.dashboard.deleteEventConfirm)) return;
+    try {
+      const res = await authFetch(`/api/events/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!data.success) throw new Error(data.error || tr('Could not delete event', 'इवेंट हटाया नहीं जा सका'));
+      router.push('/app');
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
   const handleRemoveGuest = async (guestId: string) => {
     if (!confirm(tr('Remove this guest from the event?', 'इस मेहमान को इवेंट से हटाएं?'))) return;
     try {
@@ -1125,6 +1138,17 @@ export default function ManageEventPage() {
                   {tr('Cancel event', 'इवेंट रद्द करें')}
                 </button>
               </>
+            )}
+            <span aria-hidden="true">·</span>
+            {event.ownerId === user?.uid && (
+              <button
+                type="button"
+                onClick={() => void handleDeleteEvent()}
+                className="inline-flex items-center gap-1 text-declined hover:underline"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {dict.dashboard.deleteEvent}
+              </button>
             )}
           </div>
         </div>

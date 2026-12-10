@@ -128,6 +128,9 @@ export const dictionaries = {
       continueDraft: 'Continue draft',
       deleteDraft: 'Delete draft',
       deleteDraftConfirm: 'Delete this draft? It will be removed from this device.',
+      deleteEvent: 'Delete event',
+      deleteEventConfirm:
+        'Delete this event permanently? Guests lose access and photos, messages and responses are removed. This cannot be undone.',
       noDrafts: 'No drafts yet. Save one while you create an invite.',
       manage: 'Manage',
       viewInvite: 'View Invite',
@@ -414,6 +417,9 @@ export const dictionaries = {
       continueDraft: 'ड्राफ्ट जारी रखें',
       deleteDraft: 'ड्राफ्ट हटाएं',
       deleteDraftConfirm: 'यह ड्राफ्ट हटाएं? यह इस डिवाइस से मिट जाएगा।',
+      deleteEvent: 'इवेंट हटाएं',
+      deleteEventConfirm:
+        'यह इवेंट स्थायी रूप से हटाएं? मेहमानों की पहुंच खत्म हो जाएगी और फोटो, संदेश और प्रतिक्रियाएं मिट जाएंगी। इसे वापस नहीं लाया जा सकता।',
       noDrafts: 'अभी कोई ड्राफ्ट नहीं। बनाते समय एक सहेजें।',
       manage: 'प्रबंधन',
       viewInvite: 'निमंत्रण देखें',

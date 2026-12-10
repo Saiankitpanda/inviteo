@@ -12,6 +12,7 @@ import { EventPreview3D } from '@/components/events/EventPreview3D';
 import { useMyEvents } from '@/lib/hooks/useMyEvents';
 import { draftSavedLabel, listEventDrafts, removeEventDraft, type StoredEventDraft } from '@/lib/createEventDraft';
 import { invitePreviewLook } from '@/lib/invitePreviewLook';
+import { authFetch } from '@/lib/authFetch';
 import { PageIntro } from '@/components/PageIntro';
 import styles from './events-dashboard.module.css';
 
@@ -52,6 +53,21 @@ export default function EventDashboardPage() {
     removeEventDraft(id);
     setLocalDrafts(listEventDrafts());
     setOpenMenu(null);
+  };
+
+  const deleteEvent = async (eventId: string) => {
+    setOpenMenu(null);
+    if (!window.confirm(dict.dashboard.deleteEventConfirm)) return;
+    try {
+      const res = await authFetch(`/api/events/${eventId}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!data.success) {
+        throw new Error(data.error || tr('Could not delete event', 'इवेंट हटाया नहीं जा सका'));
+      }
+      await reload();
+    } catch (err: any) {
+      alert(err.message || tr('Could not delete event', 'इवेंट हटाया नहीं जा सका'));
+    }
   };
 
   const visibleDrafts = useMemo(() => {
@@ -256,6 +272,15 @@ export default function EventDashboardPage() {
                     <Link href={`/i/${event.invitationToken}`} onClick={() => setOpenMenu(null)}>
                       {dict.dashboard.viewInvite}
                     </Link>
+                  )}
+                  {!guestView && record.myRole !== 'co-host' && (
+                    <button
+                      type="button"
+                      className={styles.danger}
+                      onClick={() => void deleteEvent(event.id)}
+                    >
+                      {dict.dashboard.deleteEvent}
+                    </button>
                   )}
                 </CardMenu>
                 <EventPreview3D

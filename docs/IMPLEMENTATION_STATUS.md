@@ -4,6 +4,18 @@
 
 ---
 
+## Permanent event delete + draft delete — 2026-12-10
+
+- **Owner request**: add an option to delete drafts and to permanently delete old events when the host wants.
+- **New `DELETE /api/events/[eventId]`**: owner-only (`requireEventRole(req, eventId, 'owner')`). Deletes the event document, every known subcollection (guests, privateContacts, members, reminders, polls, announcements, links, photos, room, crush — batched in chunks of 450) and the stored photo objects in Firebase Storage (best-effort, so one failing cleanup never blocks the deletion). Local-store events delete through the new `localDeleteEvent` (event + invitations + guests). `EventService.deleteEvent` added.
+- **Manage page** (`/app/events/[id]`): a red **Delete event** action next to Archive/Cancel, owner-only (hidden for co-hosts), with a bilingual confirm — "Delete this event permanently? Guests lose access and photos, messages and responses are removed. This cannot be undone." → deletes and returns to My Events.
+- **My Events** (`/app`): each owner's event card menu now has **Delete event** (same confirm, then reload). Local device drafts already had Delete draft — kept.
+- **i18n**: `dashboard.deleteEvent` + `dashboard.deleteEventConfirm` in English and Hindi.
+- **Verification**: `tsc --noEmit` **0 errors**; `npm run lint` **0 errors**; Vitest **129/129**; `npm run build` clean (**61 routes**). API-level delete verified against the local dev server with curl: host delete → `200 {success:true}`, event disappears from the list; guest → `403`, no auth → `401`, re-delete of a deleted event → `403` (fail-closed, existence not leaked).
+- **Deployed to production (owner-approved 2026-12-10)** — commit `…` on `master`; Vercel auto-deploy.
+
+---
+
 ## Google consent moves to sign-up for hosts (one popup, then silent) — 2026-12-10
 
 - **Owner request**: "why not add this pop at once at the sign up rather than 2 different ones" — the Drive/Calendar consent should happen once at the beginning, not when generating Meet/Drive.

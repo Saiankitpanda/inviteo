@@ -1,10 +1,11 @@
-import { adminDb } from '@/lib/firebase/admin';
+import { adminDb, adminStorage } from '@/lib/firebase/admin';
 import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } from '@inviteo/domain';
 import { mergeEventUpdate } from '@/lib/server/mergeEventUpdate';
 import crypto from 'crypto';
 import {
   isLocalStoreEnabled,
   localCreateEvent,
+  localDeleteEvent,
   localGetEvent,
   localGetInvitation,
   localListGuests,
@@ -262,6 +263,69 @@ export class EventService {
       status: 'archived',
       archivedAt: new Date().toISOString(),
     });
+  }
+
+  /**
+   * Permanently deletes an event: the document, every known subcollection
+   * (guests, members, reminders, polls, announcements, links, photos, room,
+   * crush, privateContacts) and the stored photo objects. Best-effort — a
+   * single failing cleanup never blocks the event document removal.
+   */
+  static async deleteEvent(eventId: string): Promise<{ deleted: boolean }> {
+    const eventRef = adminDb.collection('events').doc(eventId);
+    const eventSnap = await withTimeout(eventRef.get(), 8000).catch(() => null);
+    if (!eventSnap?.exists) return { deleted: false };
+
+    const SUBCOLLECTIONS = [
+      'guests',
+      'privateContacts',
+      'members',
+      'reminders',
+      'polls',
+      'announcements',
+      'links',
+      'photos',
+      'room',
+      'crush',
+    ];
+
+    // Photos keep Storage objects — remove them alongside the docs.
+    try {
+      const photosSnap = await withTimeout(eventRef.collection('photos').get(), 8000);
+      if (!photosSnap.empty) {
+        const bucket = adminStorage.bucket();
+        for (const doc of photosSnap.docs) {
+          const storagePath = (doc.data() as { storagePath?: string }).storagePath;
+          if (storagePath) {
+            bucket.file(storagePath).delete().catch(() => {
+              // Missing object is fine.
+            });
+          }
+        }
+      }
+    } catch {
+      // Photo storage cleanup is best-effort.
+    }
+
+    await Promise.all(
+      SUBCOLLECTIONS.map(async (name) => {
+        try {
+          const snap = await withTimeout(eventRef.collection(name).get(), 8000);
+          if (snap.empty) return;
+          // Firestore batches hold up to 500 writes — chunk larger collections.
+          for (let i = 0; i < snap.docs.length; i += 450) {
+            const batch = adminDb.batch();
+            snap.docs.slice(i, i + 450).forEach((doc) => batch.delete(doc.ref));
+            await batch.commit();
+          }
+        } catch {
+          // Best effort — the event document deletion below still runs.
+        }
+      })
+    );
+
+    await withTimeout(eventRef.delete(), 8000);
+    return { deleted: true };
   }
 
   /**

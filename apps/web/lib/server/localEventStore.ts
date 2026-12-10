@@ -207,6 +207,19 @@ export function localUpdateEvent(eventId: string, patch: Record<string, unknown>
   return next;
 }
 
+/** Removes an event, its invitations and its guests from the local store. */
+export function localDeleteEvent(eventId: string): boolean {
+  const store = readStore();
+  if (!store.events[eventId]) return false;
+  delete store.events[eventId];
+  delete store.guests[eventId];
+  for (const [token, invite] of Object.entries(store.invitations)) {
+    if (invite.eventId === eventId) delete store.invitations[token];
+  }
+  writeStore(store);
+  return true;
+}
+
 export function localListGuests(eventId: string) {
   const store = readStore();
   return [...(store.guests[eventId] || [])].sort((a, b) =>
