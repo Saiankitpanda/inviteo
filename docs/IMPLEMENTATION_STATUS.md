@@ -11,7 +11,7 @@
 - **Photos** (`/app/events/[id]` Event Space → Photos): the "Google Drive Shared Album" card gains an **Auto-create Drive folder** button — creates a shared "{title} — Photos" folder anyone-with-link can upload into, fills the box, and saves it to the event in one tap (next to the existing manual "Open Google Drive" steps; help text updated in EN + HI).
 - **Google consent stays click-time**: sign-in still asks only for name/email; Drive/Calendar permission is requested only when one of the two buttons is tapped (same pattern as the create page, avoiding the unverified-app warning at sign-in).
 - **Verification**: `tsc --noEmit` **0 errors**; `npm run lint` **0 errors** (pre-existing warnings only); Vitest **125/125**; `npm run build` clean (**61 routes**). Browser check on a local dev server: published an online demo event and verified both sections render at 1280px and 390px (screenshots in `apps/web/scripts/shots/after/manage-*.png`, gitignored). The live Google API round-trips were not exercised headlessly; the handlers reuse the production create-page generate path (`requestGoogleScopedAccessToken` → `createGoogleMeetLinkWithToken` / `createSharedPhotoAlbumFolderWithToken`).
-- **Not deployed** — no push to `master`; production deploys require owner approval.
+- **Deployed to production (owner-approved 2026-12-10)** — committed as `28213e6` and pushed to `master`; Vercel auto-deployed. Post-deploy checks: `/`, `/about`, `/app/events/new` and assets all `200`; the live `/app/events/[id]` JS chunk contains "Generate Google Meet link", "Auto-create Drive folder" and the Hindi labels ("मीटिंग लिंक"). The signed-in end-to-end tap-to-generate round-trip (real Google OAuth) still needs a manual check by the owner on production.
 
 ---
 
