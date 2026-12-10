@@ -1,14 +1,5 @@
 import type { Metadata } from 'next';
 import { HomeShowcase } from '@/components/marketing/HomeShowcase';
-import { ProductIntroduction } from '@/components/marketing/ProductIntroduction';
-import { PlatformFeatures } from '@/components/marketing/PlatformFeatures';
-import { WhyInviteo } from '@/components/marketing/WhyInviteo';
-import { EventUseCases } from '@/components/marketing/EventUseCases';
-import { ProductExamples } from '@/components/marketing/ProductExamples';
-import { EventPlanningResources } from '@/components/marketing/EventPlanningResources';
-import { CommunityProof } from '@/components/marketing/CommunityProof';
-import { FrequentlyAskedQuestions } from '@/components/marketing/FrequentlyAskedQuestions';
-import { FinalCTA } from '@/components/marketing/FinalCTA';
 import { AdSlot } from '@/components/ads/AdSlot';
 
 const siteUrl = 'https://www.inviteo.me';
@@ -54,20 +45,15 @@ const webApplicationJsonLd = {
   },
 };
 
+/**
+ * The homepage is the original product showcase — hero, invitation gallery
+ * and the three-step journey. Publisher content (features, use cases,
+ * planning resources) lives on /about.
+ */
 export default function HomePage() {
   return (
     <>
       <HomeShowcase />
-      <ProductIntroduction />
-      <PlatformFeatures />
-      <WhyInviteo />
-      <EventUseCases />
-      <ProductExamples />
-      <EventPlanningResources />
-      {/* Rendered only when verified metrics/testimonials are supplied. */}
-      <CommunityProof metrics={[]} testimonials={[]} />
-      <FrequentlyAskedQuestions />
-      <FinalCTA />
       {/* Single, policy-gated ad placement: bottom of page, far from any CTA. */}
       <AdSlot className="pb-4" />
       <script

@@ -161,12 +161,6 @@ export function CookiesContent() {
           </li>
           <li>
             {tr(
-              'inviteo_planning_checklist — the on-page event-preparation checklist on the homepage, saved only in your browser.',
-              'inviteo_planning_checklist — होमपेज पर इवेंट-तैयारी की ऑन-पेज चेकलिस्ट, जो केवल आपके ब्राउज़र में सहेजी जाती है।',
-            )}
-          </li>
-          <li>
-            {tr(
               'Invitation drafts saved on your device, when you choose to keep a draft.',
               'आपके डिवाइस पर सहेजे गए निमंत्रण ड्राफ़्ट, जब आप ड्राफ़्ट रखना चुनते हैं।',
             )}

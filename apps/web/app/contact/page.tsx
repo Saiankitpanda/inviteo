@@ -86,10 +86,6 @@ export default function ContactPage() {
             <p className="text-sm font-bold">Faster answers</p>
             <p className="text-xs text-muted leading-relaxed">
               Many questions — RSVPs, reminders, deleting events — are answered in the{' '}
-              <Link href="/#faq" className="underline underline-offset-2 hover:text-foreground">
-                FAQ
-              </Link>{' '}
-              and the{' '}
               <Link href="/help" className="underline underline-offset-2 hover:text-foreground">
                 Help Centre
               </Link>

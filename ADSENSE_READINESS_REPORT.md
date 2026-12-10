@@ -6,6 +6,12 @@
 > slim top bar, envelope logo, RSVP-on-My-Events, 3D card rework).
 > Companion audit: `INVITEO_AUDIT.md`.
 
+> **Amendment 2026-12-10 (owner decision)**: the homepage returns to the original
+> product showcase; the publisher content sections (smartest-way intro, features,
+> why, use cases, sample invitations, event-planning resources) moved to `/about`.
+> The FAQ, wording examples and interactive checklist were removed entirely, and
+> the marketing links live in the footer (bottom) instead of the top bar.
+
 ---
 
 ## 1. Summary of implementation

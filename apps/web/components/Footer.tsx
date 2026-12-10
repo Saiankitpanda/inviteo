@@ -8,9 +8,9 @@ import { isPublicMarketingPath } from '@/lib/publicNav';
 import { Globe, Moon, Sun } from 'lucide-react';
 
 const PRODUCT_LINKS = [
-  { href: '/#features', label: { en: 'Features', hi: 'फ़ीचर्स' } },
+  { href: '/about#features', label: { en: 'Features', hi: 'फ़ीचर्स' } },
   { href: '/#how-it-works', label: { en: 'How It Works', hi: 'कैसे काम करता है' } },
-  { href: '/#use-cases', label: { en: 'Use Cases', hi: 'उपयोग के मामले' } },
+  { href: '/about#use-cases', label: { en: 'Use Cases', hi: 'उपयोग के मामले' } },
   { href: '/app/events/new', label: { en: 'Create Event', hi: 'इवेंट बनाएं' } },
 ];
 

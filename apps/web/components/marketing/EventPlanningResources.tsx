@@ -1,36 +1,11 @@
 import React from 'react';
-import { CopyWordingButton } from '@/components/marketing/CopyWordingButton';
-import { PlanningChecklist } from '@/components/marketing/PlanningChecklist';
 import styles from '@/components/landing/LandingSections.module.css';
 
 /**
- * Evergreen, on-page event-planning resources — a substantive content layer,
- * not a blog and not a set of near-identical landing pages.
+ * Evergreen, on-page event-planning resources — two practical references for
+ * hosts. (Owner decision 2026-12-10: the invitation-wording examples and the
+ * interactive checklist were removed.)
  */
-
-const WORDING_EXAMPLES = [
-  {
-    id: 'birthday-wording',
-    title: 'Birthday',
-    text: 'You are invited to celebrate Meera\u2019s 30th birthday!\n\nSaturday, 12 June 2027 at 7:00 PM\nSkyline Lounge, Worli\n\nJoin us for an evening of cake, music and bad dancing. Please RSVP by 5 June so we can plan the food and the seating.\n\nReply on this invitation — we would love to know if you can make it!',
-  },
-  {
-    id: 'wedding-wording',
-    title: 'Wedding',
-    text: 'Together with our families,\nAisha and Karan\nrequest the pleasure of your company at their sangeet night.\n\nSaturday, 3 July 2027 at 7:00 PM\nGarden Pavilion, Jaipur\n\nDinner and celebrations to follow. Kindly RSVP by 20 June. Please share any food preferences with your response.',
-  },
-  {
-    id: 'farewell-wording',
-    title: 'Farewell',
-    text: 'After six wonderful years, Rohan is moving to Singapore — let\u2019s send him off properly.\n\nFriday, 21 May 2027 at 6:30 PM\nThe Fern House, Indiranagar\n\nDrinks and dinner are on the table; we are collecting a contribution for a farewell gift if you would like to join in. RSVP by 16 May.',
-  },
-  {
-    id: 'housewarming-wording',
-    title: 'Housewarming',
-    text: 'We finally moved in — come see the new place!\n\nSunday, 18 April 2027, drop in between 4:00 and 8:00 PM\nOur home in Bandra West (full address shared after you RSVP)\n\nChai, snacks and a house tour included. Kids welcome. Let us know you are coming so we can keep the plate count right.',
-  },
-];
-
 export function EventPlanningResources() {
   return (
     <section className={`${styles.bleed} ${styles.contentBand}`} aria-labelledby="resources-title">
@@ -104,9 +79,9 @@ export function EventPlanningResources() {
               messaging everyone.
             </li>
             <li>
-              <strong className="font-semibold">Handle &ldquo;maybe&rdquo; honestly.</strong> Treat Maybe as
-              its own number. Plan a little flex for maybes, or ask them to firm up by the
-              deadline.
+              <strong className="font-semibold">Handle &ldquo;maybe&rdquo; honestly.</strong> Treat
+              Maybe as its own number. Plan a little flex for maybes, or ask them to firm up by
+              the deadline.
             </li>
             <li>
               <strong className="font-semibold">Plan from confirmed responses.</strong> Count
@@ -114,40 +89,6 @@ export function EventPlanningResources() {
               and arranging seating.
             </li>
           </ul>
-        </div>
-
-        {/* C. Invitation wording examples */}
-        <div>
-          <h3 className="text-xl font-serif font-bold leading-snug">Invitation wording examples</h3>
-          <p className="mt-2 text-sm text-muted leading-relaxed">
-            Four original, editable messages. Copy one, then adjust the names, dates and tone to
-            fit your celebration.
-          </p>
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-6">
-            {WORDING_EXAMPLES.map((example) => (
-              <div key={example.id} className="rounded-2xl border border-border bg-surface p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <h4 className="text-sm font-bold">{example.title}</h4>
-                  <CopyWordingButton text={example.text} />
-                </div>
-                <pre className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted font-sans">
-                  {example.text}
-                </pre>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* D. Event preparation checklist */}
-        <div>
-          <h3 className="text-xl font-serif font-bold leading-snug">Event preparation checklist</h3>
-          <p className="mt-2 text-sm text-muted leading-relaxed">
-            Work through these before you publish, after you share, and in the final days. Your
-            progress stays in this browser only.
-          </p>
-          <div className="mt-5">
-            <PlanningChecklist />
-          </div>
         </div>
       </div>
     </section>

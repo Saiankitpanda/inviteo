@@ -20,6 +20,16 @@
 
 ---
 
+## Homepage back to original; publisher content moved to About — 2026-12-10
+
+- **Owner decision**: the homepage returns to the original product showcase only (hero, invitation gallery, three-step journey with `#how-it-works`). The publisher content sections now live on `/about`: "The Smartest Way to Invite People to Your Events", Features (`/about#features`), "More celebrating. Less coordinating.", Use Cases (`/about#use-cases`), Sample invitations, and "Event planning, the practical way".
+- **Removed entirely** (owner decision): the 20-question homepage FAQ, the invitation-wording examples and copy buttons, the interactive event-preparation checklist, and the standalone final-CTA band (`FinalCTA`, `FrequentlyAskedQuestions`, `CopyWordingButton`, `PlanningChecklist` deleted; `faq_opened` analytics event removed; cookie policy no longer lists `inviteo_planning_checklist`).
+- **Navigation**: the marketing links (Features / How It Works / Use Cases / About / Contact) are no longer in the top navbar — they live in the four-column footer (bottom). Footer hrefs updated for the moved sections (`/about#features`, `/about#use-cases`; How It Works stays `/#how-it-works`).
+- **Contact page**: the removed `/#faq` link now points only at the Help Centre.
+- **Verification**: `tsc` 0 · `lint` 0 · Vitest 125/125 · build clean; `verify-publisher-content.mjs` updated for the new placement (homepage = showcase only, sections on /about, no top-bar marketing links, footer keeps all five links).
+
+---
+
 ## Accepted RSVPs on Events and Calendar — 2026-12-04
 - Going or Maybe writes an attending record for that account. My Events lists it under Upcoming when the start time is still ahead, and the calendar marks the same day. A decline is removed from both.
 

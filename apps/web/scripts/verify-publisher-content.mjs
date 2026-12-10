@@ -37,44 +37,45 @@ for (const width of [320, 1024]) {
   await ctx.close();
 }
 
-// 3. Homepage FAQ: content in initial HTML, disclosure works, keyboard operable
+// 3. Content placement: homepage keeps the original showcase; publisher
+//    sections live on /about (owner decision 2026-12-10).
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   await page.goto(`${BASE}/`, { waitUntil: 'load', timeout: 60000 });
   await page.waitForTimeout(1200);
-  const raw = await page.evaluate(async () => {
-    const res = await fetch('/');
-    return await res.text();
-  });
-  const faqCount = await page.evaluate(() => document.querySelectorAll('#faq button[aria-expanded]').length);
-  faqCount === 20 ? pass('homepage FAQ has 20 questions') : fail('homepage FAQ count', String(faqCount));
-  const inHtml = raw.includes('What is inviteo?') && raw.includes('Is inviteo free to use?');
-  inHtml ? pass('FAQ copy present in initial HTML') : fail('FAQ copy not in initial HTML');
-  const btn = page.locator('#faq button[aria-expanded="false"]').first();
-  await btn.focus();
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(300);
-  const opened = await page.locator('#faq button[aria-expanded="true"]').count();
-  opened > 0 ? pass('FAQ opens via keyboard') : fail('FAQ keyboard open', String(opened));
+  const homeHasFeatures = await page.evaluate(() => Boolean(document.querySelector('#features')));
+  homeHasFeatures === false ? pass('homepage has no features section (original showcase)') : fail('features section still on homepage');
+  const journey = await page.evaluate(() => Boolean(document.querySelector('#how-it-works')));
+  journey ? pass('homepage keeps #how-it-works') : fail('#how-it-works missing on homepage');
+  await page.goto(`${BASE}/about`, { waitUntil: 'load', timeout: 60000 });
+  await page.waitForTimeout(1200);
+  const aboutText = await page.evaluate(() => document.body.innerText);
+  const checks = [
+    ['features section on /about', aboutText.includes('Everything a great invitation needs')],
+    ['why section on /about', aboutText.includes('More celebrating.')],
+    ['use cases on /about', aboutText.includes('An invitation for every occasion')],
+    ['planning resources on /about', aboutText.includes('Event planning, the practical way')],
+    ['smartest-way intro on /about', aboutText.includes('The Smartest Way to Invite People')],
+  ];
+  for (const [label, ok] of checks) ok ? pass(label) : fail(label);
+  const noChecklist = !aboutText.includes('event preparation checklist') && !aboutText.includes('Your progress is saved');
+  noChecklist ? pass('checklist removed') : fail('checklist still present');
+  const noWording = !aboutText.includes('Invitation wording examples');
+  noWording ? pass('wording examples removed') : fail('wording examples still present');
   await ctx.close();
 }
 
-// 4. Navbar: marketing links on public pages, absent on /app and /login
+// 4. Top bar has no marketing links anywhere (they live in the footer now)
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
-  await page.goto(`${BASE}/`, { waitUntil: 'load', timeout: 60000 });
-  const onHome = await page.locator('nav[aria-label="Public pages"]').count();
-  onHome === 1 ? pass('marketing links shown on homepage') : fail('marketing links missing on homepage');
-  await page.goto(`${BASE}/about`, { waitUntil: 'load', timeout: 60000 });
-  const onAbout = await page.locator('nav[aria-label="Public pages"]').count();
-  onAbout === 1 ? pass('marketing links shown on /about') : fail('marketing links missing on /about');
-  await page.goto(`${BASE}/app`, { waitUntil: 'load', timeout: 60000 });
-  const onApp = await page.locator('nav[aria-label="Public pages"]').count();
-  onApp === 0 ? pass('marketing links hidden on /app') : fail('marketing links leaked to /app');
-  await page.goto(`${BASE}/login`, { waitUntil: 'load', timeout: 60000 });
-  await page.waitForTimeout(2500);
+  for (const route of ['/', '/about', '/app']) {
+    await page.goto(`${BASE}${route}`, { waitUntil: 'load', timeout: 60000 });
+    await page.waitForTimeout(800);
+    const topLinks = await page.locator('header nav[aria-label="Public pages"]').count();
+    topLinks === 0 ? pass(`no marketing links in top bar on ${route}`) : fail(`marketing links still in top bar on ${route}`);
+  }
   await ctx.close();
 }
 
@@ -86,6 +87,13 @@ for (const width of [320, 1024]) {
   const productCol = await page.locator('nav[aria-label="Product"]').count();
   const legalCol = await page.locator('nav[aria-label="Legal"]').count();
   productCol === 1 && legalCol === 1 ? pass('four-column footer on homepage') : fail('four-column footer missing', JSON.stringify({ productCol, legalCol }));
+  const footerText = await page.evaluate(() => {
+    const el = document.querySelector('footer');
+    return el ? el.innerText : '';
+  });
+  for (const label of ['Features', 'How It Works', 'Use Cases', 'About Us', 'Contact']) {
+    footerText.includes(label) ? pass(`footer has ${label} link (bottom panel)`) : fail(`footer missing ${label} link`);
+  }
   await page.goto(`${BASE}/app`, { waitUntil: 'load', timeout: 60000 });
   const productColApp = await page.locator('nav[aria-label="Product"]').count();
   productColApp === 0 ? pass('compact footer on /app') : fail('four-column footer leaked to /app');

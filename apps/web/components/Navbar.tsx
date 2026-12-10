@@ -2,28 +2,16 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useAppTheme } from '@/lib/context/ThemeContext';
-import { isPublicMarketingPath } from '@/lib/publicNav';
 import { Button } from '@/components/ui/Button';
 import { Settings, LogIn, LogOut } from 'lucide-react';
 
-/** Public marketing links — desktop only, public information pages only. */
-const MARKETING_LINKS = [
-  { href: '/#features', label: { en: 'Features', hi: 'फ़ीचर्स' } },
-  { href: '/#how-it-works', label: { en: 'How It Works', hi: 'कैसे काम करता है' } },
-  { href: '/#use-cases', label: { en: 'Use Cases', hi: 'उपयोग के मामले' } },
-  { href: '/about', label: { en: 'About', hi: 'हमारे बारे में' } },
-  { href: '/contact', label: { en: 'Contact', hi: 'संपर्क' } },
-];
-
 export const Navbar: React.FC = () => {
   const { user, signOut, signInWithGoogle } = useAuth();
-  const { dict, tr, locale } = useAppTheme();
+  const { dict, tr } = useAppTheme();
   const router = useRouter();
-  const pathname = usePathname() || '';
-  const showMarketingLinks = isPublicMarketingPath(pathname);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
@@ -73,20 +61,6 @@ export const Navbar: React.FC = () => {
             </span>
           </div>
         </Link>
-
-        {showMarketingLinks && (
-          <nav aria-label={tr('Public pages', 'सार्वजनिक पेज')} className="hidden lg:flex items-center gap-1">
-            {MARKETING_LINKS.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="inline-flex items-center min-h-[40px] px-2.5 rounded-full text-sm font-medium text-muted hover:text-foreground hover:bg-surface transition-colors whitespace-nowrap"
-              >
-                {locale === 'hi' ? link.label.hi : link.label.en}
-              </Link>
-            ))}
-          </nav>
-        )}
 
         <div className="flex items-center gap-1 min-[360px]:gap-1.5 sm:gap-3">
           {user ? (

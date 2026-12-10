@@ -17,7 +17,6 @@ export type PublicEventName =
   | 'event_creation_started'
   | 'event_created'
   | 'invitation_link_copied'
-  | 'faq_opened'
   | 'contact_submitted';
 
 const ALLOWED_EVENTS = new Set<PublicEventName>([
@@ -26,7 +25,6 @@ const ALLOWED_EVENTS = new Set<PublicEventName>([
   'event_creation_started',
   'event_created',
   'invitation_link_copied',
-  'faq_opened',
   'contact_submitted',
 ]);
 
