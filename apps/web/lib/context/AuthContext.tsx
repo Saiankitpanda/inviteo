@@ -17,6 +17,9 @@ import {
 import { auth } from '@/lib/firebase/client';
 import { isDeveloperEnvironment } from '@/lib/developerAccess';
 import {
+  accessTokenFromCredential,
+  buildInviteoGoogleProvider,
+  cacheGoogleAccessToken,
   clearGoogleConnection,
   googleErrorCode,
   preloadGoogleIdentity,
@@ -51,6 +54,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 const GOOGLE_REDIRECT_PENDING_KEY = 'inviteo_google_redirect_pending';
 const GOOGLE_RETURN_TO_KEY = 'inviteo_google_return_to';
+const GOOGLE_HOST_SCOPE_KEY = 'inviteo_google_host_scope';
 const DEMO_SESSION_KEY = 'inviteo-demo-session';
 
 function buildMockUser(uid: string, name: string, email: string, phone: string | null): User {
@@ -167,13 +171,11 @@ async function establishGoogleSession(tokens: { idToken?: string | null; accessT
   return cred.user;
 }
 
-function makeLoginGoogleProvider() {
-  // Login/signup must use ONLY default non-sensitive scopes.
-  // Drive/Calendar scopes belong in googleOAuth.ts feature flows — never here.
-  const provider = new GoogleAuthProvider();
-  const hint = readGoogleLoginHint();
-  provider.setCustomParameters(hint ? { login_hint: hint } : { prompt: 'select_account' });
-  return provider;
+function makeLoginGoogleProvider(includeWorkspace = false) {
+  // Host sign-in includes Drive + Calendar in the SAME consent so Meet/Drive
+  // generation never pops up later. Guests (next=/i/…) stay basic-scope and
+  // never see the extended consent or the unverified-app warning.
+  return buildInviteoGoogleProvider(readGoogleLoginHint(), includeWorkspace);
 }
 
 async function loadStoredProfile(uid: string): Promise<UserProfile | null> {
@@ -247,6 +249,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const result = await getRedirectResult(auth);
         if (cancelled) return;
         if (result?.user) {
+          // Save the Drive+Calendar token for host sign-ins so Meet/Drive
+          // generation stays silent after the redirect return.
+          try {
+            if (sessionStorage.getItem(GOOGLE_HOST_SCOPE_KEY) === '1') {
+              cacheGoogleAccessToken(accessTokenFromCredential(result), result.user.email);
+            }
+            sessionStorage.removeItem(GOOGLE_HOST_SCOPE_KEY);
+          } catch {
+            // ignore
+          }
           setGoogleAuthError(null);
           return;
         }
@@ -343,16 +355,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signInWithGoogle = async (opts?: { forceRedirect?: boolean }) => {
     setGoogleAuthError(null);
     if (auth.currentUser) return;
-    const provider = makeLoginGoogleProvider();
 
+    // Hosts (signing in to create/manage) get Drive + Calendar in the same
+    // consent; guests returning to an invite keep the basic scopes only.
+    let hostFlow = true;
     if (typeof window !== 'undefined') {
-      // Prefer ?next= from login URL, else Event Studio.
       const params = new URLSearchParams(window.location.search);
       const next = params.get('next');
+      if (next && next.startsWith('/i/')) hostFlow = false;
       const returnTo =
         next && next.startsWith('/') && !next.startsWith('//') ? next : '/app';
       sessionStorage.setItem(GOOGLE_RETURN_TO_KEY, returnTo);
     }
+    const provider = makeLoginGoogleProvider(hostFlow);
 
     // Safari, Firefox, and iPhone lose the session when Google returns through
     // inviteo-2411.firebaseapp.com. Open Google on www.inviteo.me instead.
@@ -367,7 +382,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } catch (err: any) {
           const code = err?.code || '';
           if (!shouldFallbackFromGoogleIdPrompt(code)) throw err;
-          accessToken = await requestGoogleLoginAccessToken();
+          accessToken = await requestGoogleLoginAccessToken(hostFlow);
         }
         setGoogleRedirectPending(true);
         await establishGoogleSession({ idToken, accessToken });
@@ -404,6 +419,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const cred = await signInWithPopup(auth, provider);
         if (cred?.user) {
           saveGoogleLoginHint(cred.user.email);
+          if (hostFlow) {
+            // The popup token already carries Drive + Calendar; save it so
+            // Generate Meet / Auto-create Drive resolve without any popup.
+            cacheGoogleAccessToken(accessTokenFromCredential(cred), cred.user.email);
+          }
           setGoogleAuthError(null);
           setGoogleRedirectPending(false);
           return;
@@ -427,6 +447,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     if (typeof window !== 'undefined') {
       sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, '1');
+      sessionStorage.setItem(GOOGLE_HOST_SCOPE_KEY, hostFlow ? '1' : '0');
     }
     setGoogleRedirectPending(true);
     await signInWithRedirect(auth, provider);

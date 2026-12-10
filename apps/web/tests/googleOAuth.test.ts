@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   acquireGoogleAccessToken,
+  buildInviteoGoogleProvider,
+  CALENDAR_EVENTS_SCOPE,
   cacheGoogleAccessToken,
   canRetryGoogleConsent,
   clearGoogleConnection,
+  DRIVE_SCOPE,
   getGoogleAccessToken,
   googleLoginConsent,
   readCachedGoogleAccessToken,
@@ -148,6 +151,24 @@ describe('google connection reuse', () => {
     cacheGoogleAccessToken('ws-token', 10 * 60 * 1000);
     warmGoogleWorkspaceToken();
     expect(calls).toHaveLength(1);
+  });
+
+  it('host sign-in includes Drive+Calendar in ONE consent; guests stay basic', () => {
+    installStorage();
+    expect(googleLoginConsent()).toEqual({
+      scope: 'openid email profile',
+      include_granted_scopes: false,
+    });
+    expect(googleLoginConsent(true)).toEqual({
+      scope: `openid email profile ${WORKSPACE_SCOPES}`,
+      include_granted_scopes: false,
+    });
+    const guest = buildInviteoGoogleProvider(null, false);
+    expect(guest.getScopes()).not.toContain(DRIVE_SCOPE);
+    expect(guest.getScopes()).not.toContain(CALENDAR_EVENTS_SCOPE);
+    const host = buildInviteoGoogleProvider(null, true);
+    expect(host.getScopes()).toContain(DRIVE_SCOPE);
+    expect(host.getScopes()).toContain(CALENDAR_EVENTS_SCOPE);
   });
 
   it('forgets the connection on sign-out', () => {

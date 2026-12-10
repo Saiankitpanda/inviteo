@@ -4,6 +4,17 @@
 
 ---
 
+## Google consent moves to sign-up for hosts (one popup, then silent) — 2026-12-10
+
+- **Owner request**: "why not add this pop at once at the sign up rather than 2 different ones" — the Drive/Calendar consent should happen once at the beginning, not when generating Meet/Drive.
+- **Change**: host Google sign-in now requests **Drive + Calendar in the same single consent** as name/email (`googleLoginConsent(true)`, `buildInviteoGoogleProvider(hint, true)`, `requestGoogleLoginAccessToken(true)`). The sign-in access token (popup, redirect return, or GIS card) is cached as the workspace token, so **Generate Google Meet and Auto-create Drive folder never open a popup again** for that host — they reuse the saved grant (with silent renewal on expiry).
+- **Guests unchanged**: sign-in from an invite (`next=/i/…`) keeps the basic `openid email profile` scopes only — RSVP guests never see the extended consent or the unverified-app warning. The tap-time combined consent remains as the fallback for phone/email accounts and hosts who signed in before this change.
+- **Files**: `lib/googleOAuth.ts` (consent/provider/login-token parameterised with `includeWorkspace`), `lib/context/AuthContext.tsx` (host/guest detection from `?next=`, provider scopes, credential-token caching on popup + redirect return).
+- **Verification**: `tsc --noEmit` **0 errors**; `npm run lint` **0 errors**; Vitest **129/129** (new test: host consent includes Drive+Calendar in one scope, guest provider stays basic); `npm run build` clean (**61 routes**).
+- **Deployed to production (owner-approved 2026-12-10)** — commit `…` on `master`; Vercel auto-deploy.
+
+---
+
 ## One Google consent for Meet + Drive (no repeated popups) — 2026-12-10
 
 - **Owner request**: "why cannot there be one consent in the beginning and it does not pop up again and again" — make Meet/Drive generation smooth with a single consent.

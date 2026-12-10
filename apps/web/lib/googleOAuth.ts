@@ -32,9 +32,17 @@ const GOOGLE_EMAIL_KEY = 'inviteo-google-email';
 const GSI_SRC = 'https://accounts.google.com/gsi/client';
 const LOGIN_SCOPES = 'openid email profile';
 
-/** Sign-in consent. Extra Drive or Calendar scopes make Google show the unverified-app warning. */
-export function googleLoginConsent(): { scope: string; include_granted_scopes: false } {
-  return { scope: LOGIN_SCOPES, include_granted_scopes: false };
+/** Sign-in consent. Host sign-in optionally includes Drive + Calendar in the
+ * same single consent, so Meet/Drive generation never pops up later. Guests
+ * (next=/i/…) keep the basic scopes only. */
+export function googleLoginConsent(includeWorkspace = false): {
+  scope: string;
+  include_granted_scopes: false;
+} {
+  return {
+    scope: includeWorkspace ? `${LOGIN_SCOPES} ${WORKSPACE_SCOPES}` : LOGIN_SCOPES,
+    include_granted_scopes: false,
+  };
 }
 const TOKEN_TTL_MS = 50 * 60 * 1000;
 
@@ -114,10 +122,17 @@ export function readGoogleLoginHint(): string | null {
   }
 }
 
-export function buildInviteoGoogleProvider(loginHint?: string | null): GoogleAuthProvider {
+export function buildInviteoGoogleProvider(
+  loginHint?: string | null,
+  includeWorkspace = false,
+): GoogleAuthProvider {
   const provider = new GoogleAuthProvider();
   provider.addScope('email');
   provider.addScope('profile');
+  if (includeWorkspace) {
+    provider.addScope(DRIVE_SCOPE);
+    provider.addScope(CALENDAR_EVENTS_SCOPE);
+  }
   const hint = (loginHint || readGoogleLoginHint() || '').trim();
   provider.setCustomParameters(hint ? { login_hint: hint } : { prompt: 'select_account' });
   return provider;
@@ -349,9 +364,10 @@ export function preloadGoogleIdentity(): void {
 /**
  * Opens Google on this site (continue to inviteo.me) and returns an access
  * token. Must run in the same turn as the click, so the script is preloaded.
- * The token is only for Firebase sign-in. It is not a Drive or Calendar token.
+ * The token is for Firebase sign-in; with `includeWorkspace` it also covers
+ * Drive + Calendar and is cached so Meet/Drive generation stays silent.
  */
-export function requestGoogleLoginAccessToken(): Promise<string> {
+export function requestGoogleLoginAccessToken(includeWorkspace = false): Promise<string> {
   const oauth = typeof window !== 'undefined' ? window.google?.accounts?.oauth2 : undefined;
   if (!oauth) {
     preloadGoogleIdentity();
@@ -368,7 +384,7 @@ export function requestGoogleLoginAccessToken(): Promise<string> {
       settled = true;
       run();
     };
-    const consent = googleLoginConsent();
+    const consent = googleLoginConsent(includeWorkspace);
     const client = oauth.initTokenClient({
       client_id: GOOGLE_OAUTH_CLIENT_ID,
       scope: consent.scope,
@@ -382,6 +398,13 @@ export function requestGoogleLoginAccessToken(): Promise<string> {
               }),
             );
             return;
+          }
+          if (includeWorkspace) {
+            const ttl =
+              typeof response.expires_in === 'number' && response.expires_in > 60
+                ? (response.expires_in - 60) * 1000
+                : TOKEN_TTL_MS;
+            cacheGoogleAccessToken(response.access_token, ttl);
           }
           resolve(response.access_token);
         });
