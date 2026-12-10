@@ -11,7 +11,7 @@
 - **Smooth afterwards**: `getGoogleAccessToken` (used by `createGoogleMeetLink` / `createSharedPhotoAlbumFolder`) now falls back to the same combined silent/consent flow instead of throwing "paste a link"; new `warmGoogleWorkspaceToken()` silently pre-fetches the token on the create page and the manage page so the Generate buttons resolve instantly for returning hosts — it never opens consent on its own (silent-only), consent always waits for an explicit tap.
 - **Unchanged by design**: Google **sign-in** still asks only for name/email — guests who only RSVP never see Drive/Calendar scopes or the unverified-app screen; the warning appears only in the single workspace consent a host approves once.
 - **Verification**: `tsc --noEmit` **0 errors**; `npm run lint` **0 errors**; Vitest **128/128** (3 new tests: combined-scope request + cached reuse with zero further calls, single consent retry, silent-only warm-up; the old "never ask Google" test updated to the new contract); `npm run build` clean (**61 routes**).
-- **Deployed to production (owner-approved 2026-12-10)** — commit `…` on `master`; Vercel auto-deploy.
+- **Deployed to production (owner-approved 2026-12-10)** — commit `45f3a3c` on `master`; Vercel auto-deploy.
 
 ---
 
