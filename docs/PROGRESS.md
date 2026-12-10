@@ -7,6 +7,21 @@
 > [ROADMAP.md](./ROADMAP.md), [PRD.md](./PRD.md) §0/§4 and
 > [INVITEO_MASTER.md](../INVITEO_MASTER.md) §6.
 
+## In progress: Auto Google Meet + Auto Drive folder on the event manage page (owner-directed: "auto add gmeet link and drive link at the online meet and photos")
+
+### Proposed changes
+- EDIT `apps/web/components/MeetLinkField.tsx` — add a **Generate Google Meet link** button (click-time Calendar consent via `requestGoogleScopedAccessToken`, same pattern as the create page). The component already receives `title`/`startAt` for this.
+- EDIT `apps/web/app/app/events/[id]/page.tsx`:
+  - Overview tab: new **Meeting link** card shown for online events (paste field + Generate Google Meet + Save link → `PATCH location.onlineUrl`).
+  - Event Space → Photos → "Google Drive Shared Album" card: new **Auto-create Drive folder** button (click-time Drive consent → creates shared "{title} — Photos" folder, fills the box and saves immediately via the existing `driveAlbumUrl` PATCH).
+  - Refactor `handleSaveDriveAlbum` into a reusable `persistDriveAlbum(url)` helper; add busy/note states; update the on-demand help steps to mention the auto button (EN + HI).
+- No backend changes: `PATCH /api/events/[eventId]` already accepts `location.onlineUrl` and `driveAlbumUrl`; `updateEventSchema` deep-merges `location`.
+
+### Result — ✅ DONE (2026-12-10)
+- `npx tsc --noEmit --project apps/web/tsconfig.json` → **0 errors**; `npm run lint` → **0 errors** (pre-existing warnings only); `npx vitest run --config apps/web/vitest.config.ts` → **125/125**; `npm run build` → **clean, 61 routes**.
+- Note: two earlier `npm run build` attempts failed with `PageNotFoundError: Cannot find module for page` because a `next dev` server from a concurrent session shared the same `.next` directory; the build passed after that server stopped (verified in the main tree and in an isolated copy).
+- Browser check against a local dev server (`scripts/shots-manage-links.mjs`): published an online demo event via `POST /api/events`, then verified both sections render on `/app/events/[id]` at 1280px and 390px — "Meeting link" card (Generate Google Meet link + Save link) and "Google Drive Shared Album" card (Auto-create Drive folder). Screenshots in `apps/web/scripts/shots/after/manage-*.png` (gitignored). No Google API calls were exercised (headless run); the generate handlers reuse the production create-page path.
+
 ## Status Overview
 All stages (Foundation, Authentication, Event Creation, Invitations & RSVP, Event Dashboard, Event Space & Collaboration, Reminders & Notifications) are implemented, backed by genuine live Firebase Emulators (Firestore, Auth, Storage) and verified with automated test suites and browser screenshots.
 

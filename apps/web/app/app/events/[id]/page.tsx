@@ -16,6 +16,8 @@ import { EventModel, GuestRecord, Poll, Announcement, SharedLink, ReminderJob } 
 import { normalizeExternalUrl, isValidDriveUrl, buildGoogleCalendarUrl } from '@/lib/url';
 import { authFetch } from '@/lib/authFetch';
 import { trackPublicEvent } from '@/lib/analytics';
+import { DRIVE_SCOPE, requestGoogleScopedAccessToken } from '@/lib/googleOAuth';
+import { createSharedPhotoAlbumFolderWithToken } from '@/lib/googleDriveAlbum';
 import {
   Calendar,
   MapPin,
@@ -42,6 +44,7 @@ import {
   Video,
   Pencil,
   Link2,
+  FolderPlus,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { PhotoDoc } from '@/app/api/events/[eventId]/photos/route';
@@ -140,7 +143,14 @@ export default function ManageEventPage() {
   const [savingDrive, setSavingDrive] = useState(false);
   const [showDriveHelp, setShowDriveHelp] = useState(false);
   const [driveSuccess, setDriveSuccess] = useState(false);
+  const [driveGenerating, setDriveGenerating] = useState(false);
+  const [driveGenNote, setDriveGenNote] = useState('');
   const [googleNote, setGoogleNote] = useState('');
+
+  // Meeting link (online events) — Overview quick section
+  const [meetUrl, setMeetUrl] = useState('');
+  const [savingMeet, setSavingMeet] = useState(false);
+  const [meetSaved, setMeetSaved] = useState(false);
 
   useEffect(() => {
     try {
@@ -194,6 +204,7 @@ export default function ManageEventPage() {
         if (dataEvent.event?.driveAlbumUrl) {
           setDriveAlbumUrl(dataEvent.event.driveAlbumUrl);
         }
+        setMeetUrl(dataEvent.event?.location?.onlineUrl || '');
       }
 
       const dataGuests = await resGuests.json();
@@ -266,28 +277,91 @@ export default function ManageEventPage() {
     setShowDriveHelp(true);
   };
 
-  const handleSaveDriveAlbum = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!driveAlbumUrl.trim()) return;
+  const persistDriveAlbum = async (url: string) => {
     setSavingDrive(true);
     try {
       const res = await authFetch(`/api/events/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ driveAlbumUrl: driveAlbumUrl.trim() }),
+        body: JSON.stringify({ driveAlbumUrl: url.trim() }),
       });
       const data = await res.json();
       if (data.success) {
         setEvent(data.event);
         setDriveSuccess(true);
         setTimeout(() => setDriveSuccess(false), 3000);
-      } else {
-        alert(data.error || tr('Failed to update Drive album link', 'Drive एल्बम लिंक अपडेट नहीं हो सका'));
+        return true;
       }
+      alert(data.error || tr('Failed to update Drive album link', 'Drive एल्बम लिंक अपडेट नहीं हो सका'));
+      return false;
     } catch (err: any) {
       alert(err.message);
+      return false;
     } finally {
       setSavingDrive(false);
+    }
+  };
+
+  const handleSaveDriveAlbum = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!driveAlbumUrl.trim()) return;
+    await persistDriveAlbum(driveAlbumUrl);
+  };
+
+  /**
+   * Auto-creates a shared Google Drive folder guests can upload photos into.
+   * Google asks for Drive access only when this button is tapped.
+   */
+  const handleGenerateDriveFolder = async () => {
+    setDriveGenerating(true);
+    setDriveGenNote('');
+    try {
+      const token = await requestGoogleScopedAccessToken(DRIVE_SCOPE);
+      const created = await createSharedPhotoAlbumFolderWithToken(
+        token,
+        `${(event?.title || tr('inviteo Event', 'inviteo इवेंट')).trim()} — Photos`,
+      );
+      setDriveAlbumUrl(created.url);
+      setDriveGenNote(tr('Upload folder created and shared with guests.', 'अपलोड फ़ोल्डर बन गया और मेहमानों से साझा हो गया।'));
+      await persistDriveAlbum(created.url);
+    } catch (err: unknown) {
+      setDriveGenNote(
+        err instanceof Error
+          ? err.message
+          : tr('Could not create the Drive folder.', 'Drive फ़ोल्डर नहीं बन सका।'),
+      );
+    } finally {
+      setDriveGenerating(false);
+    }
+  };
+
+  /** Saves the meeting link shown on the Overview Meeting link card. */
+  const handleSaveMeetLink = async () => {
+    setSavingMeet(true);
+    try {
+      const res = await authFetch(`/api/events/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          location: {
+            name: event?.location?.name || 'TBA',
+            isOnline: true,
+            onlineUrl: meetUrl.trim(),
+          },
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setEvent(data.event);
+        setMeetSaved(true);
+        setTimeout(() => setMeetSaved(false), 3000);
+      } else {
+        alert(data.error || tr('Could not save the meeting link', 'मीटिंग लिंक सेव नहीं हो सका'));
+      }
+    } catch (err: any) {
+      alert(err.message || tr('Could not save the meeting link', 'मीटिंग लिंक सेव नहीं हो सका'));
+    } finally {
+      setSavingMeet(false);
     }
   };
 
@@ -1169,6 +1243,48 @@ export default function ManageEventPage() {
         </p>
       )}
 
+          {/* Meeting link — auto-add Google Meet (online events) */}
+          {event.location?.isOnline && (
+            <Card className="mt-6 p-5">
+              <h3 className="text-sm font-serif font-bold text-foreground mb-2 flex items-center gap-2">
+                <Video className="w-4 h-4 text-primary" />
+                {tr('Meeting link', 'मीटिंग लिंक')}
+              </h3>
+              <p className="text-xs text-muted mb-3">
+                {tr(
+                  'Guests join with this link. Paste your own or let inviteo create a Google Meet automatically.',
+                  'मेहमान इसी लिंक से जुड़ेंगे। अपना लिंक पेस्ट करें या inviteo को अपने आप Google Meet बनाने दें।',
+                )}
+              </p>
+              <MeetLinkField
+                value={meetUrl}
+                onChange={(url) => {
+                  setMeetUrl(url);
+                  setMeetSaved(false);
+                }}
+                title={event.title}
+                startAt={event.startAt}
+              />
+              <div className="flex flex-wrap items-center gap-3 mt-3">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  onClick={() => void handleSaveMeetLink()}
+                  isLoading={savingMeet}
+                  disabled={!meetUrl.trim()}
+                >
+                  {tr('Save link', 'लिंक सेव करें')}
+                </Button>
+                {meetSaved && (
+                  <span role="status" className="text-xs font-semibold" style={{ color: 'var(--success)' }}>
+                    ✓ {tr('Meeting link saved', 'मीटिंग लिंक सेव हो गया')}
+                  </span>
+                )}
+              </div>
+            </Card>
+          )}
+
           <div className="grid grid-cols-2 gap-3">
             <Card className="text-center p-4">
               <span className="text-xs font-semibold text-muted uppercase">{tr('Attending', 'आ रहे हैं')}</span>
@@ -1969,6 +2085,17 @@ export default function ManageEventPage() {
                       variant="outline"
                       size="sm"
                       type="button"
+                      onClick={() => void handleGenerateDriveFolder()}
+                      isLoading={driveGenerating}
+                      className="shrink-0 text-xs text-primary border-primary/40"
+                    >
+                      <FolderPlus className="w-3.5 h-3.5" />
+                      {tr('Auto-create Drive folder', 'Drive फ़ोल्डर अपने आप बनाएं')}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      type="button"
                       onClick={handleOpenDriveToCreateFolder}
                       className="shrink-0 text-xs text-primary border-primary/40"
                     >
@@ -1995,6 +2122,9 @@ export default function ManageEventPage() {
                       {tr('⚠️ Note: Please make sure your link is a valid Google Drive URL (https://drive.google.com/...)', '⚠️ ध्यान दें: कृपया पक्का करें कि आपका लिंक सही Google Drive URL है (https://drive.google.com/...)')}
                     </p>
                   )}
+                  {driveGenNote && (
+                    <p className="text-xs text-foreground font-medium">{driveGenNote}</p>
+                  )}
                   {driveSuccess && (
                     <p className="text-xs text-success font-medium">{tr('✓ Drive album link saved to public invitation pass!', '✓ Drive एल्बम लिंक सार्वजनिक निमंत्रण पास पर सेव हो गया!')}</p>
                   )}
@@ -2004,14 +2134,16 @@ export default function ManageEventPage() {
                       <ol className="list-decimal list-inside space-y-1 text-muted leading-relaxed">
                         {locale === 'hi' ? (
                           <>
-                            <li><strong>&quot;Google Drive खोलें&quot;</strong> पर क्लिक करें (<a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" className="text-primary underline">drive.google.com</a> खुलेगा)।</li>
+                            <li><strong>&quot;Drive फ़ोल्डर अपने आप बनाएं&quot;</strong> दबाएं — inviteo आपके लिए साझा फ़ोल्डर खुद बना देगा (उसी टैप पर Google से अनुमति मांगता है)।</li>
+                            <li>या <strong>&quot;Google Drive खोलें&quot;</strong> पर क्लिक करें (<a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" className="text-primary underline">drive.google.com</a> खुलेगा)।</li>
                             <li><strong>&quot;+ New&quot; &gt; &quot;New folder&quot;</strong> पर क्लिक करें (जैसे &quot;{event?.title || 'पार्टी'} फ़ोटो&quot;)।</li>
                             <li>बने हुए फ़ोल्डर पर राइट-क्लिक करें &gt; <strong>&quot;Share&quot;</strong> &gt; General Access को <strong>&quot;Anyone with the link&quot;</strong> पर सेट करें (Viewer या Editor)।</li>
                             <li><strong>&quot;Copy link&quot;</strong> पर क्लिक करें, ऊपर के बॉक्स में पेस्ट करें और <strong>&quot;एल्बम सेव करें&quot;</strong> दबाएं!</li>
                           </>
                         ) : (
                           <>
-                            <li>Click <strong>&quot;Open Google Drive&quot;</strong> (opens <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" className="text-primary underline">drive.google.com</a>).</li>
+                            <li>Tap <strong>&quot;Auto-create Drive folder&quot;</strong> — inviteo creates a shared folder for you automatically (asks Google only at that tap).</li>
+                            <li>Or click <strong>&quot;Open Google Drive&quot;</strong> (opens <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer" className="text-primary underline">drive.google.com</a>).</li>
                             <li>Click <strong>&quot;+ New&quot; &gt; &quot;New folder&quot;</strong> (e.g. &quot;{event?.title || 'Party'} Photos&quot;).</li>
                             <li>Right-click the created folder &gt; <strong>&quot;Share&quot;</strong> &gt; set General Access to <strong>&quot;Anyone with the link&quot;</strong> (Viewer or Editor).</li>
                             <li>Click <strong>&quot;Copy link&quot;</strong>, paste it into the box above, and click <strong>&quot;Save Album&quot;</strong>!</li>
