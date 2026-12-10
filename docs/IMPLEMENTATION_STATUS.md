@@ -11,7 +11,7 @@
 - **Guests unchanged**: sign-in from an invite (`next=/i/…`) keeps the basic `openid email profile` scopes only — RSVP guests never see the extended consent or the unverified-app warning. The tap-time combined consent remains as the fallback for phone/email accounts and hosts who signed in before this change.
 - **Files**: `lib/googleOAuth.ts` (consent/provider/login-token parameterised with `includeWorkspace`), `lib/context/AuthContext.tsx` (host/guest detection from `?next=`, provider scopes, credential-token caching on popup + redirect return).
 - **Verification**: `tsc --noEmit` **0 errors**; `npm run lint` **0 errors**; Vitest **129/129** (new test: host consent includes Drive+Calendar in one scope, guest provider stays basic); `npm run build` clean (**61 routes**).
-- **Deployed to production (owner-approved 2026-12-10)** — commit `…` on `master`; Vercel auto-deploy.
+- **Deployed to production (owner-approved 2026-12-10)** — commit `186aa06` on `master`; Vercel auto-deploy.
 
 ---
 
